@@ -66,6 +66,7 @@
 @property(nonatomic) UIStackView *metadataRow;
 @property(nonatomic) UIStackView *featureRow;
 @property(nonatomic) NSLayoutConstraint *homeScrollLeadingConstraint;
+@property(nonatomic) NSLayoutConstraint *homeScrollTrailingConstraint;
 @end
 
 @implementation LauncherHomeViewController
@@ -133,9 +134,10 @@
     [scrollView addSubview:self.contentStack];
 
     self.homeScrollLeadingConstraint = [scrollView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor];
+    self.homeScrollTrailingConstraint = [scrollView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor];
     [NSLayoutConstraint activateConstraints:@[
         self.homeScrollLeadingConstraint,
-        [scrollView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        self.homeScrollTrailingConstraint,
         [scrollView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
         [scrollView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
         [self.contentStack.leadingAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.leadingAnchor constant:24],
@@ -525,6 +527,9 @@
         if (fabs(self.homeScrollLeadingConstraint.constant - sidebarInset) > 0.5) {
             self.homeScrollLeadingConstraint.constant = sidebarInset;
         }
+        if (fabs(self.homeScrollTrailingConstraint.constant + sidebarInset) > 0.5) {
+            self.homeScrollTrailingConstraint.constant = -sidebarInset;
+        }
         CGFloat effectiveWidth = MAX(0, availableWidth - sidebarInset);
         UILayoutConstraintAxis launchAxis = effectiveWidth < 620 ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
         UILayoutConstraintAxis metadataAxis = effectiveWidth < 680 ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
@@ -888,7 +893,7 @@
         [leftItems addObject:importItem];
     }
     selected.vcArray[0].navigationItem.leftBarButtonItems = leftItems;
-    selected.vcArray[0].navigationItem.leftItemsSupplementBackButton = YES;
+    selected.vcArray[0].navigationItem.leftItemsSupplementBackButton = NO;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
