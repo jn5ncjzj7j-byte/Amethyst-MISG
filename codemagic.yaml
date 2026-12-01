@@ -1,0 +1,24 @@
+workflows:
+  amethyst-nexa-ios:
+    name: Amethyst-Nexa iOS
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Initialize submodules
+        script: |
+          git submodule update --init --recursive
+      - name: Install build dependencies
+        script: |
+          brew update
+          brew install make cmake ldid
+          brew install --cask temurin@8
+      - name: Build iOS IPA
+        script: |
+          export PATH="$(brew --prefix make)/libexec/gnubin:$(brew --prefix)/bin:$PATH"
+          export BOOTJDK="$(/usr/libexec/java_home -v 1.8)/bin"
+          export SDKPATH="$(xcrun --sdk iphoneos --show-sdk-path)"
+          gmake -j"$(sysctl -n hw.ncpu)" package PLATFORM=2 SLIMMED=1
+    artifacts:
+      - artifacts/*.ipa
