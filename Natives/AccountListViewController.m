@@ -19,6 +19,9 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    self.tableView.backgroundColor = [UIColor colorWithRed:8.0/255.0 green:9.0/255.0 blue:21.0/255.0 alpha:1.0];
+    self.tableView.separatorColor = [UIColor colorWithRed:54.0/255.0 green:43.0/255.0 blue:91.0/255.0 alpha:1.0];
 
     if (self.accountList == nil) {
         self.accountList = [NSMutableArray array];
@@ -29,14 +32,40 @@
     // List accounts
     NSString *listPath = [NSString stringWithFormat:@"%s/accounts", getenv("AME_HOME")];
     NSFileManager *fm = [NSFileManager defaultManager];
-    NSArray *files = [fm contentsOfDirectoryAtPath:listPath error:nil];
-    for(NSString *file in files) {
-        NSString *path = [listPath stringByAppendingPathComponent:file];
+    NSArray *files = [fm contentsOfDirectoryAtPath:listPath error:nil] ?: @[];
+    NSArray *sortedFiles = [files sortedArrayUsingComparator:^NSComparisonResult(NSString *left, NSString *right) {
+        NSString *leftPath = [listPath stringByAppendingPathComponent:left];
+        NSString *rightPath = [listPath stringByAppendingPathComponent:right];
+        NSDictionary *leftAttributes = [fm attributesOfItemAtPath:leftPath error:nil];
+        NSDictionary *rightAttributes = [fm attributesOfItemAtPath:rightPath error:nil];
+        NSDate *leftDate = leftAttributes[NSFileModificationDate] ?: NSDate.distantPast;
+        NSDate *rightDate = rightAttributes[NSFileModificationDate] ?: NSDate.distantPast;
+        return [rightDate compare:leftDate];
+    }];
+    NSMutableSet<NSString *> *seenAccountIDs = [NSMutableSet set];
+    for (NSString *file in sortedFiles) {
+        if (![file hasSuffix:@".json"]) continue;
+        NSString *accountPath = [listPath stringByAppendingPathComponent:file];
         BOOL isDir = NO;
-        [fm fileExistsAtPath:path isDirectory:(&isDir)];
-        if(!isDir && [file hasSuffix:@".json"]) {
-            [self.accountList addObject:parseJSONFromFile(path)];
+        if ([fm fileExistsAtPath:accountPath isDirectory:&isDir] && isDir) continue;
+        NSDictionary *account = parseJSONFromFile(accountPath);
+        if (![account isKindOfClass:NSDictionary.class] || ![account[@"username"] isKindOfClass:NSString.class]) continue;
+        NSString *profileID = [account[@"profileId"] isKindOfClass:NSString.class] ? [account[@"profileId"] lowercaseString] : nil;
+        NSString *xuid = [account[@"xuid"] isKindOfClass:NSString.class] ? account[@"xuid"] : nil;
+        NSString *identity = nil;
+        if (profileID.length && ![profileID isEqualToString:@"00000000-0000-0000-0000-000000000000"]) {
+            identity = [@"profile:" stringByAppendingString:profileID];
+        } else if (xuid.length) {
+            identity = [@"xuid:" stringByAppendingString:xuid];
+        } else {
+            identity = [NSString stringWithFormat:@"username:%@", [account[@"username"] lowercaseString]];
         }
+        if ([seenAccountIDs containsObject:identity]) {
+            [fm removeItemAtPath:accountPath error:nil];
+            continue;
+        }
+        [seenAccountIDs addObject:identity];
+        [self.accountList addObject:account];
     }
 
     [self.tableView setSeparatorStyle:UITableViewCellSeparatorStyleSingleLine];
@@ -55,6 +84,11 @@
         cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell"];
     }
 
+    cell.backgroundColor = self.tableView.backgroundColor;
+    cell.contentView.backgroundColor = self.tableView.backgroundColor;
+    cell.textLabel.textColor = UIColor.whiteColor;
+    cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.68 alpha:1.0];
+    cell.tintColor = [UIColor colorWithRed:190.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
     if (indexPath.row == self.accountList.count) {
         cell.imageView.image = [UIImage imageNamed:@"IconAdd"];
         cell.textLabel.text = localize(@"login.option.add", nil);
