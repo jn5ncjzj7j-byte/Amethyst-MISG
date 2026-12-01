@@ -23,9 +23,10 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
     kProfiles
 };
 
-@interface LauncherProfilesViewController () //<UIContextMenuInteractionDelegate>
+@interface LauncherProfilesViewController () <UISearchBarDelegate>
 
 @property(nonatomic) UIBarButtonItem *createButtonItem;
+@property(nonatomic) UISearchBar *profileSearchBar;
 @end
 
 @implementation LauncherProfilesViewController
@@ -82,6 +83,48 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
 
     self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
+    self.profileSearchBar = [UISearchBar new];
+    self.profileSearchBar.delegate = self;
+    self.profileSearchBar.searchBarStyle = UISearchBarStyleMinimal;
+    self.profileSearchBar.placeholder = @"Search profiles or Minecraft versions";
+    self.profileSearchBar.searchTextField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    self.profileSearchBar.searchTextField.autocorrectionType = UITextAutocorrectionTypeNo;
+    self.profileSearchBar.searchTextField.returnKeyType = UIReturnKeySearch;
+    self.profileSearchBar.frame = CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 56);
+    self.tableView.tableHeaderView = self.profileSearchBar;
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGRect searchFrame = self.profileSearchBar.frame;
+    searchFrame.size.width = CGRectGetWidth(self.tableView.bounds);
+    if (!CGRectEqualToRect(searchFrame, self.profileSearchBar.frame)) {
+        self.profileSearchBar.frame = searchFrame;
+        self.tableView.tableHeaderView = self.profileSearchBar;
+    }
+}
+
+- (NSArray<NSDictionary *> *)visibleProfiles {
+    NSArray<NSDictionary *> *profiles = [PLProfiles.current.profiles.allValues sortedArrayUsingComparator:^NSComparisonResult(NSDictionary *left, NSDictionary *right) {
+        NSString *leftName = [left[@"name"] isKindOfClass:NSString.class] ? left[@"name"] : @"";
+        NSString *rightName = [right[@"name"] isKindOfClass:NSString.class] ? right[@"name"] : @"";
+        return [leftName localizedStandardCompare:rightName];
+    }];
+    NSString *query = self.profileSearchBar.text ?: @"";
+    if (!query.length) return profiles;
+    return [profiles filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *profile, NSDictionary *bindings) {
+        NSString *name = [profile[@"name"] isKindOfClass:NSString.class] ? profile[@"name"] : @"";
+        NSString *version = [profile[@"lastVersionId"] isKindOfClass:NSString.class] ? profile[@"lastVersionId"] : @"";
+        return [name localizedCaseInsensitiveContainsString:query] || [version localizedCaseInsensitiveContainsString:query];
+    }]];
+}
+
+- (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText {
+    [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:kProfiles] withRowAnimation:UITableViewRowAnimationNone];
+}
+
+- (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar {
+    [searchBar resignFirstResponder];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -147,7 +190,7 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     switch (section) {
         case 0: return 2;
-        case 1: return [PLProfiles.current.profiles count];
+        case 1: return [self visibleProfiles].count;
     }
     return 0;
 }
@@ -176,7 +219,7 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
 }
 
 - (void)setupProfileCell:(UITableViewCell *) cell atRow:(NSInteger)row {
-    NSMutableDictionary *profile = PLProfiles.current.profiles.allValues[row];
+    NSDictionary *profile = [self visibleProfiles][row];
 
     cell.textLabel.text = profile[@"name"];
     cell.detailTextLabel.text = profile[@"lastVersionId"];
@@ -225,7 +268,7 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
         return;
     }
 
-    [self actionEditProfile:PLProfiles.current.profiles.allValues[indexPath.row]];
+    [self actionEditProfile:[self visibleProfiles][indexPath.row]];
 }
 
 #pragma mark Context Menu configuration
@@ -250,7 +293,7 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
         } else {
             [PLProfiles.current save];
         }
-        [tableView deleteRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationAutomatic];
+        [tableView reloadData];
     }];
     UIAlertAction *cancel = [UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil];
     [confirmAlert addAction:cancel];
