@@ -17,11 +17,14 @@
 #import "MinecraftResourceUtils.h"
 #import "PLProfiles.h"
 #import "SurfaceViewController.h"
+#import "sdl3_hook.h"
 #import "TrackedTextField.h"
 #import "UIKit+hook.h"
 #import "ios_uikit_bridge.h"
+#import "ctxbridges/vk_bridge.h"
 
 #include "glfw_keycodes.h"
+#include "renderer_info.h"
 #include "utils.h"
 
 #include <dlfcn.h>
@@ -69,9 +72,111 @@ static GameSurfaceView* pojavWindow;
     return self;
 }
 
+- (void)mouseCursorAppearanceDidChange:(NSNotification *)notification {
+    if (NSThread.isMainThread) {
+        [self updateVirtualMouseAppearance];
+    } else {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self updateVirtualMouseAppearance];
+        });
+    }
+}
+
+- (CGPoint)virtualMouseHotspotOffset {
+    NSString *hotspot = getPrefObject(@"control.mouse_cursor_hotspot");
+    if ([hotspot isEqualToString:@"center"]) {
+        return CGPointMake(CGRectGetWidth(virtualMouseFrame) / 2.0, CGRectGetHeight(virtualMouseFrame) / 2.0);
+    }
+    if ([hotspot isEqualToString:@"bottom_right"]) {
+        return CGPointMake(CGRectGetWidth(virtualMouseFrame), CGRectGetHeight(virtualMouseFrame));
+    }
+    return CGPointZero;
+}
+
+- (UIImage *)minecraftCrosshairImage {
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(16, 16), NO, 1.0);
+    CGContextRef context = UIGraphicsGetCurrentContext();
+    CGContextSetFillColorWithColor(context, UIColor.blackColor.CGColor);
+    CGContextFillRect(context, CGRectMake(4, 0, 8, 16));
+    CGContextFillRect(context, CGRectMake(0, 4, 16, 8));
+    CGContextSetFillColorWithColor(context, [self virtualMouseTintColor].CGColor);
+    CGContextFillRect(context, CGRectMake(6, 0, 4, 16));
+    CGContextFillRect(context, CGRectMake(0, 6, 16, 4));
+    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return image;
+}
+
+- (UIColor *)virtualMouseTintColor {
+    NSString *color = getPrefObject(@"control.mouse_cursor_color");
+    NSDictionary *namedColors = @{
+        @"white": UIColor.whiteColor,
+        @"black": UIColor.blackColor,
+        @"red": UIColor.systemRedColor,
+        @"blue": UIColor.systemBlueColor,
+        @"green": UIColor.systemGreenColor,
+        @"yellow": UIColor.systemYellowColor,
+        @"orange": UIColor.systemOrangeColor,
+        @"purple": UIColor.systemPurpleColor,
+        @"pink": UIColor.systemPinkColor,
+        @"cyan": UIColor.cyanColor,
+        @"magenta": UIColor.magentaColor
+    };
+    UIColor *named = namedColors[color];
+    if (named) return named;
+    NSString *hex = [color stringByReplacingOccurrencesOfString:@"#" withString:@""];
+    unsigned int value = 0;
+    NSScanner *scanner = [NSScanner scannerWithString:hex];
+    if (hex.length == 6 && [scanner scanHexInt:&value] && scanner.isAtEnd) {
+        return [UIColor colorWithRed:((value >> 16) & 0xFF) / 255.0 green:((value >> 8) & 0xFF) / 255.0 blue:(value & 0xFF) / 255.0 alpha:1.0];
+    }
+    return UIColor.whiteColor;
+}
+
+- (void)updateVirtualMouseAppearance {
+    NSString *style = getPrefObject(@"control.mouse_cursor_style");
+    if (!style.length || [style isEqualToString:@"minecraft"]) {
+        self.mousePointerView.image = [UIImage imageNamed:@"MousePointer"];
+        self.mousePointerView.tintColor = nil;
+        self.mousePointerView.contentMode = UIViewContentModeScaleAspectFit;
+        return;
+    }
+
+    NSString *shape = getPrefObject(@"control.mouse_cursor_shape");
+    NSString *symbol = @"arrow.up.left";
+    if ([shape isEqualToString:@"crosshair"]) {
+        self.mousePointerView.image = [self minecraftCrosshairImage];
+        self.mousePointerView.tintColor = nil;
+        self.mousePointerView.contentMode = UIViewContentModeScaleAspectFit;
+        return;
+    } else if ([shape isEqualToString:@"circle"]) {
+        symbol = @"circle.fill";
+    } else if ([shape isEqualToString:@"hand"]) {
+        symbol = @"hand.point.up.left.fill";
+    }
+
+    if ([shape isEqualToString:@"image"]) {
+        NSString *imagePath = getPrefObject(@"control.mouse_cursor_image");
+        UIImage *customImage = imagePath.length ? [UIImage imageWithContentsOfFile:imagePath] : nil;
+        if (customImage) {
+            self.mousePointerView.image = customImage;
+            self.mousePointerView.tintColor = nil;
+            self.mousePointerView.contentMode = UIViewContentModeScaleAspectFit;
+            return;
+        }
+    }
+
+    UIColor *tint = [self virtualMouseTintColor];
+
+    self.mousePointerView.image = [[UIImage systemImageNamed:symbol] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+    self.mousePointerView.tintColor = tint;
+    self.mousePointerView.contentMode = UIViewContentModeScaleAspectFit;
+}
+
 - (void)viewDidLoad
 {
     [super viewDidLoad];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(mouseCursorAppearanceDidChange:) name:@"AmethystMouseCursorAppearanceDidChange" object:nil];
     isControlModifiable = NO;
     self.isMacCatalystApp = NSProcessInfo.processInfo.isMacCatalystApp;
     // Load MetalHUD library
@@ -116,7 +221,7 @@ static GameSurfaceView* pojavWindow;
     [self performSelector:@selector(initCategory_Navigation)];
     
     self.surfaceView = [[GameSurfaceView alloc] initWithFrame:self.view.frame];
-    self.surfaceView.layer.contentsScale = screenScale * resolutionScale;
+    self.surfaceView.layer.contentsScale = screenScale;
     self.surfaceView.layer.magnificationFilter = self.surfaceView.layer.minificationFilter = kCAFilterNearest;
     self.surfaceView.multipleTouchEnabled = YES;
     pojavWindow = self.surfaceView;
@@ -184,6 +289,7 @@ static GameSurfaceView* pojavWindow;
     self.mousePointerView.image = [UIImage imageNamed:@"MousePointer"];
     self.mousePointerView.userInteractionEnabled = NO;
     [self.touchView addSubview:self.mousePointerView];
+    [self updateVirtualMouseAppearance];
 
     self.inputTextField = [[TrackedTextField alloc] initWithFrame:CGRectMake(0, -32.0, self.view.frame.size.width, 30.0)];
     self.inputTextField.backgroundColor = UIColor.secondarySystemBackgroundColor;
@@ -331,6 +437,7 @@ static GameSurfaceView* pojavWindow;
     CGFloat mouseScale = getPrefFloat(@"control.mouse_scale") / 100.0;
     virtualMouseFrame = CGRectMake(self.view.frame.size.width / 2, self.view.frame.size.height / 2, 18.0 * mouseScale, 27 * mouseScale);
     self.mousePointerView.frame = virtualMouseFrame;
+    [self updateVirtualMouseAppearance];
 
     self.shouldHideControlsFromRecording = getPrefFloat(@"control.recording_hide");
     [self.ctrlView hideViewFromCapture:self.shouldHideControlsFromRecording];
@@ -374,19 +481,45 @@ static GameSurfaceView* pojavWindow;
     }
 
     resolutionScale = getPrefFloat(@"video.resolution") / 100.0;
-    self.surfaceView.layer.contentsScale = self.screenScale * resolutionScale;
+    // ANGLE sizes its drawable from bounds * contentsScale and ignores drawableSize, MoltenVK compares the two
+    ame_renderer_t renderer = ame_renderer_from_name(getenv("AME_RENDERER"));
+    BOOL vulkanNative = ame_renderer_is_vulkan_native(renderer) || AMVulkanNativeActive();
+    BOOL scaledByLayer = ame_renderer_uses_angle(renderer) || vulkanNative;
+    self.surfaceView.layer.contentsScale = scaledByLayer ? self.screenScale * resolutionScale : self.screenScale;
 
     physicalWidth = roundf(self.surfaceView.frame.size.width * self.screenScale);
     physicalHeight = roundf(self.surfaceView.frame.size.height * self.screenScale);
+
+    // Minecraft's internal render resolution.
     windowWidth = roundf(physicalWidth * resolutionScale);
     windowHeight = roundf(physicalHeight * resolutionScale);
-    // Resolution should not be odd
+
+    // Resolution should not be odd.
     if ((windowWidth % 2) != 0) {
         --windowWidth;
     }
     if ((windowHeight % 2) != 0) {
         --windowHeight;
     }
+
+    if (vulkanNative) {
+        // must match what MoltenVK derives from the layer, see ame_vk_drawable_extent
+        uint32_t w, h;
+        ame_vk_drawable_extent(self.surfaceView.bounds.size.width, self.surfaceView.bounds.size.height,
+                               self.surfaceView.layer.contentsScale, &w, &h);
+        windowWidth = w;
+        windowHeight = h;
+    }
+
+    // the Vulkan driver owns drawableSize for Kosmic Krisp, only MoltenVK and ANGLE get it from here
+    if ([self.surfaceView.layer isKindOfClass:CAMetalLayer.class] && !ame_vulkan_driver_sizes_layer(renderer)) {
+        ((CAMetalLayer *)self.surfaceView.layer).drawableSize =
+            CGSizeMake(MAX(windowWidth, 1), MAX(windowHeight, 1));
+    }
+
+    AmethystSDL3ApplyResolutionScale();
+
+    // Tell Minecraft/MobileGL about the internal render resolution.
     CallbackBridge_nativeSendScreenSize(windowWidth, windowHeight);
 }
 
@@ -411,7 +544,7 @@ static GameSurfaceView* pojavWindow;
 - (void)updateGrabState {
     // Update cursor position
     if (isGrabbing == JNI_TRUE) {
-        CGFloat screenScale = self.surfaceView.layer.contentsScale;
+        CGFloat screenScale = self.screenScale;
         CallbackBridge_nativeSendCursorPos(ACTION_DOWN, lastVirtualMousePoint.x * screenScale, lastVirtualMousePoint.y * screenScale);
         virtualMouseFrame.origin.x = self.view.frame.size.width / 2;
         virtualMouseFrame.origin.y = self.view.frame.size.height / 2;
@@ -532,11 +665,12 @@ static GameSurfaceView* pojavWindow;
                 virtualMouseFrame.origin.x += location.x * self.mouseSpeed;
                 virtualMouseFrame.origin.y += location.y * self.mouseSpeed;
             }
-            virtualMouseFrame.origin.x = clamp(virtualMouseFrame.origin.x, 0, self.surfaceView.frame.size.width);
-            virtualMouseFrame.origin.y = clamp(virtualMouseFrame.origin.y, 0, self.surfaceView.frame.size.height);
+            CGPoint hotspot = [self virtualMouseHotspotOffset];
+            virtualMouseFrame.origin.x = clamp(virtualMouseFrame.origin.x, 0, MAX(0, self.surfaceView.frame.size.width - hotspot.x));
+            virtualMouseFrame.origin.y = clamp(virtualMouseFrame.origin.y, 0, MAX(0, self.surfaceView.frame.size.height - hotspot.y));
             lastVirtualMousePoint = location;
             self.mousePointerView.frame = virtualMouseFrame;
-            CallbackBridge_nativeSendCursorPos(event, virtualMouseFrame.origin.x * screenScale, virtualMouseFrame.origin.y * screenScale);
+            CallbackBridge_nativeSendCursorPos(event, (virtualMouseFrame.origin.x + hotspot.x) * screenScale, (virtualMouseFrame.origin.y + hotspot.y) * screenScale);
             return;
         }
         lastVirtualMousePoint = location;
@@ -622,7 +756,7 @@ static GameSurfaceView* pojavWindow;
     BOOL handled = NO;
 
     for (UIPress *press in presses) {
-        if (press.key != nil && [KeyboardInput sendKeyEvent:press.key down:YES]) {
+        if (press.key != nil && [KeyboardInput sendKeyEvent:press.key down:YES textFieldActive:self.inputTextField.isFirstResponder]) {
             handled = YES;
         }
     }
@@ -637,7 +771,7 @@ static GameSurfaceView* pojavWindow;
     BOOL handled = NO;
 
     for (UIPress *press in presses) {
-        if (press.key != nil && [KeyboardInput sendKeyEvent:press.key down:NO]) {
+        if (press.key != nil && [KeyboardInput sendKeyEvent:press.key down:NO textFieldActive:self.inputTextField.isFirstResponder]) {
             handled = YES;
         }
     }
@@ -645,6 +779,21 @@ static GameSurfaceView* pojavWindow;
 
     if (!handled) {
         [super pressesEnded:presses withEvent:event];
+    }
+}
+
+- (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    // a cancelled press never gets a pressesEnded, release the key or it stays down
+    BOOL handled = NO;
+
+    for (UIPress *press in presses) {
+        if (press.key != nil && [KeyboardInput sendKeyEvent:press.key down:NO textFieldActive:self.inputTextField.isFirstResponder]) {
+            handled = YES;
+        }
+    }
+
+    if (!handled) {
+        [super pressesCancelled:presses withEvent:event];
     }
 }
 
@@ -807,10 +956,9 @@ static GameSurfaceView* pojavWindow;
     if (sender.state == UIGestureRecognizerStateBegan ||
         sender.state == UIGestureRecognizerStateChanged ||
         sender.state == UIGestureRecognizerStateEnded) {
-        CGPoint delta = [sender translationInView:self.rootView];
-        [sender setTranslation:CGPointZero inView:self.rootView];
-        if (delta.x != 0.0 || delta.y != 0.0) {
-            CallbackBridge_nativeSendScroll(delta.x / 40.0, delta.y / 40.0);
+        CGPoint velocity = [sender velocityInView:self.rootView];
+        if (velocity.x != 0.0f || velocity.y != 0.0f) {
+            CallbackBridge_nativeSendScroll(velocity.x/self.view.frame.size.width, velocity.y/self.view.frame.size.height);
         }
     }
 }

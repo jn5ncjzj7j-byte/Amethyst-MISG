@@ -15,6 +15,10 @@ static BaseAuthenticator *current = nil;
     return current;
 }
 
++ (NSDictionary *)tokenDataOfProfile:(NSString *)profile {
+    return nil; // only microsoft accounts have token data, MicrosoftAuthenticator overrides this
+}
+
 + (void)setCurrent:(BaseAuthenticator *)auth {
     current = auth;
 }
@@ -62,25 +66,8 @@ static BaseAuthenticator *current = nil;
     NSString *newPath = [NSString stringWithFormat:@"%s/accounts/%@.json", getenv("AME_HOME"), self.authData[@"username"]];
     if (self.authData[@"oldusername"] != nil && ![self.authData[@"username"] isEqualToString:self.authData[@"oldusername"]]) {
         NSString *oldPath = [NSString stringWithFormat:@"%s/accounts/%@.json", getenv("AME_HOME"), self.authData[@"oldusername"]];
-        NSFileManager *fileManager = NSFileManager.defaultManager;
-        if ([fileManager fileExistsAtPath:oldPath] && [fileManager fileExistsAtPath:newPath]) {
-            NSMutableDictionary *existingAccount = parseJSONFromFile(newPath);
-            NSString *existingProfileID = existingAccount[@"profileId"];
-            NSString *currentProfileID = self.authData[@"profileId"];
-            NSString *existingXUID = existingAccount[@"xuid"];
-            NSString *currentXUID = self.authData[@"xuid"];
-            BOOL sameProfile = existingProfileID.length && currentProfileID.length && [existingProfileID caseInsensitiveCompare:currentProfileID] == NSOrderedSame;
-            BOOL sameXboxAccount = existingXUID.length && currentXUID.length && [existingXUID isEqualToString:currentXUID];
-            if (sameProfile || sameXboxAccount) {
-                [fileManager removeItemAtPath:oldPath error:nil];
-            }
-        } else if ([fileManager fileExistsAtPath:oldPath]) {
-            [fileManager moveItemAtPath:oldPath toPath:newPath error:&error];
-            if (error != nil) {
-                showDialog(@"Error while saving file", error.localizedDescription);
-                return NO;
-            }
-        }
+        [NSFileManager.defaultManager moveItemAtPath:oldPath toPath:newPath error:&error];
+        // handle error?
     }
 
     [self.authData removeObjectForKey:@"oldusername"];

@@ -1,3 +1,15 @@
+## Recent fixes and improvements
+
+The following fixes and improvements have been made in this repository:
+
+- **Minecraft 26.3+ skin profiles:** Updated skin-profile networking so 26.3 and newer versions bypass the Cosmetica DNS injector. Older Minecraft versions keep the existing Cosmetica behavior.
+- **Fabric and mod-loader libraries:** Fixed inherited library replacement and merging so Fabric, Quilt, Forge, and derived profiles retain the required loader dependencies when the Minecraft runtime classpath is assembled.
+- **Minecraft startup audio dependency:** Added Mojang's missing `text2speech` library to the runtime classpath to prevent the related missing-class startup failure.
+- **Modrinth mod installation:** Fixed first-open profile filter initialization and allowed mod downloads to continue when optional installed-version inspection fails.
+- **Installed mods and update checks:** Avoided unnecessary remote version lookups for unrelated local JAR files and made update checks manual instead of running automatically when opening the installed-mods page.
+- **Local content importing:** Added an import action for local `.jar` mods and `.zip` resource packs and shader packs, targeting the selected profile's content folders. This change is awaiting build and on-device verification.
+- **iPad interface and Thai localization:** Improved iPad interface-idiom detection and updated Thai localization.
+
 # Angel Aura Amethyst (iOS)
 [![Development build](https://github.com/AngelAuraMC/Amethyst-iOS/actions/workflows/development.yml/badge.svg?branch=main)](https://github.com/AngelAuraMC/Amethyst-iOS/actions/workflows/development.yml)
 [![Crowdin](https://badges.crowdin.net/angelauramc/localized.svg)](https://crowdin.com/project/angelauramc)
@@ -73,6 +85,16 @@ Amethyst makes use of **just-in-time compilation**, or JIT, to provide usable sp
 
 (*) AltServer running on the local network is required.
 (#) Only the first time.
+
+## Known compatibility issues
+
+### MobileGlues and Sodium
+
+On some iOS/iPadOS devices, Minecraft may stop updating the displayed frame after entering a world when Sodium is used with the MobileGlues renderer. Game audio may continue even while the picture is frozen.
+
+This issue has been observed across multiple Minecraft versions supported by the current MobileGlues setup. It is still under investigation; it should not be assumed to be a Fabric-only problem or a confirmed fix in any particular Sodium version.
+
+For troubleshooting, compare the same Minecraft version and mod set with Sodium disabled. This helps determine whether the freeze is specific to the Sodium and MobileGlues combination.
 
 ## Contributors
 Amethyst is amazing, and surprisingly stable, and it wouldn't be this way without the commmunity that helped and contribute to the project! Some notable names:

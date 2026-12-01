@@ -51,7 +51,8 @@
 }
 
 - (BOOL)prefersPopoverPresentation {
-    return NSProcessInfo.processInfo.isMacCatalystApp;
+    BOOL hasLiquidGlass = _UISolariumEnabled && _UISolariumEnabled();
+    return hasLiquidGlass || NSProcessInfo.processInfo.isMacCatalystApp;
 }
 
 - (void)setupDoneButtonWithTarget:(id)target action:(SEL)action {
@@ -83,15 +84,10 @@
     popoverController.sourceView = self;
     popoverController.sourceRect = self.frame;
 
-    UIResponder *responder = self.nextResponder;
-    while (responder && ![responder isKindOfClass:UIViewController.class]) {
-        responder = responder.nextResponder;
+    UIViewController *showingVC = (id)self.nextResponder;
+    while (![showingVC isKindOfClass:UIViewController.class]) {
+        showingVC = (id)showingVC.nextResponder;
     }
-    if (![responder isKindOfClass:UIViewController.class]) {
-        self.vc = nil;
-        return [super becomeFirstResponder];
-    }
-    UIViewController *showingVC = (UIViewController *)responder;
     [showingVC presentViewController:self.vc animated:YES completion:nil];
     if([self.delegate respondsToSelector:@selector(textFieldDidBeginEditing:)]) {
         [self.delegate textFieldDidBeginEditing:self];
