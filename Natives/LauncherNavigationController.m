@@ -25,6 +25,126 @@
 
 static void *ProgressObserverContext = &ProgressObserverContext;
 
+@interface NEXAVersionPickerViewController : UITableViewController <UISearchBarDelegate>
+@property(nonatomic) NSDictionary<NSString *, NSDictionary *> *profiles;
+@property(nonatomic) NSArray<NSString *> *profileNames;
+@property(nonatomic) NSArray<NSString *> *visibleNames;
+@property(nonatomic) NSString *selectedProfileName;
+@property(nonatomic) UISearchBar *searchBar;
+@property(nonatomic) UIView *searchHeader;
+@property(nonatomic, copy) void (^selectionHandler)(NSString *name);
+@end
+
+@implementation NEXAVersionPickerViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"Select version";
+    self.view.backgroundColor = [UIColor colorWithRed:10.0/255.0 green:9.0/255.0 blue:23.0/255.0 alpha:1.0];
+    self.tableView.backgroundColor = self.view.backgroundColor;
+    self.tableView.separatorColor = [UIColor colorWithRed:54.0/255.0 green:43.0/255.0 blue:91.0/255.0 alpha:1.0];
+    self.tableView.rowHeight = 60;
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+    self.visibleNames = self.profileNames ?: @[];
+    self.searchBar = [UISearchBar new];
+    self.searchBar.delegate = self;
+    self.searchBar.searchBarStyle = UISearchBarStyleMinimal;
+    self.searchBar.placeholder = @"Search profiles or versions";
+    self.searchBar.tintColor = [UIColor colorWithRed:190.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
+    self.searchBar.searchTextField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    self.searchBar.searchTextField.autocorrectionType = UITextAutocorrectionTypeNo;
+    self.searchBar.searchTextField.returnKeyType = UIReturnKeySearch;
+    self.searchBar.barTintColor = self.view.backgroundColor;
+    self.searchHeader = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.tableView.bounds.size.width, 56)];
+    self.searchBar.frame = self.searchHeader.bounds;
+    [self.searchHeader addSubview:self.searchBar];
+    self.tableView.tableHeaderView = self.searchHeader;
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGRect headerFrame = self.searchHeader.frame;
+    headerFrame.size.width = self.tableView.bounds.size.width;
+    if (!CGRectEqualToRect(headerFrame, self.searchHeader.frame)) {
+        self.searchHeader.frame = headerFrame;
+        self.searchBar.frame = self.searchHeader.bounds;
+        self.tableView.tableHeaderView = self.searchHeader;
+    }
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return self.visibleNames.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"nexa.profile"];
+    if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"nexa.profile"];
+    NSArray<NSString *> *names = self.visibleNames;
+    if (indexPath.row >= names.count) return cell;
+    NSString *name = names[indexPath.row];
+    id rawProfile = self.profiles[name];
+    NSDictionary *profile = [rawProfile isKindOfClass:NSDictionary.class] ? rawProfile : @{};
+    NSString *version = [profile[@"lastVersionId"] isKindOfClass:NSString.class] ? profile[@"lastVersionId"] : @"Unknown version";
+    cell.backgroundColor = self.view.backgroundColor;
+    cell.contentView.backgroundColor = self.view.backgroundColor;
+    cell.textLabel.textColor = UIColor.whiteColor;
+    cell.textLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.68 alpha:1.0];
+    cell.textLabel.text = name;
+    cell.detailTextLabel.text = version;
+    cell.accessoryType = [name isEqualToString:self.selectedProfileName] ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    cell.tintColor = [UIColor colorWithRed:178.0/255.0 green:116.0/255.0 blue:255.0/255.0 alpha:1.0];
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    NSArray<NSString *> *names = self.visibleNames;
+    if (indexPath.row >= names.count) return;
+    NSString *name = names[indexPath.row];
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (self.selectionHandler) self.selectionHandler(name);
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (NSString *)normalizedSearchValue:(NSString *)value {
+    NSString *lower = (value ?: @"").lowercaseString;
+    NSMutableString *normalized = [NSMutableString stringWithCapacity:lower.length];
+    NSCharacterSet *separators = [NSCharacterSet characterSetWithCharactersInString:@" ._-/\\\\:"];
+    for (NSUInteger index = 0; index < lower.length; index++) {
+        unichar character = [lower characterAtIndex:index];
+        if (![separators characterIsMember:character]) {
+            [normalized appendFormat:@"%C", character];
+        }
+    }
+    return normalized;
+}
+
+- (void)cancelPicker {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText {
+    NSString *query = [self normalizedSearchValue:searchText];
+    if (!query.length) {
+        self.visibleNames = self.profileNames ?: @[];
+    } else {
+        NSMutableArray<NSString *> *matches = [NSMutableArray array];
+        for (NSString *name in self.profileNames) {
+            id rawProfile = self.profiles[name];
+            NSDictionary *profile = [rawProfile isKindOfClass:NSDictionary.class] ? rawProfile : @{};
+            NSString *version = [profile[@"lastVersionId"] isKindOfClass:NSString.class] ? profile[@"lastVersionId"] : @"";
+            NSString *searchable = [self normalizedSearchValue:[NSString stringWithFormat:@"%@ %@", name, version]];
+            if ([searchable containsString:query]) {
+                [matches addObject:name];
+            }
+        }
+        self.visibleNames = matches;
+    }
+    [self.tableView reloadData];
+}
+
+@end
+
 @interface LauncherNavigationController () <UIDocumentPickerDelegate, UIPickerViewDataSource, PLPickerViewDelegate, UIPopoverPresentationControllerDelegate> {
 }
 
@@ -49,21 +169,19 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         [self setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
     }
     UIToolbar *targetToolbar = self.toolbar;
-    BOOL hasLiquidGlass = _UISolariumEnabled && _UISolariumEnabled();
-    
-    if(hasLiquidGlass) {
-        self.versionTextField = [[PickTextField alloc] initWithFrame:CGRectMake(0, 0, MIN(self.view.frame.size.width,self.view.frame.size.height)*0.8 - 40, 36)];
-        self.progressViewMain = [[UIProgressView alloc] initWithFrame:CGRectMake(20, -5, self.versionTextField.frame.size.width-40, 0)];
-    } else {
-        self.versionTextField = [[PickTextField alloc] initWithFrame:CGRectMake(4, 4, self.toolbar.frame.size.width * 0.8 - 8, self.toolbar.frame.size.height - 8)];
-        self.progressViewMain = [[UIProgressView alloc] initWithFrame:CGRectMake(0, 0, targetToolbar.frame.size.width, 0)];
-    }
+    self.versionTextField = [[PickTextField alloc] initWithFrame:CGRectMake(8, 5, MAX(220, targetToolbar.frame.size.width * 0.72 - 12), targetToolbar.frame.size.height - 10)];
+    self.progressViewMain = [[UIProgressView alloc] initWithFrame:CGRectMake(0, 0, targetToolbar.frame.size.width, 0)];
     [self.versionTextField addTarget:self.versionTextField action:@selector(resignFirstResponder) forControlEvents:UIControlEventEditingDidEndOnExit];
     self.versionTextField.autoresizingMask = AUTORESIZE_MASKS;
-    self.versionTextField.placeholder = @"Specify version...";
+    self.versionTextField.placeholder = @"Select Minecraft version";
+    self.versionTextField.backgroundColor = [UIColor colorWithRed:18.0/255.0 green:16.0/255.0 blue:35.0/255.0 alpha:1.0];
+    self.versionTextField.textColor = UIColor.whiteColor;
+    self.versionTextField.layer.cornerRadius = 9;
+    self.versionTextField.layer.borderWidth = 1;
+    self.versionTextField.layer.borderColor = [UIColor colorWithRed:83.0/255.0 green:65.0/255.0 blue:132.0/255.0 alpha:1.0].CGColor;
     self.versionTextField.leftView = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
-    self.versionTextField.rightView = [[UIImageView alloc] initWithImage:[[UIImage imageNamed:@"SpinnerArrow"] _imageWithSize:CGSizeMake(30, 30)]];
-    self.versionTextField.rightView.frame = CGRectMake(0, 0, self.versionTextField.frame.size.height * 0.9, self.versionTextField.frame.size.height * 0.9);
+    self.versionTextField.rightView = [[UIImageView alloc] initWithImage:[[UIImage imageNamed:@"SpinnerArrow"] _imageWithSize:CGSizeMake(24, 24)]];
+    self.versionTextField.rightView.frame = CGRectMake(0, 0, 32, 32);
     self.versionTextField.leftViewMode = UITextFieldViewModeAlways;
     self.versionTextField.rightViewMode = UITextFieldViewModeAlways;
     self.versionTextField.textAlignment = NSTextAlignmentCenter;
@@ -71,60 +189,37 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     self.versionPickerView = [[PLPickerView alloc] init];
     self.versionPickerView.delegate = self;
     self.versionPickerView.dataSource = self;
-
     [self reloadProfileList];
-
     self.versionTextField.inputView = self.versionPickerView;
     [self.versionTextField setupDoneButtonWithTarget:self action:@selector(versionClosePicker)];
 
-    UIView *textFieldContainer = nil;
-    if(hasLiquidGlass) {
-        textFieldContainer = [[UIView alloc] initWithFrame:self.versionTextField.frame];
-        [textFieldContainer addSubview:self.progressViewMain];
-        self.buttonInstallItem = [[UIBarButtonItem alloc] initWithTitle:localize(@"Play", nil)
-                                                                  style:UIBarButtonItemStylePlain
-                                                                 target:self
-                                                                 action:@selector(performInstallOrShowDetails:)];
-        self.buttonInstallItem.enabled = NO;
-        dispatch_async(dispatch_get_main_queue(), ^{
-            self.buttonInstallItem.buttonGlassView.backgroundColor = [UIColor colorWithRed:121/255.0 green:56/255.0 blue:162/255.0 alpha:0.5];
-        });
-        [textFieldContainer addSubview:self.versionTextField];
-        UIBarButtonItem *textFieldItem = [[UIBarButtonItem alloc] initWithCustomView:textFieldContainer];
-        self.globalToolbarItems = @[
-            textFieldItem,
-            self.buttonInstallItem,
-        ];
-    } else {
-        self.buttonInstall = [UIButton buttonWithType:UIButtonTypeSystem];
-        setButtonPointerInteraction(self.buttonInstall);
-        [self.buttonInstall setTitle:localize(@"Play", nil) forState:UIControlStateNormal];
-        self.buttonInstall.autoresizingMask = AUTORESIZE_MASKS;
-        self.buttonInstall.backgroundColor = [UIColor colorWithRed:121/255.0 green:56/255.0 blue:162/255.0 alpha:1.0];
-        self.buttonInstall.layer.cornerRadius = 5;
-        self.buttonInstall.frame = CGRectMake(self.toolbar.frame.size.width * 0.8, 4, self.toolbar.frame.size.width * 0.2, self.toolbar.frame.size.height - 8);
-        self.buttonInstall.tintColor = UIColor.whiteColor;
-        self.buttonInstall.enabled = NO;
-        [self.buttonInstall addTarget:self action:@selector(performInstallOrShowDetails:) forControlEvents:UIControlEventPrimaryActionTriggered];
-        [targetToolbar addSubview:self.progressViewMain];
-        [targetToolbar addSubview:self.versionTextField];
-        [targetToolbar addSubview:self.buttonInstall];
-    }
-    
+    self.buttonInstall = [UIButton buttonWithType:UIButtonTypeSystem];
+    setButtonPointerInteraction(self.buttonInstall);
+    [self.buttonInstall setTitle:localize(@"Play", nil) forState:UIControlStateNormal];
+    self.buttonInstall.autoresizingMask = AUTORESIZE_MASKS;
+    self.buttonInstall.backgroundColor = [UIColor colorWithRed:117.0/255.0 green:49.0/255.0 blue:232.0/255.0 alpha:1.0];
+    self.buttonInstall.layer.cornerRadius = 9;
+    self.buttonInstall.layer.borderWidth = 1;
+    self.buttonInstall.layer.borderColor = [UIColor colorWithRed:174.0/255.0 green:117.0/255.0 blue:255.0/255.0 alpha:1.0].CGColor;
+    self.buttonInstall.frame = CGRectMake(targetToolbar.frame.size.width * 0.76, 5, targetToolbar.frame.size.width * 0.23, targetToolbar.frame.size.height - 10);
+    self.buttonInstall.tintColor = UIColor.whiteColor;
+    self.buttonInstall.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+    self.buttonInstall.enabled = NO;
+    [self.buttonInstall addTarget:self action:@selector(performInstallOrShowDetails:) forControlEvents:UIControlEventTouchUpInside];
+    [targetToolbar addSubview:self.progressViewMain];
+    [targetToolbar addSubview:self.versionTextField];
+    [targetToolbar addSubview:self.buttonInstall];
+
     self.progressViewMain.autoresizingMask = AUTORESIZE_MASKS;
     self.progressViewMain.hidden = YES;
     self.progressText = [[UILabel alloc] initWithFrame:self.versionTextField.frame];
     self.progressText.adjustsFontSizeToFitWidth = YES;
     self.progressText.autoresizingMask = AUTORESIZE_MASKS;
-    self.progressText.font = [self.progressText.font fontWithSize:16];
+    self.progressText.font = [self.progressText.font fontWithSize:14];
     self.progressText.textAlignment = NSTextAlignmentCenter;
+    self.progressText.textColor = UIColor.whiteColor;
     self.progressText.userInteractionEnabled = NO;
-    
-    if(hasLiquidGlass) {
-        [textFieldContainer addSubview:self.progressText];
-    } else {
-        [targetToolbar addSubview:self.progressText];
-    }
+    [targetToolbar addSubview:self.progressText];
 
     [self fetchRemoteVersionList];
     [NSNotificationCenter.defaultCenter addObserver:self
@@ -284,6 +379,15 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         return;
     }
 
+    NSDictionary *selectedProfile = PLProfiles.current.profiles[self.versionTextField.text];
+    NSString *selectedVersionId = selectedProfile[@"lastVersionId"];
+    if (![selectedVersionId isKindOfClass:NSString.class] || selectedVersionId.length == 0) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Select a version" message:@"Choose a valid Minecraft version before launching." preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+        return;
+    }
+
     if (BaseAuthenticator.current == nil) {
         // Present the account selector if none selected
         UIViewController *view = [(UINavigationController *)self.splitViewController.viewControllers[0]
@@ -324,6 +428,75 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     });
 }
 
+- (void)showVersionPicker {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self showVersionPicker];
+        });
+        return;
+    }
+    self.toolbarHidden = NO;
+    [self.view layoutIfNeeded];
+    [self.versionTextField becomeFirstResponder];
+}
+
+- (void)selectProfileNamed:(NSString *)name {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self selectProfileNamed:name];
+        });
+        return;
+    }
+    NSDictionary *profile = PLProfiles.current.profiles[name];
+    if (![profile isKindOfClass:NSDictionary.class]) return;
+    PLProfiles.current.selectedProfileName = name;
+    self.versionTextField.text = name;
+    self.profileSelectedAt = (int)[PLProfiles.current.profiles.allKeys indexOfObject:name];
+    UIViewController *home = self.viewControllers.lastObject;
+    if ([home isKindOfClass:LauncherHomeViewController.class]) {
+        [(LauncherHomeViewController *)home refreshProfileInformation];
+    }
+}
+
+- (void)showHomeVersionPickerFrom:(UIButton *)sender {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self showHomeVersionPickerFrom:sender];
+        });
+        return;
+    }
+    NSDictionary *profiles = PLProfiles.current.profiles ?: @{};
+    NSArray<NSString *> *names = [[profiles allKeys] sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
+    if (names.count == 0) {
+        UIAlertController *emptyAlert = [UIAlertController alertControllerWithTitle:@"No versions" message:@"Create a Minecraft profile first." preferredStyle:UIAlertControllerStyleAlert];
+        [emptyAlert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:emptyAlert animated:YES completion:nil];
+        return;
+    }
+    NEXAVersionPickerViewController *picker = [[NEXAVersionPickerViewController alloc] initWithStyle:UITableViewStylePlain];
+    picker.profiles = profiles;
+    picker.profileNames = names;
+    picker.selectedProfileName = PLProfiles.current.selectedProfileName;
+    __weak typeof(self) weakSelf = self;
+    picker.selectionHandler = ^(NSString *name) {
+        [weakSelf selectProfileNamed:name];
+    };
+    UINavigationController *pickerNavigation = [[UINavigationController alloc] initWithRootViewController:picker];
+    pickerNavigation.modalPresentationStyle = UIModalPresentationFormSheet;
+    pickerNavigation.preferredContentSize = CGSizeMake(MIN(560, MAX(360, CGRectGetWidth(self.view.bounds) - 48)), MIN(680, 56 + MIN(names.count, 8) * 60 + 100));
+    pickerNavigation.navigationBar.tintColor = [UIColor colorWithRed:190.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
+    picker.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:picker action:@selector(cancelPicker)];
+    [self presentViewController:pickerNavigation animated:YES completion:nil];
+}
+
+- (void)launchSelectedVersionFromHome:(UIButton *)sender {
+    if (!self.versionTextField.hasText) {
+        [self showHomeVersionPickerFrom:sender];
+        return;
+    }
+    [self performInstallOrShowDetails:sender];
+}
+
 - (void)performInstallOrShowDetails:(id)sender {
     BOOL usesBarButtonItem = [sender isKindOfClass:UIBarButtonItem.class];
     if (self.task) {
@@ -345,7 +518,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         [self presentViewController:self.progressVC animated:YES completion:nil];
     } else {
         if (usesBarButtonItem) {
-            sender = ((UIBarButtonItem *)sender).buttonGlassView;
+            sender = self.view;
         }
         [self launchMinecraft:sender];
     }
@@ -482,11 +655,14 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 
 #pragma mark - UIPickerView stuff
 - (void)pickerView:(PLPickerView *)pickerView didSelectRow:(NSInteger)row inComponent:(NSInteger)component {
-    self.profileSelectedAt = row;
-    //((UIImageView *)self.versionTextField.leftView).image = [pickerView imageAtRow:row column:component];
-    ((UIImageView *)self.versionTextField.leftView).image = [pickerView imageAtRow:row column:component];
+    NSInteger count = [self pickerView:pickerView numberOfRowsInComponent:component];
+    if (row < 0 || row >= count) return;
+    self.profileSelectedAt = (int)row;
+    ((UIImageView *)self.versionTextField.leftView).image = [UIImage imageNamed:@"DefaultProfile"];
     self.versionTextField.text = [self pickerView:pickerView titleForRow:row forComponent:component];
-    PLProfiles.current.selectedProfileName = self.versionTextField.text;
+    if (self.versionTextField.text.length > 0) {
+        PLProfiles.current.selectedProfileName = self.versionTextField.text;
+    }
 }
 
 - (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)pickerView {
@@ -497,19 +673,41 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     return PLProfiles.current.profiles.count;
 }
 
-- (NSString *)pickerView:(UIPickerView *)pickerView titleForRow:(NSInteger)row forComponent:(NSInteger)component {
-    return PLProfiles.current.profiles.allValues[row][@"name"];
+- (NSString *)pickerView:(PLPickerView *)pickerView titleForRow:(NSInteger)row forComponent:(NSInteger)component {
+    NSArray *profiles = PLProfiles.current.profiles.allValues;
+    if (row < 0 || row >= profiles.count) return @"";
+    id rawProfile = profiles[row];
+    NSDictionary *profile = [rawProfile isKindOfClass:NSDictionary.class] ? rawProfile : @{};
+    id name = profile[@"name"];
+    return [name isKindOfClass:NSString.class] ? name : @"Unknown profile";
 }
 
-- (void)pickerView:(UIPickerView *)pickerView enumerateImageView:(UIImageView *)imageView forRow:(NSInteger)row forComponent:(NSInteger)component {
+- (void)pickerView:(PLPickerView *)pickerView enumerateImageView:(UIImageView *)imageView forRow:(NSInteger)row forComponent:(NSInteger)component {
+    NSArray *profiles = PLProfiles.current.profiles.allValues;
+    if (row < 0 || row >= profiles.count) {
+        imageView.image = [UIImage imageNamed:@"DefaultProfile"];
+        return;
+    }
     UIImage *fallbackImage = [[UIImage imageNamed:@"DefaultProfile"] _imageWithSize:CGSizeMake(40, 40)];
-    NSString *urlString = PLProfiles.current.profiles.allValues[row][@"icon"];
-    [imageView setImageWithURL:[NSURL URLWithString:urlString] placeholderImage:fallbackImage];
+    id rawProfile = profiles[row];
+    NSDictionary *profile = [rawProfile isKindOfClass:NSDictionary.class] ? rawProfile : @{};
+    id rawURL = profile[@"icon"];
+    NSURL *url = [rawURL isKindOfClass:NSString.class] ? [NSURL URLWithString:rawURL] : nil;
+    [imageView setImageWithURL:url placeholderImage:fallbackImage];
 }
 
 - (void)versionClosePicker {
     [self.versionTextField endEditing:YES];
-    [self pickerView:self.versionPickerView didSelectRow:[self.versionPickerView selectedRowInComponent:0] inComponent:0];
+    NSInteger count = [self pickerView:self.versionPickerView numberOfRowsInComponent:0];
+    if (count > 0) {
+        NSInteger selectedRow = MAX(0, MIN([self.versionPickerView selectedRowInComponent:0], count - 1));
+        [self pickerView:self.versionPickerView didSelectRow:selectedRow inComponent:0];
+    }
+    UIViewController *current = self.viewControllers.lastObject;
+    if ([current isKindOfClass:LauncherHomeViewController.class]) {
+        [(LauncherHomeViewController *)current refreshProfileInformation];
+        self.toolbarHidden = YES;
+    }
 }
 
 #pragma mark - View controller UI mode
@@ -520,15 +718,18 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    [sidebarViewController updateAccountInfo];
-    if (self.globalToolbarItems) {
-        if (!self.viewControllers.firstObject.toolbarItems) {
-            self.viewControllers.firstObject.toolbarItems = self.globalToolbarItems;
-        }
-        // resize textFieldContainer to fit, need dispatch queue or it freezes for some reason...
-        dispatch_async(dispatch_get_main_queue(), ^{
-            self.versionTextField.superview.frame = CGRectMake(0, 0, MIN(self.view.frame.size.width,self.view.frame.size.height)*0.8 - 40, 36);
-        });
+    if (self.globalToolbarItems && !self.viewControllers.firstObject.toolbarItems) {
+        self.viewControllers.firstObject.toolbarItems = self.globalToolbarItems;
+    }
+    CGFloat toolbarWidth = self.toolbar.bounds.size.width;
+    CGFloat toolbarHeight = self.toolbar.bounds.size.height;
+    if (toolbarWidth > 0 && toolbarHeight > 0) {
+        CGFloat playWidth = MIN(124, MAX(88, toolbarWidth * 0.2));
+        CGFloat controlHeight = MAX(34, toolbarHeight - 10);
+        self.versionTextField.frame = CGRectMake(8, 5, MAX(160, toolbarWidth - playWidth - 24), controlHeight);
+        self.buttonInstall.frame = CGRectMake(toolbarWidth - playWidth - 8, 5, playWidth, controlHeight);
+        self.progressText.frame = self.versionTextField.frame;
+        self.progressViewMain.frame = CGRectMake(0, 0, toolbarWidth, 2);
     }
 }
 
