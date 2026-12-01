@@ -183,6 +183,16 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         gameDir = @(getenv("GAME_DIR"));
         launchJar = YES;
     }
+    NSError *directoryError = nil;
+    for (NSString *directory in @[
+        [gameDir stringByAppendingPathComponent:@"logs"],
+        [gameDir stringByAppendingPathComponent:@"crash-reports"]
+    ]) {
+        if (![fm createDirectoryAtPath:directory withIntermediateDirectories:YES attributes:nil error:&directoryError]) {
+            NSLog(@"[JavaLauncher] Could not prepare game log directory %@: %@", directory, directoryError.localizedDescription);
+            directoryError = nil;
+        }
+    }
     NSLog(@"[JavaLauncher] Looking for Java %d or later", minVersion);
     NSString *javaHome = getSelectedJavaHome(defaultJRETag, minVersion);
 
@@ -247,6 +257,21 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     margv[++margc] = "-Dorg.lwjgl.system.allocator=system";
     //margv[++margc] = "-Dorg.lwjgl.util.NoChecks=true";
     margv[++margc] = "-Dlog4j2.formatMsgNoLookups=true";
+    {
+        NSString *logCfg = [NSString stringWithFormat:@"%s/log4j2-ame.xml", getenv("AME_HOME")];
+        NSString *xml = @"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            "<Configuration status=\"WARN\">\n"
+            "<Appenders><Console name=\"Console\" target=\"SYSTEM_OUT\" direct=\"true\">\n"
+            "<PatternLayout pattern=\"[%d{HH:mm:ss}] [%t/%level] (%logger{1}) %msg{nolookups}%n\"/>\n"
+            "</Console><File name=\"GameFile\" fileName=\"${sys:user.dir}/logs/latest.log\" append=\"false\">\n"
+            "<PatternLayout pattern=\"[%d{HH:mm:ss}] [%t/%level] (%logger{1}) %msg{nolookups}%n\"/>\n"
+            "</File></Appenders>\n"
+            "<Loggers><Root level=\"info\"><AppenderRef ref=\"Console\"/><AppenderRef ref=\"GameFile\"/></Root></Loggers>\n"
+            "</Configuration>\n";
+        if ([xml writeToFile:logCfg atomically:YES encoding:NSUTF8StringEncoding error:nil]) {
+            margv[++margc] = [NSString stringWithFormat:@"-Dlog4j.configurationFile=%@", logCfg].UTF8String;
+        }
+    }
 
     // Preset OpenGL libname
     const char *glLibName = getenv("RENDERER");
