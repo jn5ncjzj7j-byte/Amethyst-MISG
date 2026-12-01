@@ -9,6 +9,10 @@ NSMutableArray<NSDictionary *> *localVersionList, *remoteVersionList;
 
 - (void)enterModInstallerWithPath:(NSString *)path hitEnterAfterWindowShown:(BOOL)hitEnter;
 - (void)fetchLocalVersionList;
+- (void)showVersionPicker;
+- (void)showHomeVersionPickerFrom:(UIButton *)sender;
+- (void)selectProfileNamed:(NSString *)name;
+- (void)launchSelectedVersionFromHome:(UIButton *)sender;
 - (void)setInteractionEnabled:(BOOL)enable forDownloading:(BOOL)downloading;
 
 @end
