@@ -9,14 +9,26 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <mach/mach.h>
+#include <mach/task.h>
+#include <mach/thread_status.h>
+#include <mach/exception_types.h>
+
+#include "renderer_info.h"
 #include "utils.h"
+#include "ctxbridges/vk_preflight.h"
 
 #import "ios_uikit_bridge.h"
 #import "JavaLauncher.h"
 #import "LauncherPreferences.h"
+#import "LWJGLVersions.h"
 #import "MinecraftOptionUtils.h"
+#import "MobileGLConfig.h"
+#import "MoltenVKConfig.h"
+#import "KosmicKrispConfig.h"
 #import "PLLogOutputView.h"
 #import "PLProfiles.h"
+#import "ZinkConfig.h"
 
 #define fm NSFileManager.defaultManager
 
@@ -30,6 +42,7 @@ BOOL validateVirtualMemorySpace(size_t size) {
         return NO;
     return YES;
 }
+
 
 void init_loadDefaultEnv() {
     /* Define default env */
@@ -48,6 +61,19 @@ void init_loadDefaultEnv() {
 
     // Override OpenGL version to 4.1 for Zink
     setenv("MESA_GL_VERSION_OVERRIDE", "4.1", 1);
+
+    // MoltenVK 1.4.3 performance defaults for Apple GPUs.
+    // Use setenv(..., 0) so per-profile/user Java environment overrides win.
+    setenv("MVK_CONFIG_FAST_MATH_ENABLED", "2", 0);
+    setenv("MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS", "1", 0);
+    setenv("MVK_CONFIG_PREFILL_METAL_COMMAND_BUFFERS", "0", 0);
+    setenv("MVK_CONFIG_USE_COMMAND_POOLING", "1", 0);
+    setenv("MVK_CONFIG_USE_MTLHEAP", "1", 0);
+    setenv("MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS", "1", 0);
+    setenv("MVK_CONFIG_VK_SEMAPHORE_SUPPORT_STYLE", "1", 0);
+    setenv("MVK_CONFIG_RESUME_LOST_DEVICE", "1", 0);
+    // errors only, the default info level dumps ~160 lines of extensions on every instance (the verbose graphics pref below raises it)
+    setenv("MVK_CONFIG_LOG_LEVEL", "1", 0);
 
     // Runs JVM in a separate thread
     setenv("HACK_IGNORE_START_ON_FIRST_THREAD", "1", 1);
@@ -99,6 +125,38 @@ void init_loadCustomJvmFlags(int* argc, const char** argv) {
     }
 }
 
+static BOOL versionIsMinecraft263OrNewer(NSString *versionId) {
+    if (![versionId isKindOfClass:NSString.class]) return NO;
+    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"(?<![\\d.])(\\d{2})\\.(\\d+)" options:0 error:nil];
+    __block BOOL found = NO;
+    [re enumerateMatchesInString:versionId options:0 range:NSMakeRange(0, versionId.length)
+                      usingBlock:^(NSTextCheckingResult *m, NSMatchingFlags f, BOOL *stop) {
+        int major = [versionId substringWithRange:[m rangeAtIndex:1]].intValue;
+        int minor = [versionId substringWithRange:[m rangeAtIndex:2]].intValue;
+        if (major > 26 || (major == 26 && minor >= 3)) {
+            found = YES;
+            *stop = YES;
+        }
+    }];
+    return found;
+}
+
+static BOOL versionHasVulkanBackend(NSString *versionId) {
+    if (![versionId isKindOfClass:NSString.class]) return NO;
+    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"(?<![\\d.])(\\d{2})\\.(\\d+)" options:0 error:nil];
+    __block BOOL found = NO;
+    [re enumerateMatchesInString:versionId options:0 range:NSMakeRange(0, versionId.length)
+                      usingBlock:^(NSTextCheckingResult *m, NSMatchingFlags f, BOOL *stop) {
+        int major = [versionId substringWithRange:[m rangeAtIndex:1]].intValue;
+        int minor = [versionId substringWithRange:[m rangeAtIndex:2]].intValue;
+        if (major > 26 || (major == 26 && minor >= 2)) {
+            found = YES;
+            *stop = YES;
+        }
+    }];
+    return found;
+}
+
 int launchJVM(NSString *username, id launchTarget, int width, int height, int minVersion) {
     NSLog(@"[JavaLauncher] Beginning JVM launch");
 
@@ -111,7 +169,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     if (requiresTXMWorkaround) {
         static void *result;
         if(!result) result = JIT26CreateRegionLegacy(getpagesize());
-        if ((uint32_t)result != 0x690000E0) {
+        if ((uint32_t)(uintptr_t)result != 0x690000E0) {
             munmap(result, getpagesize());
             // we can't continue since legacy script only allows calling breakpoint once
             NSString *inBundleScriptPath = [NSBundle.mainBundle pathForResource:@"UniversalJIT26" ofType:@"js"];
@@ -131,7 +189,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
             [PLLogOutputView handleExitCode:1];
             return 1;
         }
-        JIT26SendJITScript([NSString stringWithContentsOfFile:[NSBundle.mainBundle pathForResource:@"UniversalJIT26Extension" ofType:@"js"]]);
+        JIT26SendJITScript([NSString stringWithContentsOfFile:[NSBundle.mainBundle pathForResource:@"UniversalJIT26Extension" ofType:@"js"] encoding:NSUTF8StringEncoding error:nil]);
         JIT26SetDetachAfterFirstBr(!jit26AlwaysAttached);
         // make sure we don't get stuck in EXC_BAD_ACCESS
         task_set_exception_ports(mach_task_self(), EXC_MASK_BAD_ACCESS, 0, EXCEPTION_DEFAULT, MACHINE_THREAD_STATE);
@@ -151,6 +209,10 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     BOOL launchJar = NO;
     NSString *gameDir;
     NSString *defaultJRETag;
+    AMLWJGLVersion *lwjgl = nil;
+    BOOL vulkanUnavailable = NO;
+    BOOL gameHasVulkanBackend = NO;
+    BOOL lwjglVersionMismatch = NO;
     NSCAssert(launchTarget, @"Unexpected nil launchTarget");
     if ([launchTarget isKindOfClass:NSDictionary.class]) {
         // Get preferred Java version from current profile
@@ -169,10 +231,88 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
             defaultJRETag = @"1_17_newer";
         }
 
-        // Setup RENDERER
+
+        AMLWJGLSelection *lwjglPick = [AMLWJGLVersions selectForRequiredVersion:launchTarget[@"lwjglVersion"]
+                                                                       versionId:launchTarget[@"id"]];
+        lwjgl = lwjglPick.version;
+        if (lwjglPick.warning) {
+            lwjglVersionMismatch = YES;
+            NSLog(@"[LWJGL] %@", lwjglPick.warning);
+        }
+
+        // Setup AME_RENDERER
         NSString *renderer = [PLProfiles resolveKeyForCurrentProfile:@"renderer"];
+        gameHasVulkanBackend = versionHasVulkanBackend(launchTarget[@"id"]) || versionHasVulkanBackend(launchTarget[@"inheritsFrom"]);
+        if (![renderer isKindOfClass:NSString.class]) {
+            NSLog(@"[JavaLauncher] Invalid renderer preference; using a supported default");
+            renderer = @"auto";
+        }
+        if ([renderer isEqualToString:@"misg-rendered"]) {
+            NSString *selectedBackend = gameHasVulkanBackend ? @RENDERER_NAME_MOLTENVK : @RENDERER_NAME_VK_ZINK;
+            NSLog(@"[Misg Rendered] Selected %@ for %@", selectedBackend, launchTarget[@"id"] ?: launchTarget[@"inheritsFrom"] ?: @"unknown version");
+            renderer = selectedBackend;
+        }
+        if (ame_renderer_from_name(renderer.UTF8String) == AME_RENDERER_UNKNOWN) {
+            NSLog(@"[JavaLauncher] Unknown renderer preference %@; using a supported default", renderer);
+            renderer = gameHasVulkanBackend ? @RENDERER_NAME_MOLTENVK : @"auto";
+        }
+        if (gameHasVulkanBackend && ame_renderer_from_name(renderer.UTF8String) == AME_RENDERER_AUTO) {
+            renderer = @RENDERER_NAME_MOLTENVK;
+        }
         NSLog(@"[JavaLauncher] RENDERER is set to %@\n", renderer);
-        setenv("RENDERER", renderer.UTF8String, 1);
+        setenv("AME_RENDERER", renderer.UTF8String, 1);
+
+        // Apply Zink-specific environment variables if Zink renderer is selected
+        if ([renderer hasPrefix:@"libOSMesa"]) {
+            [ZinkConfig applyZinkEnvironmentFromPreferences];
+            NSString *configSummary = [ZinkConfig activeConfigSummary];
+            NSLog(@"[ZinkConfig] ========== Zink Renderer Active (Mesa 25) ==========");
+            NSLog(@"[ZinkConfig] %@", configSummary);
+            setenv("ZINK_ACTIVE_CONFIG", configSummary.UTF8String, 1);
+        }
+
+       
+        if (isMobileGLRenderer(renderer.UTF8String)) {
+            [MobileGLConfig applyEnvironmentFromPreferences];
+            NSLog(@"[MobileGLConfig] %@", [MobileGLConfig activeConfigSummary]);
+        } else {
+            unsetenv("MOBILEGL_BACKEND_TYPE");
+            unsetenv("MOBILEGL_LOG_FILE_PATH");
+        }
+
+        ame_renderer_t vulkanKind = ame_renderer_from_name(renderer.UTF8String);
+        if (ame_renderer_is_vulkan_native(vulkanKind)) {
+            // env first, the driver reads its config once when it is loaded
+            const char *vulkanFile = ame_vulkan_library_file(vulkanKind);
+            NSString *vulkanPath = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:
+                                    [@"Frameworks/" stringByAppendingString:[NSString stringWithUTF8String:vulkanFile]]];
+            if (vulkanKind == AME_RENDERER_KOSMICKRISP) {
+                [KosmicKrispConfig applyEnvironmentFromPreferences];
+            } else {
+                [MoltenVKConfig applyEnvironmentFromPreferences];
+            }
+
+            setenv("AME_VULKAN_DRIVER", vulkanPath.UTF8String, 1);
+            ame_vk_preflight_t pf = ame_vk_preflight(vulkanPath.UTF8String);
+            if (pf.ok) {
+                NSLog(@"[Vulkan] %s Vulkan %u.%u.%u, %@", vulkanFile, pf.apiVersion >> 22, (pf.apiVersion >> 12) & 0x3ff, pf.apiVersion & 0xfff,
+                      vulkanKind == AME_RENDERER_KOSMICKRISP ? [KosmicKrispConfig activeConfigSummary]
+                                                             : [MoltenVKConfig activeConfigSummary]);
+            } else {
+                NSLog(@"[Vulkan] %s preflight failed: %s", vulkanFile, pf.error);
+                vulkanUnavailable = YES;
+                renderer = @"auto";
+                setenv("AME_RENDERER", "auto", 1);
+            }
+        }
+
+        // MobileGlues wants a writable dir for its log/cache, the default one is android's /sdcard
+        if (!strcmp(renderer.UTF8String, "libmobileglues.dylib") && getenv("AME_HOME")) {
+            NSString *mgDir = [NSString stringWithFormat:@"%s/mobileglues", getenv("AME_HOME")];
+            [NSFileManager.defaultManager createDirectoryAtPath:mgDir withIntermediateDirectories:YES attributes:nil error:nil];
+            setenv("MG_DIR_PATH", mgDir.UTF8String, 1);
+        }
+
         // Setup gameDir
         gameDir = [NSString stringWithFormat:@"%s/instances/%@/%@",
             getenv("AME_HOME"), getPrefObject(@"general.game_directory"),
@@ -182,7 +322,26 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         defaultJRETag = @"execute_jar";
         gameDir = @(getenv("GAME_DIR"));
         launchJar = YES;
+        // same default a game without lwjglVersion gets
+        lwjgl = [AMLWJGLVersions selectForRequiredVersion:nil versionId:nil].version;
     }
+    NSError *directoryError = nil;
+    for (NSString *directory in @[
+        [gameDir stringByAppendingPathComponent:@"logs"],
+        [gameDir stringByAppendingPathComponent:@"crash-reports"]
+    ]) {
+        if (![fm createDirectoryAtPath:directory withIntermediateDirectories:YES attributes:nil error:&directoryError]) {
+            NSLog(@"[JavaLauncher] Could not prepare game log directory %@: %@", directory, directoryError.localizedDescription);
+            directoryError = nil;
+        }
+    }
+
+    if (!lwjgl) {
+        UIKit_returnToSplitView();
+        showDialog(localize(@"Error", nil), @"No LWJGL versions are listed in lwjgl_versions.txt, the app bundle is incomplete.");
+        return 1;
+    }
+    NSLog(@"[JavaLauncher] Using LWJGL from %@", lwjgl.folder);
     NSLog(@"[JavaLauncher] Looking for Java %d or later", minVersion);
     NSString *javaHome = getSelectedJavaHome(defaultJRETag, minVersion);
 
@@ -225,8 +384,21 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         return 1;
     }
 
-    // Setup options.txt
-    [MinecraftOptionUtils setupOptionsAtGameDir:gameDir];
+    NSString *graphicsBackend = nil;
+    if (gameHasVulkanBackend) {
+        BOOL vulkanRuns = !vulkanUnavailable && ame_renderer_is_vulkan_native(ame_renderer_from_name(getenv("AME_RENDERER")));
+        if (vulkanRuns) {
+            // Vulkan-only renderers have no GL to fall back to
+            graphicsBackend = @"vulkan";
+        } else if (vulkanUnavailable) {
+            // the Vulkan driver failed its preflight, a saved "vulkan" could never start
+            graphicsBackend = @"opengl";
+        }
+        // any other renderer (MobileGL, Zink, ...): leave options.txt alone so the in-game
+        // Graphics API choice is kept between launches (#42)
+        NSLog(@"[JavaLauncher] preferredGraphicsBackend=%@", graphicsBackend ?: @"(untouched)");
+    }
+    [MinecraftOptionUtils setupOptionsAtGameDir:gameDir graphicsBackend:graphicsBackend];
     
     int margc = -1;
     const char *margv[1000];
@@ -238,7 +410,31 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     }
     margv[++margc] = "-Xms128M";
     margv[++margc] = [NSString stringWithFormat:@"-Xmx%dM", allocmem].UTF8String;
-    margv[++margc] = [NSString stringWithFormat:@"-Djava.library.path=%@/Frameworks", NSBundle.mainBundle.bundlePath].UTF8String;
+    
+    NSString *frameworksPath = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks"];
+    NSString *lwjglNativeSubfolder = lwjgl.nativeSubfolder;
+    NSString *javaLibraryPath = frameworksPath;
+    if (lwjglNativeSubfolder) {
+        javaLibraryPath = [NSString stringWithFormat:@"%@:%@",
+                            [frameworksPath stringByAppendingPathComponent:lwjglNativeSubfolder],
+                            frameworksPath];
+        // sdl3_hook finds libSDL3 through this
+        setenv("AME_LWJGL_NATIVE_SUBFOLDER", lwjglNativeSubfolder.UTF8String, 1);
+    }
+    margv[++margc] = [NSString stringWithFormat:@"-Djava.library.path=%@", javaLibraryPath].UTF8String;
+
+    // video.resolution (percent) for the SDL path, java shrinks the pixel size it reports to minecraft
+    margv[++margc] = [NSString stringWithFormat:@"-Damethyst.resolutionScale=%.3f", getPrefFloat(@"video.resolution") / 100.0].UTF8String;
+
+    margv[++margc] = "-Damethyst.noUpcalls=true";
+
+    if (lwjglNativeSubfolder) {
+        NSString *sdlDylibPath = [[frameworksPath stringByAppendingPathComponent:lwjglNativeSubfolder] stringByAppendingPathComponent:@"libSDL3_controlify.dylib"];
+        if ([fm fileExistsAtPath:sdlDylibPath]) {
+            margv[++margc] = [NSString stringWithFormat:@"-Ddev.isxander.sdl.library=%@", sdlDylibPath].UTF8String;
+        }
+    }
+    margv[++margc] = [NSString stringWithFormat:@"-Dpojav.lwjglVersion=%@", lwjgl.folder].UTF8String;
     margv[++margc] = [NSString stringWithFormat:@"-Duser.dir=%@", gameDir].UTF8String;
     margv[++margc] = [NSString stringWithFormat:@"-Duser.home=%s", getenv("AME_HOME")].UTF8String;
     margv[++margc] = [NSString stringWithFormat:@"-Duser.timezone=%@", NSTimeZone.localTimeZone.name].UTF8String;
@@ -248,19 +444,60 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     //margv[++margc] = "-Dorg.lwjgl.util.NoChecks=true";
     margv[++margc] = "-Dlog4j2.formatMsgNoLookups=true";
 
+    // minecraft runs with no log4j config here so everything under ERROR vanishes, give it a plain console one
+    {
+        NSString *logCfg = [NSString stringWithFormat:@"%s/log4j2-ame.xml", getenv("AME_HOME")];
+        NSString *xml = @"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            "<Configuration status=\"WARN\">\n"
+            "<Appenders><Console name=\"Console\" target=\"SYSTEM_OUT\" direct=\"true\">\n"
+            "<PatternLayout pattern=\"[%d{HH:mm:ss}] [%t/%level] (%logger{1}) %msg{nolookups}%n\"/>\n"
+            "</Console><File name=\"GameFile\" fileName=\"${sys:user.dir}/logs/latest.log\" append=\"false\">\n"
+            "<PatternLayout pattern=\"[%d{HH:mm:ss}] [%t/%level] (%logger{1}) %msg{nolookups}%n\"/>\n"
+            "</File></Appenders>\n"
+            "<Loggers><Root level=\"info\"><AppenderRef ref=\"Console\"/><AppenderRef ref=\"GameFile\"/></Root></Loggers>\n"
+            "</Configuration>\n";
+        if ([xml writeToFile:logCfg atomically:YES encoding:NSUTF8StringEncoding error:nil]) {
+            margv[++margc] = [NSString stringWithFormat:@"-Dlog4j.configurationFile=%@", logCfg].UTF8String;
+            margv[++margc] = [NSString stringWithFormat:@"-Damethyst.log4jConfig=%@", logCfg].UTF8String;
+        }
+    }
+
     // Preset OpenGL libname
-    const char *glLibName = getenv("RENDERER");
+    const char *glLibName = getenv("AME_RENDERER");
     if (glLibName) {
-        if (!strcmp(glLibName, "auto")) {
-            // workaround only applies to 1.20.2+
+        if (!strcmp(glLibName, "auto") || ame_renderer_is_vulkan_native(ame_renderer_from_name(glLibName))) {
+            // workaround only applies to 1.20.2+, MoltenVK games that ask for GL land here too
             glLibName = RENDERER_NAME_MTL_ANGLE;
         }
         margv[++margc] = [NSString stringWithFormat:@"-Dorg.lwjgl.opengl.libname=%s", glLibName].UTF8String;
     }
 
+    // read by GLFWVulkan.glfwVulkanSupported, absent means yes
+    if (vulkanUnavailable) margv[++margc] = "-Dame.vulkan.available=false";
+
+    // LWJGL's bare dylib lookup does not search Frameworks, so give it the bundled path of the selected driver
+    ame_renderer_t lwjglVulkanKind = ame_renderer_from_name(getenv("AME_RENDERER"));
+    NSString *bundledVulkan = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:
+                               [@"Frameworks/" stringByAppendingString:[NSString stringWithUTF8String:ame_vulkan_library_file(lwjglVulkanKind)]]];
+    NSString *vulkanShim = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/libame_vulkan.dylib"];
+    NSString *vulkanLibrary = ame_renderer_is_vulkan_native(lwjglVulkanKind) && [fm fileExistsAtPath:vulkanShim] ? vulkanShim : bundledVulkan;
+    if ([fm fileExistsAtPath:vulkanLibrary]) {
+        margv[++margc] = [NSString stringWithFormat:@"-Dame.vulkan.libpath=%@", vulkanLibrary].UTF8String;
+    }
+
     NSString *librariesPath = [NSString stringWithFormat:@"%@/libs", NSBundle.mainBundle.bundlePath];
+    if (lwjglVersionMismatch) {
+        // Sodium refuses to start when the game asks for a newer LWJGL than the bundled one (#48)
+        margv[++margc] = "-Dsodium.checks.issue2561=false";
+    }
     margv[++margc] = [NSString stringWithFormat:@"-javaagent:%@/patchjna_agent.jar=", librariesPath].UTF8String;
-    if(getPrefBool(@"general.cosmetica")) {
+    BOOL useCosmeticaDNS = getPrefBool(@"general.cosmetica");
+    if ([launchTarget isKindOfClass:NSDictionary.class]) {
+        useCosmeticaDNS = useCosmeticaDNS
+            && !versionIsMinecraft263OrNewer(launchTarget[@"id"])
+            && !versionIsMinecraft263OrNewer(launchTarget[@"inheritsFrom"]);
+    }
+    if (useCosmeticaDNS) {
         margv[++margc] = [NSString stringWithFormat:@"-javaagent:%@/arc_dns_injector.jar=23.95.137.176", librariesPath].UTF8String;
     }
 
@@ -358,7 +595,13 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     init_loadCustomJvmFlags(&margc, (const char **)margv);
     NSLog(@"[Init] Found JLI lib");
 
-    NSString *classpath = [NSString stringWithFormat:@"%@/*", librariesPath];
+    NSString *classpath;
+    if (lwjglNativeSubfolder) {
+        classpath = [NSString stringWithFormat:@"%@/%@/*:%@/*",
+                     librariesPath, lwjglNativeSubfolder, librariesPath];
+    } else {
+        classpath = [NSString stringWithFormat:@"%@/*", librariesPath];
+    }
     if (launchJar) {
         classpath = [classpath stringByAppendingFormat:@":%@", launchTarget];
     }
