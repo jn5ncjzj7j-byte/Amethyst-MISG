@@ -9,11 +9,29 @@ workflows:
       - name: Initialize submodules
         script: |
           git submodule update --init --recursive
+          test -f Natives/external/MobileGlues/MobileGlues-cpp/CMakeLists.txt
+          test -f Natives/external/MobileGL/CMakeLists.txt
       - name: Install build dependencies
         script: |
           brew update
           brew install make cmake ldid
-          brew install --cask temurin@8
+          brew install --cask zulu@8
+          export PATH="$(brew --prefix make)/libexec/gnubin:$(brew --prefix)/bin:$PATH"
+          export BOOTJDK="$(/usr/libexec/java_home -v 1.8)/bin"
+          test -x "$BOOTJDK/javac"
+          "$BOOTJDK/javac" -version
+          gmake --version
+          cmake --version
+          ldid -h >/dev/null 2>&1 || true
+      - name: Verify iOS build inputs
+        script: |
+          test -d Natives/Assets.xcassets
+          test -f Natives/resources/en.lproj/LaunchScreen.storyboardc/Info.plist
+          test -f Natives/ctxbridges/vk_loader_shim.c
+          test -f Natives/external/mcmetal/mcmetal.m
+          test -f Changelog.md
+          test -f Natives/resources/Frameworks/libMoltenVK.dylib
+          xcrun --sdk iphoneos --show-sdk-path
       - name: Build iOS IPA
         script: |
           export PATH="$(brew --prefix make)/libexec/gnubin:$(brew --prefix)/bin:$PATH"
@@ -22,3 +40,4 @@ workflows:
           gmake -j"$(sysctl -n hw.ncpu)" package PLATFORM=2 SLIMMED=1
     artifacts:
       - artifacts/*.ipa
+      - artifacts/*.dSYM
