@@ -517,3 +517,10 @@
 "preference.title.import_content" = "Import";
 
 "preference.title.import_launcher_config" = "Import launcher backup";
+
+"content.installed.search" = "Search installed packs";
+"content.installed.refresh" = "Refresh installed packs";
+"content.installed.item" = "Installed in the selected profile";
+"content.installed.empty" = "No installed packs match this search";
+"content.installed.remove" = "Remove pack";
+"content.installed.remove_confirm" = "Remove %@ from this profile?";
