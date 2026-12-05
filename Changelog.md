@@ -2,6 +2,12 @@
 
 ## 1.2 (Development)
 
+### Home Per-Profile Configuration
+- Added a Home shortcut to edit the currently selected Minecraft profile.
+- The profile editor exposes that profile's Java version, renderer, and allocated memory settings.
+- Kept these settings attached to the selected profile instead of applying global values.
+
+
 ### NEXA Visual Redesign
 - Rebuilt the Home dashboard around a dark cosmic theme with a glowing ring-free planet, starfield, and purple horizon.
 - Replaced translucent Liquid Glass styling in the launcher navigation and version toolbar with opaque, flat surfaces.
