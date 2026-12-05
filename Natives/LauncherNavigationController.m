@@ -179,7 +179,10 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     self.versionTextField.layer.cornerRadius = 9;
     self.versionTextField.layer.borderWidth = 1;
     self.versionTextField.layer.borderColor = [UIColor colorWithRed:83.0/255.0 green:65.0/255.0 blue:132.0/255.0 alpha:1.0].CGColor;
-    self.versionTextField.leftView = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
+    UIImageView *versionIconView = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 34, 34)];
+    versionIconView.contentMode = UIViewContentModeScaleAspectFit;
+    versionIconView.clipsToBounds = YES;
+    self.versionTextField.leftView = versionIconView;
     self.versionTextField.rightView = [[UIImageView alloc] initWithImage:[[UIImage imageNamed:@"SpinnerArrow"] _imageWithSize:CGSizeMake(24, 24)]];
     self.versionTextField.rightView.frame = CGRectMake(0, 0, 32, 32);
     self.versionTextField.leftViewMode = UITextFieldViewModeAlways;
@@ -440,6 +443,28 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     [self.versionTextField becomeFirstResponder];
 }
 
+- (void)updateVersionFieldIconForProfile:(NSDictionary *)profile {
+    UIImageView *imageView = (UIImageView *)self.versionTextField.leftView;
+    if (![imageView isKindOfClass:UIImageView.class]) return;
+    imageView.contentMode = UIViewContentModeScaleAspectFit;
+    imageView.clipsToBounds = YES;
+    UIImage *fallback = [[UIImage imageNamed:@"DefaultProfile"] _imageWithSize:CGSizeMake(28, 28)];
+    NSString *iconValue = [profile[@"icon"] isKindOfClass:NSString.class] ? profile[@"icon"] : nil;
+    if ([iconValue hasPrefix:@"data:image/"] && [iconValue containsString:@","]) {
+        NSString *encoded = [iconValue componentsSeparatedByString:@","].lastObject;
+        NSData *imageData = [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters];
+        UIImage *profileImage = imageData.length ? [UIImage imageWithData:imageData] : nil;
+        imageView.image = profileImage ? [profileImage _imageWithSize:CGSizeMake(28, 28)] : fallback;
+        return;
+    }
+    NSURL *iconURL = iconValue.length ? [NSURL URLWithString:iconValue] : nil;
+    if ([iconURL.scheme.lowercaseString isEqualToString:@"https"] || [iconURL.scheme.lowercaseString isEqualToString:@"http"]) {
+        [imageView setImageWithURL:iconURL placeholderImage:fallback];
+    } else {
+        imageView.image = fallback;
+    }
+}
+
 - (void)selectProfileNamed:(NSString *)name {
     if (!NSThread.isMainThread) {
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -452,6 +477,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     PLProfiles.current.selectedProfileName = name;
     self.versionTextField.text = name;
     self.profileSelectedAt = (int)[PLProfiles.current.profiles.allKeys indexOfObject:name];
+    [self updateVersionFieldIconForProfile:profile];
     UIViewController *home = self.viewControllers.lastObject;
     if ([home isKindOfClass:LauncherHomeViewController.class]) {
         [(LauncherHomeViewController *)home refreshProfileInformation];
@@ -658,11 +684,8 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     NSInteger count = [self pickerView:pickerView numberOfRowsInComponent:component];
     if (row < 0 || row >= count) return;
     self.profileSelectedAt = (int)row;
-    ((UIImageView *)self.versionTextField.leftView).image = [UIImage imageNamed:@"DefaultProfile"];
-    self.versionTextField.text = [self pickerView:pickerView titleForRow:row forComponent:component];
-    if (self.versionTextField.text.length > 0) {
-        PLProfiles.current.selectedProfileName = self.versionTextField.text;
-    }
+    NSString *selectedName = [self pickerView:pickerView titleForRow:row forComponent:component];
+    if (selectedName.length > 0) [self selectProfileNamed:selectedName];
 }
 
 - (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)pickerView {
@@ -688,12 +711,25 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         imageView.image = [UIImage imageNamed:@"DefaultProfile"];
         return;
     }
-    UIImage *fallbackImage = [[UIImage imageNamed:@"DefaultProfile"] _imageWithSize:CGSizeMake(40, 40)];
+    imageView.contentMode = UIViewContentModeScaleAspectFit;
+    imageView.clipsToBounds = YES;
+    UIImage *fallbackImage = [[UIImage imageNamed:@"DefaultProfile"] _imageWithSize:CGSizeMake(28, 28)];
     id rawProfile = profiles[row];
     NSDictionary *profile = [rawProfile isKindOfClass:NSDictionary.class] ? rawProfile : @{};
-    id rawURL = profile[@"icon"];
-    NSURL *url = [rawURL isKindOfClass:NSString.class] ? [NSURL URLWithString:rawURL] : nil;
-    [imageView setImageWithURL:url placeholderImage:fallbackImage];
+    NSString *iconValue = [profile[@"icon"] isKindOfClass:NSString.class] ? profile[@"icon"] : nil;
+    if ([iconValue hasPrefix:@"data:image/"] && [iconValue containsString:@","]) {
+        NSString *encoded = [iconValue componentsSeparatedByString:@","].lastObject;
+        NSData *imageData = [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters];
+        UIImage *profileImage = imageData.length ? [UIImage imageWithData:imageData] : nil;
+        imageView.image = profileImage ? [profileImage _imageWithSize:CGSizeMake(28, 28)] : fallbackImage;
+    } else {
+        NSURL *url = iconValue.length ? [NSURL URLWithString:iconValue] : nil;
+        if ([url.scheme.lowercaseString isEqualToString:@"https"] || [url.scheme.lowercaseString isEqualToString:@"http"]) {
+            [imageView setImageWithURL:url placeholderImage:fallbackImage];
+        } else {
+            imageView.image = fallbackImage;
+        }
+    }
 }
 
 - (void)versionClosePicker {
