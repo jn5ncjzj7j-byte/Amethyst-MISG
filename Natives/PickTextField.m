@@ -51,8 +51,8 @@
 }
 
 - (BOOL)prefersPopoverPresentation {
-    BOOL hasLiquidGlass = _UISolariumEnabled && _UISolariumEnabled();
-    return hasLiquidGlass || NSProcessInfo.processInfo.isMacCatalystApp;
+    if (@available(iOS 26.0, *)) return YES;
+    return NSProcessInfo.processInfo.isMacCatalystApp;
 }
 
 - (void)setupDoneButtonWithTarget:(id)target action:(SEL)action {
