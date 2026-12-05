@@ -17,6 +17,7 @@
 - Updated the selected profile icon whenever the active profile changes, including Base64 data-URI profile icons.
 - Constrained the toolbar profile icon to a small aspect-fit image so it no longer expands beyond the version selector.
 - Displayed friendly renderer names alongside the selected Java runtime and memory allocation on Home.
+- Added the native MoltenVK and Misg Rendered (Vulkan/Kosmic Krisp) choices to renderer settings.
 
 ### Stability and Layout Fixes
 - Replaced the Home version action sheet with a searchable, scrollable profile picker.
