@@ -10,6 +10,7 @@
 #import "LauncherPreferences.h"
 #import "LauncherPreferencesViewController.h"
 #import "LauncherProfilesViewController.h"
+#import "LauncherProfileEditorViewController.h"
 #import "installer/ModrinthModsViewController.h"
 #import "PLProfiles.h"
 #import "UIButton+AFNetworking.h"
@@ -389,6 +390,37 @@
     self.ramValueLabel = ramValueLabel;
     self.metadataRow = row;
     [self.contentStack addArrangedSubview:row];
+
+    UIButton *configure = [UIButton buttonWithType:UIButtonTypeSystem];
+    configure.translatesAutoresizingMaskIntoConstraints = NO;
+    configure.backgroundColor = [self nexaColorRed:20 green:18 blue:39];
+    configure.layer.cornerRadius = 12;
+    configure.layer.borderWidth = 1;
+    configure.layer.borderColor = [self nexaColorRed:80 green:62 blue:132].CGColor;
+    [configure setTitle:@"Configure selected version" forState:UIControlStateNormal];
+    [configure setTitleColor:[self nexaColorRed:205 green:181 blue:255] forState:UIControlStateNormal];
+    configure.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    [configure setImage:[UIImage systemImageNamed:@"slider.horizontal.3"] forState:UIControlStateNormal];
+    configure.tintColor = [self nexaColorRed:205 green:181 blue:255];
+    configure.imageEdgeInsets = UIEdgeInsetsMake(0, -8, 0, 8);
+    [configure addTarget:self action:@selector(configureSelectedVersion) forControlEvents:UIControlEventTouchUpInside];
+    [self.contentStack addArrangedSubview:configure];
+    [configure.heightAnchor constraintEqualToConstant:46].active = YES;
+}
+
+- (void)configureSelectedVersion {
+    NSString *profileName = PLProfiles.current.selectedProfileName;
+    NSMutableDictionary *profile = [PLProfiles.current.profiles[profileName] mutableCopy];
+    if (!profile) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"No profile selected" message:@"Select or create a Minecraft profile before configuring its Java version, renderer, or memory." preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+        return;
+    }
+    LauncherProfileEditorViewController *editor = [LauncherProfileEditorViewController new];
+    editor.profile = profile;
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:editor];
+    [self presentViewController:navigation animated:YES completion:nil];
 }
 
 - (UIView *)makeFeatureCard:(NSString *)title subtitle:(NSString *)subtitle symbol:(NSString *)symbol index:(NSUInteger)index {
