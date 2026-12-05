@@ -22,6 +22,13 @@
 - Refined the sidebar orb, account control, and icon-only footer shortcuts.
 - Return to the Home layout after confirming a version selection.
 
+### Restored Installed Content and Settings
+- Restored the Installed tab for resource packs and shaders with selected-profile file listing, search, refresh, and removal.
+- Restored long-press editing, duplicate/delete actions, FPS text formats, and reverse-scroll settings for custom controls.
+- Restored launcher font import/reset, advanced MobileGL and MoltenVK options, and cursor outline roundness.
+- Restored legacy NeoForge metadata fallback and 1.20.1 installer compatibility while retaining Minecraft 26+ version parsing.
+- Restored the FPS and scroll-control key identifiers required by the custom-control editor.
+
 ### Restored Mouse, Touch and FPS Controls
 - Restored the reference SurfaceViewController input implementation, including external mouse handling and virtual cursor behavior.
 - Restored the custom scroll-control button and reverse-scroll support.
