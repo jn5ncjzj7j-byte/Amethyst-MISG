@@ -115,9 +115,8 @@
     headerOrb.layer.shadowColor = [self nexaColorRed:129 green:89 blue:255].CGColor;
     headerOrb.layer.shadowOpacity = 0.9;
     headerOrb.layer.shadowRadius = 10;
-    UILabel *headerName = [self labelWithText:@"NEXA" size:18 weight:UIFontWeightBold color:UIColor.whiteColor];
+    UILabel *headerName = [self labelWithText:@"Home" size:18 weight:UIFontWeightBold color:UIColor.whiteColor];
     headerName.frame = CGRectMake(34, 0, 78, 36);
-    headerName.attributedText = [[NSAttributedString alloc] initWithString:@"NEXA" attributes:@{NSKernAttributeName:@2}];
     [self.brandHeaderView addSubview:headerOrb];
     [self.brandHeaderView addSubview:headerName];
 
