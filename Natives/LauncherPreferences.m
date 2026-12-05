@@ -205,6 +205,7 @@ NSString* getSelectedJavaHome(NSString* defaultJRETag, int minVersion) {
 NSArray* getRendererKeys(BOOL containsDefault) {
     NSMutableArray *array = @[
         @"auto",
+        @"misg-rendered",
         @ RENDERER_NAME_GL4ES,
         @ RENDERER_NAME_MTL_ANGLE,
         @ RENDERER_NAME_MOBILEGLUES,
@@ -226,13 +227,14 @@ NSArray* getRendererNames(BOOL containsDefault) {
 
     array = @[
         localize(@"preference.title.renderer.debug.auto", nil),
+        @"Misg Rendered",
         localize(@"preference.title.renderer.debug.gl4es", nil),
         localize(@"preference.title.renderer.debug.angle", nil),
         localize(@"preference.title.renderer.debug.mg", nil),
         localize(@"preference.title.renderer.debug.mobilegl", nil),
         localize(@"preference.title.renderer.debug.zink", nil),
         @"MoltenVK",
-        @"Misg Rendered (Vulkan)"
+        @"Kosmic Krisp"
     ].mutableCopy;
 
     if (containsDefault) {
