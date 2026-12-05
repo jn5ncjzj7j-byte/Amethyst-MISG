@@ -233,8 +233,8 @@ NSArray* getRendererNames(BOOL containsDefault) {
         localize(@"preference.title.renderer.debug.mg", nil),
         localize(@"preference.title.renderer.debug.mobilegl", nil),
         localize(@"preference.title.renderer.debug.zink", nil),
-        @"MoltenVK",
-        @"Kosmic Krisp"
+        localize(@"preference.title.renderer.debug.moltenvk", nil),
+        localize(@"preference.title.renderer.debug.kosmickrisp", nil)
     ].mutableCopy;
 
     if (containsDefault) {
