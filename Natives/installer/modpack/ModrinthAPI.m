@@ -99,18 +99,20 @@
     }
     NSArray<NSString *> *names = [response valueForKey:@"name"];
     NSMutableArray<NSString *> *mcNames = [NSMutableArray new];
-    NSMutableArray<NSString *> *urls = [NSMutableArray new];
-    NSMutableArray<NSString *> *hashes = [NSMutableArray new];
-    NSMutableArray<NSString *> *sizes = [NSMutableArray new];
-    [response enumerateObjectsUsingBlock:
-  ^(NSDictionary *version, NSUInteger i, BOOL *stop) {
-        NSDictionary *file = [version[@"files"] firstObject];
-        mcNames[i] = [version[@"game_versions"] firstObject];
-        sizes[i] = file[@"size"];
-        urls[i] = file[@"url"];
-        NSDictionary *hashesMap = file[@"hashes"];
-        hashes[i] = hashesMap[@"sha1"] ?: [NSNull null];
-    }];
+    NSMutableArray *urls = [NSMutableArray new];
+    NSMutableArray *hashes = [NSMutableArray new];
+    NSMutableArray *sizes = [NSMutableArray new];
+    for (id value in response) {
+        if (![value isKindOfClass:NSDictionary.class]) continue;
+        NSDictionary *version = value;
+        NSDictionary *file = [version[@"files"] isKindOfClass:NSArray.class] ? [version[@"files"] firstObject] : nil;
+        NSArray *gameVersions = [version[@"game_versions"] isKindOfClass:NSArray.class] ? version[@"game_versions"] : @[];
+        [mcNames addObject:gameVersions.firstObject ?: [NSNull null]];
+        [sizes addObject:file[@"size"] ?: [NSNull null]];
+        [urls addObject:file[@"url"] ?: [NSNull null]];
+        NSDictionary *hashesMap = [file[@"hashes"] isKindOfClass:NSDictionary.class] ? file[@"hashes"] : @{};
+        [hashes addObject:hashesMap[@"sha1"] ?: [NSNull null]];
+    }
     item[@"versionNames"] = names;
     item[@"mcVersionNames"] = mcNames;
     item[@"versionSizes"] = sizes;
