@@ -12,6 +12,12 @@
 - Refined the sidebar orb, account control, and icon-only footer shortcuts.
 - Return to the Home layout after confirming a version selection.
 
+### Restored Mouse, Touch and FPS Controls
+- Restored the reference SurfaceViewController input implementation, including external mouse handling and virtual cursor behavior.
+- Restored the custom scroll-control button and reverse-scroll support.
+- Restored the FPS button display and native rendered-frame counting for OpenGL and Vulkan presentation paths.
+- Restored cursor preference defaults and aligned renderer selector labels with their saved renderer keys.
+
 ### Restored Game-Side Compatibility
 - Restored the native rendered-frame callback used by FPS tracking.
 - Restored renderer preference validation and fallback handling before launch.
