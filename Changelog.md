@@ -29,6 +29,7 @@
 - Restored legacy NeoForge metadata fallback and 1.20.1 installer compatibility while retaining Minecraft 26+ version parsing.
 - Restored the FPS and scroll-control key identifiers required by the custom-control editor.
 - Restored the A14-and-older Zink GL-thread stability default while keeping the setting user-overridable.
+- Restored duplicate-account cleanup and safe account-file renaming when an account username changes.
 
 ### Restored Mouse, Touch and FPS Controls
 - Restored the reference SurfaceViewController input implementation, including external mouse handling and virtual cursor behavior.
