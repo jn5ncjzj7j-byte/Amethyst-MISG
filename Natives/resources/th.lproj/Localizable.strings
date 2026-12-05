@@ -461,3 +461,7 @@
 "content.installed.empty" = "ไม่พบแพ็กที่ติดตั้งซึ่งตรงกับการค้นหานี้";
 "content.installed.remove" = "ลบแพ็ก";
 "content.installed.remove_confirm" = "ต้องการลบ %@ ออกจากโปรไฟล์นี้หรือไม่?";
+
+"preference.title.mouse_cursor_corner_radius" = "ความโค้งมนของเส้นขอบเคอร์เซอร์";
+"preference.detail.mouse_cursor_corner_radius" = "ปรับความโค้งมนของเส้นขอบเคอร์เซอร์แบบกำหนดเอง";
+"launcher.menu.changelog" = "บันทึกการเปลี่ยนแปลง";
