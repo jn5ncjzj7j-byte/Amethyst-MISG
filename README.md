@@ -12,6 +12,7 @@ The following fixes and improvements have been made in this repository:
 - **Advanced touch controls:** Restored long-press editing, control duplication and deletion, FPS display formatting, reverse-scroll configuration, and the FPS/scroll-control button entries.
 - **Launcher and renderer settings:** Restored custom launcher-font import/reset, MobileGL and MoltenVK tuning options, and the cursor outline-roundness setting.
 - **NeoForge compatibility:** Restored legacy 1.20.1 installer handling and metadata fallback while retaining Minecraft 26+ version parsing. Build verification is pending.
+- **A14 Zink stability:** Restored the conservative default that disables Mesa GL threading on A14 and older devices unless the user explicitly overrides the setting.
 - **iPad interface and Thai localization:** Improved iPad interface-idiom detection and updated Thai localization.
 
 # Angel Aura Amethyst (iOS)
