@@ -12,6 +12,12 @@
 - Refined the sidebar orb, account control, and icon-only footer shortcuts.
 - Return to the Home layout after confirming a version selection.
 
+### Restored Game-Side Compatibility
+- Restored the native rendered-frame callback used by FPS tracking.
+- Restored renderer preference validation and fallback handling before launch.
+- Restored Vulkan driver environment setup and the bundled Vulkan shim library path.
+- Restored the separate MobileGL renderer option in renderer settings.
+
 ### Home Launch Bar and Profile Icons
 - Reused the compact bottom version selector and Play control on Home as well as Versions.
 - Updated the selected profile icon whenever the active profile changes, including Base64 data-URI profile icons.
