@@ -46,9 +46,85 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
 @property(nonatomic, weak) UIImageView *cursorPreviewImageView;
 @property(nonatomic, weak) UIViewController *cursorPreviewController;
 @property(nonatomic) BOOL importingLauncherConfiguration;
+@property(nonatomic) BOOL importingLauncherFont;
 
 
 @end
+
+@interface UILabel (AmethystLauncherFont)
+- (void)ame_setFont:(UIFont *)font;
+@end
+
+@implementation UILabel (AmethystLauncherFont)
++ (void)load {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        method_exchangeImplementations(class_getInstanceMethod(self, @selector(setFont:)), class_getInstanceMethod(self, @selector(ame_setFont:)));
+    });
+}
+- (void)ame_setFont:(UIFont *)font {
+    NSString *fontName = getPrefObject(@"general.launcher_font_name");
+    UIFont *customFont = fontName.length && font ? [UIFont fontWithName:fontName size:font.pointSize] : nil;
+    [self ame_setFont:customFont ?: font];
+}
+@end
+
+@interface UITextField (AmethystLauncherFont)
+- (void)ame_setFont:(UIFont *)font;
+@end
+
+@implementation UITextField (AmethystLauncherFont)
++ (void)load {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        method_exchangeImplementations(class_getInstanceMethod(self, @selector(setFont:)), class_getInstanceMethod(self, @selector(ame_setFont:)));
+    });
+}
+- (void)ame_setFont:(UIFont *)font {
+    NSString *fontName = getPrefObject(@"general.launcher_font_name");
+    UIFont *customFont = fontName.length ? [UIFont fontWithName:fontName size:font.pointSize] : nil;
+    [self ame_setFont:customFont ?: font];
+}
+@end
+
+@interface UITextView (AmethystLauncherFont)
+- (void)ame_setFont:(UIFont *)font;
+@end
+
+@implementation UITextView (AmethystLauncherFont)
++ (void)load {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        method_exchangeImplementations(class_getInstanceMethod(self, @selector(setFont:)), class_getInstanceMethod(self, @selector(ame_setFont:)));
+    });
+}
+- (void)ame_setFont:(UIFont *)font {
+    NSString *fontName = getPrefObject(@"general.launcher_font_name");
+    UIFont *customFont = fontName.length ? [UIFont fontWithName:fontName size:font.pointSize] : nil;
+    [self ame_setFont:customFont ?: font];
+}
+@end
+
+static void AmethystApplyLauncherFontToView(UIView *view) {
+    if ([view isKindOfClass:UILabel.class]) {
+        UILabel *label = (UILabel *)view;
+        label.font = label.font;
+    } else if ([view isKindOfClass:UITextField.class]) {
+        UITextField *field = (UITextField *)view;
+        field.font = field.font;
+    } else if ([view isKindOfClass:UITextView.class]) {
+        UITextView *textView = (UITextView *)view;
+        textView.font = textView.font;
+    }
+    for (UIView *subview in view.subviews) AmethystApplyLauncherFontToView(subview);
+}
+
+static void AmethystRefreshLauncherFont(void) {
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class]) continue;
+        for (UIWindow *window in ((UIWindowScene *)scene).windows) AmethystApplyLauncherFontToView(window);
+    }
+}
 
 @implementation LauncherPreferencesViewController
 
