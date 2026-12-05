@@ -149,6 +149,7 @@
 @property(nonatomic, strong) NSTimer *searchDebounceTimer;
 @property(nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *displayNameCache;
 @property(nonatomic, strong) dispatch_queue_t searchQueue;
+- (void)finishLoadingVersions;
 @end
 
 @implementation ForgeInstallViewController
