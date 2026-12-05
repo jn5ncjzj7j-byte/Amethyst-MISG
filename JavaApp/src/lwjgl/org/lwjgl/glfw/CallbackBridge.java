@@ -45,6 +45,8 @@ public class CallbackBridge {
 
     public static native void nativeSetGrabbing(boolean grab);
 
+    public static native void nativeOnFramePresented();
+
     /**
      * Returns the native iOS rendering view used by Amethyst.
      */
