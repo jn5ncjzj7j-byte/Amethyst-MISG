@@ -6,6 +6,7 @@ The following fixes and improvements have been made in this repository:
 - **Fabric and mod-loader libraries:** Fixed inherited library replacement and merging so Fabric, Quilt, Forge, and derived profiles retain the required loader dependencies when the Minecraft runtime classpath is assembled.
 - **Minecraft startup audio dependency:** Added Mojang's missing `text2speech` library to the runtime classpath to prevent the related missing-class startup failure.
 - **Modrinth mod installation:** Fixed first-open profile filter initialization and allowed mod downloads to continue when optional installed-version inspection fails.
+- **Modrinth version details:** Fixed an out-of-range mutable-array write that could crash when loading a project's available versions; missing optional file metadata is now handled safely.
 - **Installed mods and update checks:** Avoided unnecessary remote version lookups for unrelated local JAR files and made update checks manual instead of running automatically when opening the installed-mods page.
 - **Local content importing:** Added an import action for local `.jar` mods and `.zip` resource packs and shader packs, targeting the selected profile's content folders. This change is awaiting build and on-device verification.
 - **Installed content management:** Restored the Installed tab for resource packs and shaders, including installed-file listing, search, refresh, and removal for the selected profile.
