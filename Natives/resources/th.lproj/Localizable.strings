@@ -454,3 +454,10 @@
 "preference.title.import_content" = "นำเข้า";
 
 "preference.title.import_launcher_config" = "นำเข้าข้อมูลสำรอง Launcher";
+
+"content.installed.search" = "ค้นหาแพ็กที่ติดตั้งแล้ว";
+"content.installed.refresh" = "รีเฟรชรายการแพ็กที่ติดตั้ง";
+"content.installed.item" = "ติดตั้งอยู่ในโปรไฟล์ที่เลือก";
+"content.installed.empty" = "ไม่พบแพ็กที่ติดตั้งซึ่งตรงกับการค้นหานี้";
+"content.installed.remove" = "ลบแพ็ก";
+"content.installed.remove_confirm" = "ต้องการลบ %@ ออกจากโปรไฟล์นี้หรือไม่?";
