@@ -59,6 +59,8 @@
     NSMutableArray *javaList = [getPrefObject(@"java.java_homes") allKeys].mutableCopy;
     [javaList sortUsingSelector:@selector(compare:)];
     javaList[0] = @"(default)";
+    NSArray *ramKeys = @[@"auto", @"512", @"768", @"1024", @"1280", @"1536", @"1792", @"2048", @"2304", @"2560"];
+    NSArray *ramNames = @[@"Auto", @"512 MB", @"768 MB", @"1024 MB", @"1280 MB", @"1536 MB", @"1792 MB", @"2048 MB", @"2304 MB", @"2560 MB"];
 
     // Setup version picker
     [self setupVersionPicker];
@@ -138,6 +140,13 @@
               @"type": self.typePickField,
               @"pickKeys": javaList,
               @"pickList": javaList
+            },
+            @{@"key": @"ramAllocation",
+              @"icon": @"memorychip",
+              @"title": @"RAM allocation",
+              @"type": self.typePickField,
+              @"pickKeys": ramKeys,
+              @"pickList": ramNames
             },
             @{@"key": @"javaArgs",
               @"icon": @"slider.vertical.3",
