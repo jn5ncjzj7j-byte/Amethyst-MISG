@@ -8,6 +8,10 @@ The following fixes and improvements have been made in this repository:
 - **Modrinth mod installation:** Fixed first-open profile filter initialization and allowed mod downloads to continue when optional installed-version inspection fails.
 - **Installed mods and update checks:** Avoided unnecessary remote version lookups for unrelated local JAR files and made update checks manual instead of running automatically when opening the installed-mods page.
 - **Local content importing:** Added an import action for local `.jar` mods and `.zip` resource packs and shader packs, targeting the selected profile's content folders. This change is awaiting build and on-device verification.
+- **Installed content management:** Restored the Installed tab for resource packs and shaders, including installed-file listing, search, refresh, and removal for the selected profile.
+- **Advanced touch controls:** Restored long-press editing, control duplication and deletion, FPS display formatting, reverse-scroll configuration, and the FPS/scroll-control button entries.
+- **Launcher and renderer settings:** Restored custom launcher-font import/reset, MobileGL and MoltenVK tuning options, and the cursor outline-roundness setting.
+- **NeoForge compatibility:** Restored legacy 1.20.1 installer handling and metadata fallback while retaining Minecraft 26+ version parsing. Build verification is pending.
 - **iPad interface and Thai localization:** Improved iPad interface-idiom detection and updated Thai localization.
 
 # Angel Aura Amethyst (iOS)
