@@ -17,6 +17,28 @@
 #import "utils.h"
 #import "installer/modpack/CurseForgeAPI.h"
 
+static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloat borderWidth) {
+    if (!image || borderWidth <= 0.0) return image;
+    UIImage *foreground = image;
+    if (image.renderingMode == UIImageRenderingModeAlwaysTemplate && tintColor) {
+        foreground = [image imageWithTintColor:tintColor renderingMode:UIImageRenderingModeAlwaysOriginal];
+    }
+    UIImage *outline = [foreground imageWithTintColor:UIColor.blackColor renderingMode:UIImageRenderingModeAlwaysOriginal];
+    CGFloat scale = foreground.scale > 0.0 ? foreground.scale : UIScreen.mainScreen.scale;
+    CGSize outputSize = CGSizeMake(foreground.size.width + borderWidth * 2.0, foreground.size.height + borderWidth * 2.0);
+    UIGraphicsBeginImageContextWithOptions(outputSize, NO, scale);
+    for (NSInteger x = -1; x <= 1; x++) {
+        for (NSInteger y = -1; y <= 1; y++) {
+            if (x == 0 && y == 0) continue;
+            [outline drawAtPoint:CGPointMake(borderWidth + x * borderWidth, borderWidth + y * borderWidth)];
+        }
+    }
+    [foreground drawAtPoint:CGPointMake(borderWidth, borderWidth)];
+    UIImage *result = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return [result imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+}
+
 @interface LauncherPreferencesViewController()<UIDocumentPickerDelegate, UIColorPickerViewControllerDelegate, PHPickerViewControllerDelegate>
 @property(nonatomic) NSArray<NSString*> *rendererKeys, *rendererList;
 @property(nonatomic, weak) UIImageView *cursorPreviewImageView;
@@ -92,8 +114,14 @@
         else if ([shape isEqualToString:@"hand"]) symbol = @"hand.point.up.left.fill";
         image = [[UIImage systemImageNamed:symbol] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
     }
+    id radiusPreference = getPrefObject(@"control.mouse_cursor_corner_radius");
+    CGFloat outlineWidth = radiusPreference && [radiusPreference doubleValue] > 0.0 ? 1.0 : 0.0;
+    UIColor *tint = [self colorFromPreferenceValue:getPrefObject(@"control.mouse_cursor_color")];
+    if (![shape isEqualToString:@"crosshair"]) {
+        image = AMOutlinedCursorImage(image, ([style isEqualToString:@"minecraft"] || [shape isEqualToString:@"image"]) ? nil : tint, outlineWidth);
+    }
     self.cursorPreviewImageView.image = image;
-    self.cursorPreviewImageView.tintColor = ([style isEqualToString:@"minecraft"] || [shape isEqualToString:@"crosshair"] || [shape isEqualToString:@"image"]) ? nil : [self colorFromPreferenceValue:getPrefObject(@"control.mouse_cursor_color")];
+    self.cursorPreviewImageView.tintColor = nil;
 }
 
 - (void)showCursorPreview {
@@ -291,7 +319,7 @@
     self.setPreference = ^(NSString *section, NSString *key, id value){
         NSString *keyFull = [NSString stringWithFormat:@"%@.%@", section, key];
         setPrefObject(keyFull, value);
-        if ([section isEqualToString:@"control"] && [@[@"mouse_cursor_style", @"mouse_cursor_shape", @"mouse_cursor_color", @"mouse_cursor_image", @"mouse_cursor_hotspot"] containsObject:key]) {
+        if ([section isEqualToString:@"control"] && [@[@"mouse_cursor_style", @"mouse_cursor_shape", @"mouse_cursor_color", @"mouse_cursor_image", @"mouse_cursor_hotspot", @"mouse_cursor_corner_radius"] containsObject:key]) {
             [[NSNotificationCenter defaultCenter] postNotificationName:@"AmethystMouseCursorAppearanceDidChange" object:nil];
         }
     };
@@ -581,6 +609,13 @@
                 @"action": ^void(NSString *shape) {
                     self.setPreference(@"control", @"mouse_cursor_style", @"custom");
                 }
+            },
+            @{@"key": @"mouse_cursor_corner_radius",
+                @"hasDetail": @YES,
+                @"icon": @"capsule",
+                @"type": self.typeSlider,
+                @"min": @(0),
+                @"max": @(4)
             },
             @{@"key": @"mouse_cursor_color",
                 @"icon": @"paintpalette",
