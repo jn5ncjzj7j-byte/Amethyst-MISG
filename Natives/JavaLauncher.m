@@ -356,7 +356,10 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     NSLog(@"[JavaLauncher] JAVA_HOME has been set to %@", javaHome);
 
     int allocmem;
-    if (getPrefBool(@"java.auto_ram")) {
+    NSString *profileRAM = [PLProfiles resolveKeyForCurrentProfile:@"ramAllocation"];
+    if (profileRAM.length > 0 && ![profileRAM isEqualToString:@"auto"]) {
+        allocmem = profileRAM.intValue;
+    } else if (getPrefBool(@"java.auto_ram")) {
         CGFloat autoRatio = getEntitlementValue(@"com.apple.private.memorystatus") ? 0.4 : 0.25;
         allocmem = roundf((NSProcessInfo.processInfo.physicalMemory >> 20) * autoRatio);
     } else {
