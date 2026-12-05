@@ -25,7 +25,8 @@
 ### Restored Installed Content and Settings
 - Restored the Installed tab for resource packs and shaders with selected-profile file listing, search, refresh, and removal.
 - Restored long-press editing, duplicate/delete actions, FPS text formats, and reverse-scroll settings for custom controls.
-- Restored launcher font import/reset, advanced MobileGL and MoltenVK options, and cursor outline roundness.
+- Restored launcher font import/reset, including font registration and refreshing existing launcher views, while preserving the NEXA settings UI.
+- Restored advanced MobileGL and MoltenVK options and cursor outline roundness.
 - Restored legacy NeoForge metadata fallback and 1.20.1 installer compatibility while retaining Minecraft 26+ version parsing.
 - Restored the FPS and scroll-control key identifiers required by the custom-control editor.
 - Restored the A14-and-older Zink GL-thread stability default while keeping the setting user-overridable.
