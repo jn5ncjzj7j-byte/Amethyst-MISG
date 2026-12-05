@@ -14,7 +14,7 @@ The following fixes and improvements have been made in this repository:
 - **NeoForge compatibility:** Restored legacy 1.20.1 installer handling and metadata fallback while retaining Minecraft 26+ version parsing. Build verification is pending.
 - **A14 Zink stability:** Restored the conservative default that disables Mesa GL threading on A14 and older devices unless the user explicitly overrides the setting.
 - **Account handling:** Restored duplicate-account detection by Minecraft profile ID/XUID and safe account-file renaming when usernames change.
-- **Build failure fix:** The previous GitHub Actions build exposed a missing `parentEditor` property declaration in `CCMenuViewController`. Restored the declaration in `CustomControlsViewController.h`; the follow-up build is queued and still needs to pass.
+- **Build failure fixes:** Restored the missing `parentEditor` declaration used by the custom-control editor. The next build then exposed missing launcher-font import state and refresh helpers; restored the font registration, application-wide font refresh, and import-state property from the old implementation while preserving the NEXA settings screen. A new build is required to verify both fixes.
 - **iPad interface and Thai localization:** Improved iPad interface-idiom detection and updated Thai localization.
 
 # Angel Aura Amethyst (iOS)
