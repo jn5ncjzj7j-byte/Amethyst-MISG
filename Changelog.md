@@ -2,6 +2,10 @@
 
 ## 1.2 (Development)
 
+### Version Picker
+- Added a visible search field for filtering Minecraft profiles by profile name or installed version.
+- Redesigned version entries as individual NEXA-styled cards with clearer profile/version labels and selected-profile indication.
+
 ### Home Per-Profile Configuration
 - Added a Home shortcut to edit the currently selected Minecraft profile.
 - The profile editor exposes that profile's Java version, renderer, and allocated memory settings.
