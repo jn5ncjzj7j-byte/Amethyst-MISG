@@ -146,7 +146,6 @@
     ]];
 
     [self buildHero];
-    [self buildLaunchControls];
     [self buildMetadata];
     [self buildFeatureSection];
     [self buildNewsCard];
@@ -501,10 +500,12 @@
     NSString *version = profile[@"lastVersionId"] ?: @"Choose a version";
     NSString *javaVersion = [PLProfiles resolveKeyForCurrentProfile:@"javaVersion"] ?: @"0";
     NSString *runtime = [javaVersion isEqualToString:@"0"] ? @"Auto" : [NSString stringWithFormat:@"Java %@", javaVersion];
-    NSString *renderer = [PLProfiles resolveKeyForCurrentProfile:@"renderer"] ?: @"Default";
+    NSString *rendererKey = [PLProfiles resolveKeyForCurrentProfile:@"renderer"] ?: @"(default)";
+    NSArray *rendererKeys = getRendererKeys(YES);
+    NSArray *rendererNames = getRendererNames(YES);
+    NSUInteger rendererIndex = [rendererKeys indexOfObject:rendererKey];
+    NSString *renderer = rendererIndex != NSNotFound && rendererIndex < rendererNames.count ? rendererNames[rendererIndex] : rendererKey;
     NSString *ram = getPrefBool(@"java.auto_ram") ? @"Auto" : [NSString stringWithFormat:@"%ld MB", (long)getPrefInt(@"java.allocated_memory")];
-    self.versionButton.accessibilityLabel = [NSString stringWithFormat:@"Selected Minecraft version: %@", version];
-    [self.versionButton setTitle:[NSString stringWithFormat:@"  %@", version] forState:UIControlStateNormal];
     self.runtimeValueLabel.text = runtime;
     self.rendererValueLabel.text = renderer;
     self.ramValueLabel.text = ram;
@@ -858,7 +859,7 @@
     UIViewController *destination = selected.vcArray.firstObject;
     BOOL alreadyShowingDestination = contentNavigationController.topViewController == destination;
     if (!self.isInitialVc && index == self.activeOptionIndex && alreadyShowingDestination) {
-        contentNavigationController.toolbarHidden = index != 1;
+        contentNavigationController.toolbarHidden = index != 0 && index != 1;
         return;
     }
     if (self.isInitialVc) {
@@ -871,7 +872,7 @@
     }
     self.activeOptionIndex = index;
     if (index < 3) self.lastSelectedIndex = (int)index;
-    contentNavigationController.toolbarHidden = index != 1;
+    contentNavigationController.toolbarHidden = index != 0 && index != 1;
     selected.vcArray[0].navigationItem.rightBarButtonItem = self.accountBtnItem;
     NSMutableArray<UIBarButtonItem *> *leftItems = [NSMutableArray arrayWithObject:self.splitViewController.displayModeButtonItem];
     if ([selected.vcArray[0] respondsToSelector:@selector(importLocalFile)]) {
