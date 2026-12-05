@@ -1,4 +1,5 @@
 #import "config.h"
+#import "renderer_info.h"
 #import "utils.h"
 #import "LauncherPreferences.h"
 #import "PLPreferences.h"
