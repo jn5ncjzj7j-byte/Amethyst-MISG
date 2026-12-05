@@ -12,6 +12,12 @@
 - Refined the sidebar orb, account control, and icon-only footer shortcuts.
 - Return to the Home layout after confirming a version selection.
 
+### Home Launch Bar and Profile Icons
+- Reused the compact bottom version selector and Play control on Home as well as Versions.
+- Updated the selected profile icon whenever the active profile changes, including Base64 data-URI profile icons.
+- Constrained the toolbar profile icon to a small aspect-fit image so it no longer expands beyond the version selector.
+- Displayed friendly renderer names alongside the selected Java runtime and memory allocation on Home.
+
 ### Stability and Layout Fixes
 - Replaced the Home version action sheet with a searchable, scrollable profile picker.
 - Cached profile search results so large profile lists are not rescanned for every table row.
