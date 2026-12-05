@@ -524,3 +524,7 @@
 "content.installed.empty" = "No installed packs match this search";
 "content.installed.remove" = "Remove pack";
 "content.installed.remove_confirm" = "Remove %@ from this profile?";
+
+"preference.title.mouse_cursor_corner_radius" = "Cursor outline roundness";
+"preference.detail.mouse_cursor_corner_radius" = "Adjust how rounded the custom cursor outline looks.";
+"launcher.menu.changelog" = "Changelog";
