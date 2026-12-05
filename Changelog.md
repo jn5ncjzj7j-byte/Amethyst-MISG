@@ -17,6 +17,7 @@
 - Restored renderer preference validation and fallback handling before launch.
 - Restored Vulkan driver environment setup and the bundled Vulkan shim library path.
 - Restored the separate MobileGL renderer option in renderer settings.
+- Restored custom cursor outline rendering and the cursor corner-radius control.
 
 ### Home Launch Bar and Profile Icons
 - Reused the compact bottom version selector and Play control on Home as well as Versions.
