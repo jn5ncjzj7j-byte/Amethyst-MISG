@@ -1,6 +1,8 @@
 #import <Foundation/Foundation.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <PhotosUI/PhotosUI.h>
+#import <CoreText/CoreText.h>
+#import <objc/runtime.h>
 
 #import "DBNumberedSlider.h"
 #import "HostManagerBridge.h"
@@ -199,6 +201,29 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
     [self presentViewController:picker animated:YES completion:nil];
 }
 
+- (void)importLauncherFont {
+    self.importingLauncherFont = YES;
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[[UTType typeWithIdentifier:@"public.font"]] asCopy:YES];
+    picker.delegate = self;
+    picker.allowsMultipleSelection = NO;
+    picker.modalPresentationStyle = UIModalPresentationFormSheet;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)resetLauncherFont {
+    NSString *oldPath = getPrefObject(@"general.launcher_font_path");
+    setPrefObject(@"general.launcher_font_name", @"");
+    setPrefObject(@"general.launcher_font_path", @"");
+    AmethystRefreshLauncherFont();
+    if (oldPath.length) {
+        NSURL *fontURL = [NSURL fileURLWithPath:oldPath];
+        CTFontManagerUnregisterFontsForURL((__bridge CFURLRef)fontURL, kCTFontManagerScopeProcess, nil);
+        [NSFileManager.defaultManager removeItemAtPath:oldPath error:nil];
+    }
+    showDialog(@"Launcher font reset", @"The launcher is now using its default font.");
+    [self.tableView reloadData];
+}
+
 - (void)importMouseCursorImage {
     UIAlertController *sourcePicker = [UIAlertController alertControllerWithTitle:localize(@"preference.title.mouse_cursor_image", nil) message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     [sourcePicker addAction:[UIAlertAction actionWithTitle:localize(@"preference.title.import_photo_library", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
@@ -263,6 +288,7 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
 
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
     self.importingLauncherConfiguration = NO;
+    self.importingLauncherFont = NO;
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
@@ -282,6 +308,71 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
         showDialog(localize(@"preference.title.import_launcher_config", nil), @"Launcher settings and touch-control layouts were imported.");
         return;
     }
+    if (self.importingLauncherFont) {
+        self.importingLauncherFont = NO;
+        if (!source) return;
+        NSString *extension = source.pathExtension.lowercaseString;
+        if (![@[@"ttf", @"otf", @"ttc"] containsObject:extension]) {
+            showDialog(localize(@"Error", nil), @"Choose a TTF, OTF, or TTC font file.");
+            return;
+        }
+        __block NSError *readError = nil;
+        __block NSData *fontData = nil;
+        BOOL accessing = [source startAccessingSecurityScopedResource];
+        NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+        [coordinator coordinateReadingItemAtURL:source options:0 error:&readError byAccessor:^(NSURL *readURL) {
+            fontData = [NSData dataWithContentsOfURL:readURL options:NSDataReadingMappedIfSafe error:&readError];
+        }];
+        if (accessing) [source stopAccessingSecurityScopedResource];
+        const char *home = getenv("AME_HOME");
+        if (!fontData.length || !home) {
+            showDialog(localize(@"Error", nil), readError.localizedDescription ?: @"Could not read the selected font file.");
+            return;
+        }
+        NSString *filename = [NSString stringWithFormat:@"launcher-font-%@.%@", NSUUID.UUID.UUIDString, extension];
+        NSString *destination = [NSString stringWithFormat:@"%s/%@", home, filename];
+        NSError *writeError = nil;
+        if (![fontData writeToFile:destination options:NSDataWritingAtomic error:&writeError]) {
+            showDialog(localize(@"Error", nil), writeError.localizedDescription ?: @"Could not save the font file.");
+            return;
+        }
+        NSURL *fontURL = [NSURL fileURLWithPath:destination];
+        CFErrorRef registrationError = NULL;
+        BOOL registered = CTFontManagerRegisterFontsForURL((__bridge CFURLRef)fontURL, kCTFontManagerScopeProcess, &registrationError);
+        CFArrayRef descriptors = CTFontManagerCreateFontDescriptorsFromURL((__bridge CFURLRef)fontURL);
+        NSString *fontName = nil;
+        if (descriptors) {
+            for (CFIndex index = 0; index < CFArrayGetCount(descriptors); index++) {
+                CTFontDescriptorRef descriptor = (CTFontDescriptorRef)CFArrayGetValueAtIndex(descriptors, index);
+                CFStringRef descriptorName = CTFontDescriptorCopyAttribute(descriptor, kCTFontNameAttribute);
+                if (descriptorName) {
+                    NSString *candidateName = [(__bridge NSString *)descriptorName copy];
+                    CFRelease(descriptorName);
+                    if ([UIFont fontWithName:candidateName size:16]) {
+                        fontName = candidateName;
+                        break;
+                    }
+                }
+            }
+            CFRelease(descriptors);
+        }
+        UIFont *validatedFont = fontName.length ? [UIFont fontWithName:fontName size:16] : nil;
+        if (!validatedFont) {
+            NSString *message = registrationError ? [(__bridge NSError *)registrationError localizedDescription] : @"iOS could not activate a font face from this OTF, TTF, or TTC file.";
+            if (registrationError) CFRelease(registrationError);
+            if (registered) CTFontManagerUnregisterFontsForURL((__bridge CFURLRef)fontURL, kCTFontManagerScopeProcess, nil);
+            [NSFileManager.defaultManager removeItemAtPath:destination error:nil];
+            showDialog(localize(@"Error", nil), message);
+            return;
+        }
+        if (registrationError) CFRelease(registrationError);
+        setPrefObject(@"general.launcher_font_name", fontName);
+        setPrefObject(@"general.launcher_font_path", destination);
+        AmethystRefreshLauncherFont();
+        [self.tableView reloadData];
+        showDialog(@"Launcher font imported", [NSString stringWithFormat:@"%@ is now used in the launcher.", fontName]);
+        return;
+    }
     if (!source) return;
 
     NSString *extension = source.pathExtension.lowercaseString;
@@ -298,7 +389,6 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
     }
     [self saveCursorImageData:imageData extension:extension];
 }
-
 
 - (id)init {
     self = [super init];
@@ -319,11 +409,15 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
     self.setPreference = ^(NSString *section, NSString *key, id value){
         NSString *keyFull = [NSString stringWithFormat:@"%@.%@", section, key];
         setPrefObject(keyFull, value);
-        if ([section isEqualToString:@"control"] && [@[@"mouse_cursor_style", @"mouse_cursor_shape", @"mouse_cursor_color", @"mouse_cursor_image", @"mouse_cursor_hotspot", @"mouse_cursor_corner_radius"] containsObject:key]) {
+        if ([section isEqualToString:@"control"] &&
+            [@[@"mouse_cursor_style", @"mouse_cursor_shape", @"mouse_cursor_color", @"mouse_cursor_image", @"mouse_cursor_hotspot", @"mouse_cursor_corner_radius"] containsObject:key]) {
             [[NSNotificationCenter defaultCenter] postNotificationName:@"AmethystMouseCursorAppearanceDidChange" object:nil];
         }
     };
     
+    if (getPrefObject(@"control.mouse_cursor_corner_radius") == nil) {
+        setPrefObject(@"control.mouse_cursor_corner_radius", @2);
+    }
     self.hasDetail = YES;
     self.prefDetailVisible = self.navigationController == nil;
     
@@ -361,6 +455,20 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
                   debugLogEnabled = enabled;
                   NSLog(@"[Debugging] Debug log enabled: %@", enabled ? @"YES" : @"NO");
               }
+            },
+            @{@"key": @"launcher_font_import",
+              @"title": @"Import Launcher Font",
+              @"icon": @"textformat",
+              @"type": self.typeButton,
+              @"enableCondition": whenNotInGame,
+              @"action": ^void(){ [self importLauncherFont]; }
+            },
+            @{@"key": @"launcher_font_reset",
+              @"title": @"Reset Launcher Font",
+              @"icon": @"textformat.abc",
+              @"type": self.typeButton,
+              @"enableCondition": whenNotInGame,
+              @"action": ^void(){ [self resetLauncherFont]; }
             },
             @{@"key": @"appicon",
               @"hasDetail": @YES,
@@ -486,6 +594,42 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
                   return [CAMetalLayer instancesRespondToSelector:@selector(developerHUDProperties)];
               }
             },
+            @{@"key": @"mobilegl_fast_shader_load",
+              @"hasDetail": @YES,
+              @"icon": @"hare",
+              @"type": self.typeSwitch,
+              @"enableCondition": whenNotInGame
+            },
+            @{@"key": @"mobilegl_buffer_compat",
+              @"hasDetail": @YES,
+              @"icon": @"square.stack.3d.up",
+              @"type": self.typeSwitch,
+              @"enableCondition": whenNotInGame
+            },
+            @{@"key": @"mobilegl_relaxed",
+              @"hasDetail": @YES,
+              @"icon": @"slider.horizontal.3",
+              @"type": self.typeSwitch,
+              @"enableCondition": whenNotInGame
+            },
+            @{@"key": @"moltenvk_fast_math",
+              @"hasDetail": @YES,
+              @"icon": @"bolt",
+              @"type": self.typeSwitch,
+              @"enableCondition": whenNotInGame
+            },
+            @{@"key": @"moltenvk_argument_buffers",
+              @"hasDetail": @YES,
+              @"icon": @"square.grid.3x3",
+              @"type": self.typeSwitch,
+              @"enableCondition": whenNotInGame
+            },
+            @{@"key": @"moltenvk_smooth_scaling",
+              @"hasDetail": @YES,
+              @"icon": @"arrow.up.left.and.arrow.down.right",
+              @"type": self.typeSwitch,
+              @"enableCondition": whenNotInGame
+            },
             @{@"key": @"fullscreen_airplay",
               @"hasDetail": @YES,
               @"icon": @"airplayvideo",
@@ -598,7 +742,9 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
             @{@"key": @"mouse_cursor_image",
                 @"icon": @"photo.badge.plus",
                 @"type": self.typeButton,
-                @"action": ^void(){ [self importMouseCursorImage]; }
+                @"action": ^void(){
+                    [self importMouseCursorImage];
+                }
             },
             @{@"key": @"mouse_cursor_shape",
                 @"hasDetail": @YES,
@@ -790,7 +936,6 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
     }
     return footer;
 }
-
 
 - (void)editCurseForgeKey {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:localize(@"preference.title.curseforge_api_key", nil) message:localize(@"preference.description.curseforge_api_key", nil) preferredStyle:UIAlertControllerStyleAlert];
