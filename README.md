@@ -98,6 +98,11 @@ Amethyst makes use of **just-in-time compilation**, or JIT, to provide usable sp
 (*) AltServer running on the local network is required.
 (#) Only the first time.
 
+
+### Current development build status
+
+The latest iOS build attempt exposed missing declarations in the modpack provider switcher. The `CurseForgeAPI` header import and the `curseForgeSelected` property declaration have been added; a fresh GitHub Actions build is required to verify the correction.
+
 ## Known compatibility issues
 
 ### VSync behavior
