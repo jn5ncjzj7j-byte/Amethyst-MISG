@@ -737,7 +737,7 @@
     for (NSUInteger i = 0; i < shortcutSymbols.count; i++) {
         UIButton *shortcut = [UIButton buttonWithType:UIButtonTypeSystem];
         UIImage *shortcutImage = i == 1 ? [self discordShortcutImage] : [UIImage systemImageNamed:shortcutSymbols[i]];
-        [shortcut setImage:shortcutImage forState:UIControlStateNormal];
+        [shortcut setImage:[shortcutImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] forState:UIControlStateNormal];
         shortcut.backgroundColor = [UIColor colorWithRed:18.0/255.0 green:17.0/255.0 blue:34.0/255.0 alpha:1.0];
         shortcut.layer.cornerRadius = 13;
         shortcut.layer.borderWidth = 1;
@@ -895,7 +895,7 @@
         [body fill];
         UIBezierPath *leftEye = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(13, 17, 5, 6)];
         UIBezierPath *rightEye = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(30, 17, 5, 6)];
-        [UIColor colorWithRed:18.0/255.0 green:17.0/255.0 blue:34.0/255.0 alpha:1.0].setFill;
+        [[UIColor colorWithRed:18.0/255.0 green:17.0/255.0 blue:34.0/255.0 alpha:1.0] setFill];
         [leftEye fill];
         [rightEye fill];
     }];
