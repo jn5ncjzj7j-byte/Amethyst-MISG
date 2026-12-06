@@ -64,6 +64,7 @@ The weighted estimate uses the work areas above as the current project scope. It
 - Documented that iOS/Metal presentation synchronization cannot be disabled through the unavailable macOS-only `CAMetalLayer.displaySyncEnabled` property.
 
 #### Mods, resource packs, shaders, and modpacks
+- Improved the modpack browser with a visible local **Import** action for `.mrpack` and `.zip` archives, an explicit Modrinth/CurseForge selector, and higher-contrast multiline result text. CurseForge still requires an API key in Settings; CI and device verification are pending.
 - Restored Modrinth mod browsing, filters, downloads, and installed-mod handling.
 - Fixed first-open profile filter initialization and made optional installed-version inspection failures non-fatal.
 - Fixed a Modrinth version-details crash caused by an invalid mutable-array index and added handling for missing optional file metadata.
