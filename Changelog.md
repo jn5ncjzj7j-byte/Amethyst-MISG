@@ -1,3 +1,10 @@
+## Newly imported mod feedback (December 6, 2026)
+- Kept multi-select enabled for local `.jar` imports so multiple mods can be selected in one Files picker session.
+- Tracks the exact filenames copied successfully, including collision-renamed files.
+- Temporarily sorts newly imported mods to the top of the Installed list and colors their titles gold for five seconds.
+- Automatically restores the normal list order and label color after the highlight expires.
+- CI and physical iPad verification are pending.
+
 ## Sidebar Footer Positioning Fix (December 6, 2026)
 - Rebased the sidebar footer layout on the actual sidebar view bounds instead of the navigation controller's full view width.
 - Attached the footer to the sidebar view and dynamically sized/centered its three shortcut buttons for narrower sidebar widths.
