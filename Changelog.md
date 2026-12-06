@@ -12,6 +12,11 @@
 - Fixed the EGL bridge compile error by importing the launcher preferences declarations used by the OpenGL VSync setting.
 - Build #134 exposed this missing header after the earlier Vulkan bridge fix; a new CI run is needed to verify the correction and identify any remaining compiler issues.
 
+## Frame Generation Research (December 6, 2026)
+- Added a MetalFX frame-interpolation runtime capability probe that logs the current Metal device and whether `MTLFXFrameInterpolatorDescriptor` reports support.
+- A14 is Apple GPU family 7; Apple's feature table lists MetalFX frame interpolation at Apple family 5, so the hardware family meets the documented minimum. Runtime support still needs on-device confirmation.
+- This is a capability check only. No generated frames are being inserted into Minecraft's presentation path yet; color, motion, depth inputs, synchronization, and frame pacing still need implementation.
+
 ## 1.2 (Development)
 
 ### Version Picker
