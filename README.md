@@ -6,7 +6,8 @@
 >
 > This is a weighted engineering estimate for the currently documented NEXA development scope, not an official release-readiness score. Percentages are based on implemented code and recorded device checks. Features that compile but have not been tested on a physical device are not counted as fully verified. The estimate will change as the scope and test results change.
 
-### Overall progress by system
+<details>
+<summary>📊 Progress by system</summary>
 
 | System | Estimated completion | Remaining | Current state |
 |---|---:|---:|---|
@@ -25,7 +26,10 @@
 
 The weighted estimate uses the work areas above as the current project scope. It is a planning aid, not a claim that 66% of every source file or every possible feature is complete.
 
-### Completed or implemented
+</details>
+
+<details>
+<summary>✅ Completed and implemented</summary>
 
 #### NEXA interface
 - Rebuilt the launcher Home dashboard with the NEXA dark cosmic visual style and opaque, flat surfaces instead of Liquid Glass.
@@ -91,7 +95,10 @@ The weighted estimate uses the work areas above as the current project scope. It
 - Fixed Minecraft options mutability/string handling, a missing `loadFromPath:` implementation, JNI clipboard pointer types, and several UIKit API availability issues.
 - Added the MetalFX runtime capability probe and linked Metal/MetalFX frameworks.
 
-### In progress or partially complete
+</details>
+
+<details>
+<summary>🚧 In progress / partially complete</summary>
 
 - **Build verification:** Recent compiler errors have been addressed in source, but each correction needs a clean CI build. A successful compile does not replace an install-and-launch test.
 - **Modpack completion:** Modrinth and CurseForge archive flows have substantial implementation, but Forge/NeoForge loader automation and full installation testing are not complete.
@@ -101,7 +108,10 @@ The weighted estimate uses the work areas above as the current project scope. It
 - **Compatibility:** Newer Minecraft/LWJGL combinations, renderer-specific behavior, and device-specific input need more coverage.
 - **Release preparation:** A clean build, IPA artifact verification, install test, and end-to-end regression pass are still required.
 
-### Known issues and unfinished work
+</details>
+
+<details>
+<summary>🐛 Known issues and remaining work</summary>
 
 | Area | Remaining issue or work |
 |---|---|
@@ -122,7 +132,10 @@ The weighted estimate uses the work areas above as the current project scope. It
 | iPadOS versions | UIKit availability and layout behavior need testing across supported iOS/iPadOS versions |
 | Release | No release should be considered ready until CI succeeds, an IPA artifact is present, and the IPA launches on a physical device |
 
-### MetalFX Frame Generation — detailed progress
+</details>
+
+<details>
+<summary>⚡ MetalFX Frame Generation details</summary>
 
 **Estimated completion: 10% · Remaining: 90%**
 
@@ -144,14 +157,20 @@ Not implemented:
 
 The A14 GPU family information makes this worth testing, but the runtime capability result on the iPad is authoritative. The capability probe alone does not increase Minecraft FPS.
 
-### CI and device verification
+</details>
+
+<details>
+<summary>🧪 CI and device verification</summary>
 
 - Latest tracked development workflow: [Build #158](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/runs/47613232513) — **in_progress (no final result yet)**.
 - The preceding Frame Generation workflow #157 was cancelled when a newer commit triggered another run; it was not a successful build.
 - A CI success only confirms the configured build workflow. It does not prove Minecraft launches, a renderer works, or Frame Generation functions.
 - Device testing should record the complete `latestlog.txt`, Minecraft version, loader/mod list, selected renderer, and the exact action that caused a failure.
 
-### Definition of done for the current development scope
+</details>
+
+<details>
+<summary>🎯 Definition of done / release checklist</summary>
 
 The project should not be marked release-ready until all of these are true:
 
@@ -165,7 +184,11 @@ The project should not be marked release-ready until all of these are true:
 8. Known crashes and freezes are either fixed or clearly documented with reproducible conditions.
 9. README and Changelog match the actual state of the code and tested build.
 
+</details>
 ## Recent fixes and improvements
+
+<details>
+<summary>🛠️ View recent fixes and improvements</summary>
 
 - **NEXA preference UI:** Replaced system option action sheets with a searchable selection panel, applied an opaque dark theme with readable text, and aligned displayed option names with their saved values.
 - **Frame pacing:** Added a VSync preference for OpenGL swap intervals and the Vulkan Metal presentation layer. The frame-rate option is now available on 60 Hz devices; actual refresh remains limited by the device display.
@@ -188,6 +211,8 @@ The following fixes and improvements have been made in this repository:
 - **Account handling:** Restored duplicate-account detection by Minecraft profile ID/XUID and safe account-file renaming when usernames change.
 - **Build failure fixes:** Restored the missing `parentEditor` declaration used by the custom-control editor. The next build then exposed missing launcher-font import state and refresh helpers; restored the font registration, application-wide font refresh, and import-state property from the old implementation while preserving the NEXA settings screen. A new build is required to verify both fixes. The following linker failure was caused by `CoreText` not being linked; added `-framework CoreText` to the native target.
 - **iPad interface and Thai localization:** Improved iPad interface-idiom detection and updated Thai localization.
+
+</details>
 
 # Angel Aura Amethyst (iOS)
 [![Development build](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml/badge.svg?branch=main)](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml)
