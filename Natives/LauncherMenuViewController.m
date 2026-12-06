@@ -105,7 +105,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = [self nexaColorRed:5 green:6 blue:16];
-    self.navigationItem.title = @"";
+    self.navigationItem.title = @"Home";
     self.navigationItem.rightBarButtonItem = [sidebarViewController drawAccountButton];
     self.brandHeaderView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 112, 36)];
     UIView *headerOrb = [[UIView alloc] initWithFrame:CGRectMake(0, 6, 24, 24)];
@@ -544,12 +544,6 @@
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    BOOL sidebarHidden = self.splitViewController.displayMode == UISplitViewControllerDisplayModeSecondaryOnly;
-    UIView *desiredTitleView = sidebarHidden ? self.brandHeaderView : nil;
-    if (self.navigationItem.titleView != desiredTitleView) {
-        self.navigationItem.titleView = desiredTitleView;
-    }
-
     CGFloat availableWidth = CGRectGetWidth(self.view.bounds);
     if (availableWidth > 0) {
         BOOL sidebarOverlaysDetail = self.splitViewController.displayMode == UISplitViewControllerDisplayModeOneOverSecondary;
@@ -952,8 +946,12 @@
     }
 
     cell.backgroundColor = UIColor.clearColor;
+    cell.textLabel.hidden = NO;
+    cell.textLabel.alpha = 1.0;
     cell.textLabel.textColor = UIColor.whiteColor;
     cell.textLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightMedium];
+    cell.textLabel.numberOfLines = 1;
+    cell.textLabel.lineBreakMode = NSLineBreakByClipping;
     cell.textLabel.text = @[@"Home", @"Versions", @"Settings"][indexPath.row];
     UIView *selectedBackground = [UIView new];
     selectedBackground.backgroundColor = [UIColor colorWithRed:64.0/255.0 green:37.0/255.0 blue:112.0/255.0 alpha:1.0];
