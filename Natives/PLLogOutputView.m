@@ -188,6 +188,7 @@ static PLLogOutputView* current;
 
 + (BOOL)handleExitCode:(int)code {
     if (!current) return NO;
+    [RendererCrashTracker endGameSessionWithExitCode:code];
     dispatch_async(dispatch_get_main_queue(), ^(void){
         if (current.navController.view.hidden) {
             [current actionToggleLogOutput];
