@@ -222,9 +222,10 @@
             [MicrosoftAuthenticator clearTokenDataOfProfile:xuid];
         }
         [fm removeItemAtPath:path error:nil];
-        [self.accountList removeObjectPassingTest:^BOOL(NSDictionary *account, NSUInteger idx, BOOL *stop) {
+        NSIndexSet *matchingIndexes = [self.accountList indexesOfObjectsPassingTest:^BOOL(NSDictionary *account, NSUInteger idx, BOOL *stop) {
             return [account[@"username"] isEqualToString:str];
         }];
+        [self.accountList removeObjectsAtIndexes:matchingIndexes];
         [self filterAccounts:self.nexaSearchField];
         [tableView reloadData];
     }
