@@ -8,6 +8,84 @@
 #import "ios_uikit_bridge.h"
 #import "utils.h"
 
+@interface NEXAAccountAddController : UIViewController
+@property(nonatomic, copy) void (^microsoftHandler)(void);
+@property(nonatomic, copy) void (^localHandler)(void);
+@end
+
+@implementation NEXAAccountAddController
+- (UIColor *)nexaColor:(CGFloat)red green:(CGFloat)green blue:(CGFloat)blue {
+    return [UIColor colorWithRed:red / 255.0 green:green / 255.0 blue:blue / 255.0 alpha:1.0];
+}
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [self nexaColor:7 green:8 blue:19];
+    self.title = @"Add account";
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Cancel" style:UIBarButtonItemStylePlain target:self action:@selector(close)];
+    UILabel *title = [UILabel new];
+    title.translatesAutoresizingMaskIntoConstraints = NO;
+    title.text = @"Connect an account";
+    title.font = [UIFont systemFontOfSize:23 weight:UIFontWeightBold];
+    title.textColor = UIColor.whiteColor;
+    UILabel *subtitle = [UILabel new];
+    subtitle.translatesAutoresizingMaskIntoConstraints = NO;
+    subtitle.text = @"Choose how you want to sign in to NEXA.";
+    subtitle.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
+    subtitle.textColor = [self nexaColor:157 green:149 blue:177];
+    UIStackView *stack = [UIStackView new];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 14;
+    NSArray *titles = @[@"Microsoft account", @"Local account"];
+    NSArray *details = @[@"Sign in with your Minecraft account", @"Use an offline username"];
+    NSArray *icons = @[@"person.crop.circle.badge.checkmark", @"person.crop.circle"];
+    for (NSUInteger index = 0; index < titles.count; index++) {
+        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        button.translatesAutoresizingMaskIntoConstraints = NO;
+        button.tag = index;
+        button.backgroundColor = [self nexaColor:19 green:17 blue:38];
+        button.layer.cornerRadius = 16;
+        button.layer.borderWidth = 1;
+        button.layer.borderColor = [self nexaColor:68 green:53 blue:105].CGColor;
+        button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+        button.titleLabel.numberOfLines = 2;
+        button.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+        [button setTitle:[NSString stringWithFormat:@"  %@\n  %@", titles[index], details[index]] forState:UIControlStateNormal];
+        [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+        [button setImage:[UIImage systemImageNamed:icons[index]] forState:UIControlStateNormal];
+        button.tintColor = [self nexaColor:190 green:145 blue:255];
+        button.imageEdgeInsets = UIEdgeInsetsMake(0, 15, 0, 12);
+        button.titleEdgeInsets = UIEdgeInsetsMake(0, 25, 0, 0);
+        [button addTarget:self action:@selector(selectAccountType:) forControlEvents:UIControlEventTouchUpInside];
+        [button.heightAnchor constraintEqualToConstant:76].active = YES;
+        [stack addArrangedSubview:button];
+    }
+    [self.view addSubview:title];
+    [self.view addSubview:subtitle];
+    [self.view addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [title.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:28],
+        [title.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:22],
+        [title.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-22],
+        [subtitle.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8],
+        [subtitle.leadingAnchor constraintEqualToAnchor:title.leadingAnchor],
+        [subtitle.trailingAnchor constraintEqualToAnchor:title.trailingAnchor],
+        [stack.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:24],
+        [stack.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:18],
+        [stack.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-18]
+    ]];
+}
+- (void)selectAccountType:(UIButton *)sender {
+    [self dismissViewControllerAnimated:YES completion:^{
+        if (sender.tag == 0) { if (self.microsoftHandler) self.microsoftHandler(); }
+        else { if (self.localHandler) self.localHandler(); }
+    }];
+}
+- (void)close {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+@end
+
 @interface AccountListViewController()<ASWebAuthenticationPresentationContextProviding>
 
 @property(nonatomic, strong) NSMutableArray *accountList;
@@ -250,22 +328,15 @@
 }
 
 - (void)actionAddAccount:(UITableViewCell *)sender {
-    UIAlertController *picker = [UIAlertController alertControllerWithTitle:nil message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    UIAlertAction *actionMicrosoft = [UIAlertAction actionWithTitle:localize(@"login.option.microsoft", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
-        [self actionLoginMicrosoft:sender];
-    }];
-    [picker addAction:actionMicrosoft];
-    UIAlertAction *actionLocal = [UIAlertAction actionWithTitle:localize(@"login.option.local", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
-        [self actionLoginLocal:sender];
-    }];
-    [picker addAction:actionLocal];
-    UIAlertAction *cancel = [UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil];
-    [picker addAction:cancel];
-
-    picker.popoverPresentationController.sourceView = sender;
-    picker.popoverPresentationController.sourceRect = sender.bounds;
-
-    [self presentViewController:picker animated:YES completion:nil];
+    NEXAAccountAddController *picker = [NEXAAccountAddController new];
+    __weak typeof(self) weakSelf = self;
+    picker.microsoftHandler = ^{ [weakSelf actionLoginMicrosoft:sender]; };
+    picker.localHandler = ^{ [weakSelf actionLoginLocal:sender]; };
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:picker];
+    navigation.modalPresentationStyle = UIModalPresentationFormSheet;
+    navigation.preferredContentSize = CGSizeMake(480, 360);
+    navigation.navigationBar.tintColor = [UIColor colorWithRed:190.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
+    [self presentViewController:navigation animated:YES completion:nil];
 }
 
 - (void)actionLoginLocal:(UIView *)sender {
