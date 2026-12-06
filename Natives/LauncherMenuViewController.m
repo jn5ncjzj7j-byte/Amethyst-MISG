@@ -739,7 +739,7 @@
     [self.nexaFooterView addSubview:self.jitStatusLabel];
     [self updateNexaJITStatus];
 
-    NSArray *shortcutSymbols = @[@"chevron.left.forwardslash.chevron.right", @"bubble.left.and.bubble.right.fill", @"doc.text"];
+    NSArray *shortcutSymbols = @[@"chevron.left.forwardslash.chevron.right", @"gamecontroller.fill", @"doc.text"];
     for (NSUInteger i = 0; i < shortcutSymbols.count; i++) {
         UIButton *shortcut = [UIButton buttonWithType:UIButtonTypeSystem];
         [shortcut setImage:[UIImage systemImageNamed:shortcutSymbols[i]] forState:UIControlStateNormal];
@@ -749,7 +749,7 @@
         shortcut.layer.borderColor = [UIColor colorWithRed:53.0/255.0 green:43.0/255.0 blue:83.0/255.0 alpha:1.0].CGColor;
         shortcut.tintColor = [UIColor colorWithRed:202.0/255.0 green:174.0/255.0 blue:255.0/255.0 alpha:1.0];
         shortcut.tag = i;
-        shortcut.accessibilityLabel = @[@"GitHub", @"Discord", @"Changelog"][i];
+        shortcut.accessibilityLabel = @[@"GitHub", @"NEXA Discord Server", @"Changelog"][i];
         [shortcut addTarget:self action:@selector(nexaShortcutTapped:) forControlEvents:UIControlEventTouchUpInside];
         [self.nexaFooterView addSubview:shortcut];
     }
@@ -852,7 +852,7 @@
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    CGFloat footerHeight = 178;
+    CGFloat footerHeight = 194;
     CGFloat sidebarWidth = CGRectGetWidth(self.view.bounds);
     CGFloat footerBottom = CGRectGetHeight(self.view.bounds) - self.view.safeAreaInsets.bottom;
     self.nexaFooterView.frame = CGRectMake(0, footerBottom - footerHeight, sidebarWidth, footerHeight);
@@ -861,12 +861,12 @@
     CGFloat buttonGap = 10;
     CGFloat buttonWidth = MIN(54, MAX(42, (sidebarWidth - 48 - buttonGap * 2) / 3.0));
     CGFloat totalWidth = buttonWidth * 3 + buttonGap * 2;
-    CGFloat startX = MAX(0, (sidebarWidth - totalWidth) / 2.0);
-    self.jitStatusLabel.frame = CGRectMake(startX, 64, totalWidth, 22);
+    CGFloat startX = MAX(12, (sidebarWidth - totalWidth) / 2.0 + 12);
+    self.jitStatusLabel.frame = CGRectMake(startX, 80, totalWidth, 22);
     for (UIView *view in self.nexaFooterView.subviews) {
         if (![view isKindOfClass:UIButton.class]) continue;
         UIButton *button = (UIButton *)view;
-        button.frame = CGRectMake(startX + button.tag * (buttonWidth + buttonGap), 96, buttonWidth, 52);
+        button.frame = CGRectMake(startX + button.tag * (buttonWidth + buttonGap), 112, buttonWidth, 52);
         button.imageView.contentMode = UIViewContentModeScaleAspectFit;
     }
 }
