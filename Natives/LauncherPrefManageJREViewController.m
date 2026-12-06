@@ -62,12 +62,16 @@ static WFWorkflowProgressView* currentProgressView;
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
 
     self.javaRuntimes = @{
-        @(DEFAULT_JRE): @[@"preference.manage_runtime.default.1165", @"preference.manage_runtime.default.117", @"launcher.menu.execute_jar"]
+        @(DEFAULT_JRE): @[@"preference.manage_runtime.default.1165", @"preference.manage_runtime.default.117", @"launcher.menu.execute_jar", @"26.1 and newer"]
     }.mutableCopy;
     self.sortedJavaVersions = @[@(DEFAULT_JRE)].mutableCopy;
 
-    self.selectedRTTags = @[@"1_16_5_older", @"1_17_newer", @"execute_jar"];
+    self.selectedRTTags = @[@"1_16_5_older", @"1_17_newer", @"execute_jar", @"26_1_newer"];
     self.selectedRuntimes = getPrefObject(@"java.java_homes");
+    NSMutableDictionary *defaultJavaHomes = [self.selectedRuntimes[@"0"] mutableCopy] ?: [NSMutableDictionary new];
+    if (!defaultJavaHomes[@"26_1_newer"]) defaultJavaHomes[@"26_1_newer"] = @"25";
+    self.selectedRuntimes[@"0"] = defaultJavaHomes;
+    setPrefObject(@"java.java_homes", self.selectedRuntimes);
 
     NSString *internalPath = [NSString stringWithFormat:@"%@/java_runtimes", NSBundle.mainBundle.bundlePath];
     NSString *externalPath = [NSString stringWithFormat:@"%s/java_runtimes", getenv("AME_HOME")];
@@ -253,7 +257,7 @@ static WFWorkflowProgressView* currentProgressView;
     [tableView deselectRowAtIndexPath:indexPath animated:NO];
     if (indexPath.section == 0) {
         [self tableView:tableView openPickerAtIndexPath:indexPath
-            minVersion:(indexPath.row==1 ? 17 : 8)];
+            minVersion:(indexPath.row == 1 ? 17 : (indexPath.row == 3 ? 25 : 8))];
         return;
     } else if (self.sortedJavaVersions[indexPath.section].intValue == INVALID_JRE) {
         // TODO: do something, like alert explaining that the runtime has missing files
