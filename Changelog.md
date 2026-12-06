@@ -82,6 +82,11 @@
 - Fixed the Vulkan bridge compile failure by importing the launcher preference declarations and removing an unavailable `CAMetalLayer.displaySyncEnabled` property access.
 - Clarified that the OpenGL VSync preference is configurable, while native iOS Vulkan presentation remains synchronized by the Metal display pipeline.
 
+
+### Build correction — 2026-12-06 (follow-up)
+- Fixed missing CurseForge provider declarations in `ModpackInstallViewController.m` by importing `CurseForgeAPI.h` and declaring the provider-selection property.
+- A new iOS build is required to confirm the fix; no IPA is available from the preceding failed run.
+
 ## 1.1 (Development)
 
 ### NEXA Launcher Interface
