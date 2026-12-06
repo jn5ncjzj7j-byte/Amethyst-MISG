@@ -231,7 +231,6 @@ static NSNumber *CFLoader(NSDictionary *filters) {
         [downloader finishDownloadWithErrorString:error.localizedDescription];
         return;
     }
-    downloader.progress.totalUnitCount = MAX(1, files.count);
     for (NSDictionary *entry in files) {
         if (![entry isKindOfClass:NSDictionary.class] || ![entry[@"projectID"] isKindOfClass:NSNumber.class] || ![entry[@"fileID"] isKindOfClass:NSNumber.class] || ([entry[@"required"] respondsToSelector:@selector(boolValue)] && ![entry[@"required"] boolValue])) continue;
         NSDictionary *response = [self getEndpoint:[NSString stringWithFormat:@"mods/%@/files/%@", entry[@"projectID"], entry[@"fileID"]] params:nil];
@@ -252,6 +251,15 @@ static NSNumber *CFLoader(NSDictionary *filters) {
     if (error) {
         [downloader finishDownloadWithErrorString:error.localizedDescription];
         return;
+    }
+    if (downloader.progressList.count) {
+        downloader.progress.totalUnitCount--;
+        downloader.textProgress.totalUnitCount--;
+    } else {
+        downloader.progress.totalUnitCount = 1;
+        downloader.progress.completedUnitCount = 1;
+        downloader.textProgress.totalUnitCount = 1;
+        downloader.textProgress.completedUnitCount = 1;
     }
     NSDictionary *minecraft = [manifest[@"minecraft"] isKindOfClass:NSDictionary.class] ? manifest[@"minecraft"] : @{};
     NSString *gameVersion = CFString(minecraft[@"version"]);
