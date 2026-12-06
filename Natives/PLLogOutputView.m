@@ -1,6 +1,7 @@
 #import "PLLogOutputView.h"
 #import "SurfaceViewController.h"
 #import "utils.h"
+#import "RendererCrashTracker.h"
 
 @interface PLLogOutputView()<UITableViewDataSource, UITableViewDelegate>
 @property(nonatomic) UITableView* logTableView;
@@ -29,6 +30,8 @@ static PLLogOutputView* current;
     vc.navigationItem.rightBarButtonItems = @[
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemStop
             target:self action:@selector(actionToggleLogOutput)],
+        [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAction
+            target:self action:@selector(actionShareDiagnosticReport)],
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemTrash
             target:self action:@selector(actionClearLogOutput)]
     ];
@@ -96,6 +99,20 @@ static PLLogOutputView* current;
     [alert addAction:share];
     [alert addAction:cancel];
     [currentVC() presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)actionShareDiagnosticReport {
+    NSURL *reportURL = [RendererCrashTracker diagnosticReportURL];
+    if (!reportURL || ![NSFileManager.defaultManager fileExistsAtPath:reportURL.path]) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"No diagnostic report" message:@"No GGTU diagnostic report has been created yet. Launch Minecraft first, then try again." preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
+        [currentVC() presentViewController:alert animated:YES completion:nil];
+        return;
+    }
+    UIActivityViewController *activityVC = [[UIActivityViewController alloc] initWithActivityItems:@[reportURL] applicationActivities:nil];
+    activityVC.popoverPresentationController.sourceView = self.navigationBar;
+    activityVC.popoverPresentationController.sourceRect = self.navigationBar.bounds;
+    [currentVC() presentViewController:activityVC animated:YES completion:nil];
 }
 
 - (void)actionClearLogOutput {
