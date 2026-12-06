@@ -510,7 +510,7 @@ static NSString *MRCategorySymbol(NSString *category) {
 
 - (void)importLocalFile {
     NSString *extension = [self.contentType isEqual:@"mod"] ? @"jar" : @"zip";
-    UTType *fileType = [UTType typeWithFilenameExtension:extension] ?: UTType.data;
+    UTType *fileType = [UTType typeWithFilenameExtension:extension] ?: [UTType typeWithIdentifier:@"public.data"];
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[fileType] asCopy:NO];
     picker.allowsMultipleSelection = YES;
     picker.delegate = self;
