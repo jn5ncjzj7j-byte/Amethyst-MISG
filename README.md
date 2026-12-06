@@ -435,3 +435,14 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 - Build and device verification remain pending.
 
 </details>
+
+
+<details>
+<summary>Home label and modpack artwork layout</summary>
+
+- The Home navigation title remains visible in both sidebar-visible and sidebar-hidden layouts.
+- Modpack thumbnails use a fixed 72 × 72 point aspect-fit frame. Large source artwork is contained rather than determining the row height.
+- Modpack results use consistent dark NEXA cards with bounded text and fixed-height rows.
+- CI and physical iPad verification are pending.
+
+</details>
