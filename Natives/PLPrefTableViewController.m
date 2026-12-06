@@ -329,7 +329,11 @@
     self.typePickField = ^void(UITableViewCell *cell, NSString *section, NSString *key, NSDictionary *item) {
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         cell.selectionStyle = UITableViewCellSelectionStyleGray;
-        cell.detailTextLabel.text = weakSelf.getPreference(section, key);
+        NSString *selectedKey = weakSelf.getPreference(section, key);
+        NSArray *pickKeys = item[@"pickKeys"];
+        NSArray *pickTitles = item[@"pickList"];
+        NSUInteger selectedIndex = [pickKeys indexOfObject:selectedKey ?: @""];
+        cell.detailTextLabel.text = selectedIndex != NSNotFound && selectedIndex < pickTitles.count ? pickTitles[selectedIndex] : selectedKey;
         cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.78 alpha:1.0];
     };
 
@@ -506,7 +510,8 @@
     __weak typeof(self) weakSelf = self;
     __weak UITableViewCell *weakCell = cell;
     picker.selectionHandler = ^(NSString *pickKey) {
-        weakCell.detailTextLabel.text = pickKey;
+        NSUInteger selectedIndex = [pickKeys indexOfObject:pickKey];
+        weakCell.detailTextLabel.text = selectedIndex != NSNotFound && selectedIndex < pickList.count ? pickList[selectedIndex] : pickKey;
         [weakCell setNeedsLayout];
         weakSelf.setPreference(weakSelf.prefSections[indexPath.section], item[@"key"], pickKey);
         void(^invokeAction)(NSString *) = item[@"action"];
