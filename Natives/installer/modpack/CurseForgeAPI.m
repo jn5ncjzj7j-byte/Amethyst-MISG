@@ -256,11 +256,10 @@ static NSNumber *CFLoader(NSDictionary *filters) {
     if ([loaderID hasPrefix:@"forge-"]) versionID = [NSString stringWithFormat:@"%@-forge-%@", gameVersion, [loaderID substringFromIndex:6]];
     else if ([loaderID hasPrefix:@"fabric-"]) versionID = [NSString stringWithFormat:@"fabric-loader-%@-%@", [loaderID substringFromIndex:7], gameVersion];
     else if ([loaderID hasPrefix:@"quilt-"]) versionID = [NSString stringWithFormat:@"quilt-loader-%@-%@", [loaderID substringFromIndex:6], gameVersion];
-    NSString *folder = [[name lowercaseString] stringByReplacingOccurrencesOfString:@" " withString:@"_"];
     NSString *profileName = name;
     NSUInteger suffix = 2;
     while (PLProfiles.current.profiles[profileName]) profileName = [NSString stringWithFormat:@"%@ (%lu)", name, (unsigned long)suffix++];
-    PLProfiles.current.profiles[profileName] = [@{@"gameDir": [NSString stringWithFormat:@"./custom_gamedir/%@", folder], @"name": profileName, @"lastVersionId": versionID} mutableCopy];
+    PLProfiles.current.profiles[profileName] = [@{@"gameDir": [NSString stringWithFormat:@"./custom_gamedir/%@", destPath.lastPathComponent], @"name": profileName, @"lastVersionId": versionID} mutableCopy];
     PLProfiles.current.selectedProfileName = profileName;
     [NSFileManager.defaultManager removeItemAtPath:packagePath error:nil];
 }
