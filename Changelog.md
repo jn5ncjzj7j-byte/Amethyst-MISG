@@ -1,3 +1,9 @@
+## Modpack Browser UI Fix (December 6, 2026)
+- Added a visible **Import** toolbar action for local Modrinth `.mrpack` and CurseForge `.zip` archives.
+- Added an explicit Modrinth / CurseForge provider selector; CurseForge still requires an API key configured in Settings.
+- Improved modpack result readability with adaptive high-contrast title and description colors, multiline text, dynamic type, and clearer row backgrounds.
+- Build and physical iPad verification are still required.
+
 ## Renderer Compatibility Diagnostics (December 6, 2026)
 - Added launch-time detection for GGTU/NeoGGTU JARs in the selected profile's mods folder.
 - When a native Vulkan renderer is selected, Amethyst now logs that the current GGTU/NeoGGTU Minecraft 26.3 GPU hooks target OpenGL and that frame generation/upscaling will not initialize in that Vulkan session.
