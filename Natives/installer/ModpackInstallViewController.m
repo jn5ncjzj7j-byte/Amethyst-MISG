@@ -96,6 +96,175 @@
 
 @end
 
+@interface NEXAModpackVersionPickerController : UIViewController <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate>
+@property(nonatomic) NSArray<NSString *> *versionNames;
+@property(nonatomic) NSArray<NSString *> *minecraftVersions;
+@property(nonatomic) NSMutableArray<NSNumber *> *visibleIndexes;
+@property(nonatomic) UITextField *searchField;
+@property(nonatomic) UITableView *tableView;
+@property(nonatomic) UIActivityIndicatorView *spinner;
+@property(nonatomic) UILabel *emptyLabel;
+@property(nonatomic) NSString *packTitle;
+@property(nonatomic, copy) void (^selectionHandler)(NSUInteger);
+@end
+
+@implementation NEXAModpackVersionPickerController
+
+- (UIColor *)nexaColor:(CGFloat)red green:(CGFloat)green blue:(CGFloat)blue {
+    return [UIColor colorWithRed:red / 255.0 green:green / 255.0 blue:blue / 255.0 alpha:1.0];
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = self.packTitle ?: @"Choose modpack version";
+    self.view.backgroundColor = [self nexaColor:7 green:8 blue:19];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Cancel" style:UIBarButtonItemStylePlain target:self action:@selector(cancelPicker)];
+    self.navigationController.navigationBar.tintColor = [self nexaColor:194 green:151 blue:255];
+
+    self.searchField = [UITextField new];
+    self.searchField.translatesAutoresizingMaskIntoConstraints = NO;
+    self.searchField.placeholder = @"Search modpack or Minecraft version...";
+    self.searchField.textColor = UIColor.whiteColor;
+    self.searchField.tintColor = [self nexaColor:194 green:151 blue:255];
+    self.searchField.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    self.searchField.autocorrectionType = UITextAutocorrectionTypeNo;
+    self.searchField.clearButtonMode = UITextFieldViewModeWhileEditing;
+    self.searchField.delegate = self;
+    [self.searchField addTarget:self action:@selector(searchChanged:) forControlEvents:UIControlEventEditingChanged];
+    self.searchField.backgroundColor = [self nexaColor:19 green:17 blue:38];
+    self.searchField.layer.cornerRadius = 12;
+    self.searchField.layer.borderWidth = 1;
+    self.searchField.layer.borderColor = [self nexaColor:65 green:51 blue:102].CGColor;
+    UIView *inset = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 44)];
+    UIImageView *searchIcon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"magnifyingglass"]];
+    searchIcon.tintColor = [self nexaColor:174 green:137 blue:235];
+    searchIcon.frame = CGRectMake(13, 13, 18, 18);
+    [inset addSubview:searchIcon];
+    self.searchField.leftView = inset;
+    self.searchField.leftViewMode = UITextFieldViewModeAlways;
+    [self.view addSubview:self.searchField];
+
+    self.spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    self.spinner.translatesAutoresizingMaskIntoConstraints = NO;
+    self.spinner.color = [self nexaColor:194 green:151 blue:255];
+    [self.spinner startAnimating];
+    [self.view addSubview:self.spinner];
+
+    self.emptyLabel = [UILabel new];
+    self.emptyLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.emptyLabel.textColor = [self nexaColor:160 green:151 blue:180];
+    self.emptyLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
+    self.emptyLabel.textAlignment = NSTextAlignmentCenter;
+    self.emptyLabel.numberOfLines = 2;
+    self.emptyLabel.text = @"Loading available versions...";
+    [self.view addSubview:self.emptyLabel];
+
+    self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.tableView.backgroundColor = UIColor.clearColor;
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tableView.dataSource = self;
+    self.tableView.delegate = self;
+    self.tableView.rowHeight = 72;
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+    [self.view addSubview:self.tableView];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [self.searchField.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:14],
+        [self.searchField.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:18],
+        [self.searchField.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-18],
+        [self.searchField.heightAnchor constraintEqualToConstant:48],
+        [self.tableView.topAnchor constraintEqualToAnchor:self.searchField.bottomAnchor constant:10],
+        [self.tableView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.tableView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.tableView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [self.spinner.centerXAnchor constraintEqualToAnchor:self.tableView.centerXAnchor],
+        [self.spinner.centerYAnchor constraintEqualToAnchor:self.tableView.centerYAnchor],
+        [self.emptyLabel.centerXAnchor constraintEqualToAnchor:self.tableView.centerXAnchor],
+        [self.emptyLabel.topAnchor constraintEqualToAnchor:self.spinner.bottomAnchor constant:12],
+        [self.emptyLabel.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:24],
+        [self.emptyLabel.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-24]
+    ]];
+    [self updateVisibleVersions];
+}
+
+- (void)cancelPicker {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)setVersions:(NSArray<NSString *> *)names minecraftVersions:(NSArray<NSString *> *)minecraftVersions {
+    self.versionNames = names ?: @[];
+    self.minecraftVersions = minecraftVersions ?: @[];
+    [self.spinner stopAnimating];
+    self.emptyLabel.hidden = self.versionNames.count > 0;
+    self.emptyLabel.text = self.versionNames.count ? @"" : @"No installable versions were found.";
+    [self updateVisibleVersions];
+}
+
+- (void)showLoadingError:(NSString *)message {
+    [self.spinner stopAnimating];
+    self.emptyLabel.hidden = NO;
+    self.emptyLabel.text = message.length ? message : @"Unable to load modpack versions.";
+}
+
+- (void)searchChanged:(UITextField *)sender {
+    [self updateVisibleVersions];
+}
+
+- (void)updateVisibleVersions {
+    self.visibleIndexes = [NSMutableArray new];
+    NSString *query = self.searchField.text.lowercaseString ?: @"";
+    for (NSUInteger index = 0; index < self.versionNames.count; index++) {
+        NSString *name = self.versionNames[index] ?: @"";
+        NSString *minecraft = index < self.minecraftVersions.count ? self.minecraftVersions[index] : @"";
+        if (!query.length || [name.lowercaseString containsString:query] || [minecraft.lowercaseString containsString:query]) {
+            [self.visibleIndexes addObject:@(index)];
+        }
+    }
+    self.tableView.hidden = self.spinner.isAnimating;
+    if (!self.spinner.isAnimating && self.versionNames.count) {
+        self.emptyLabel.hidden = self.visibleIndexes.count > 0;
+        self.emptyLabel.text = @"No versions match your search.";
+    }
+    [self.tableView reloadData];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return self.visibleIndexes.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"nexa.modpack.version"];
+    if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"nexa.modpack.version"];
+    NSUInteger sourceIndex = self.visibleIndexes[indexPath.row].unsignedIntegerValue;
+    NSString *name = self.versionNames[sourceIndex];
+    NSString *minecraft = sourceIndex < self.minecraftVersions.count ? self.minecraftVersions[sourceIndex] : @"Unknown Minecraft version";
+    cell.backgroundColor = UIColor.clearColor;
+    cell.contentView.backgroundColor = UIColor.clearColor;
+    cell.textLabel.text = name;
+    cell.textLabel.textColor = UIColor.whiteColor;
+    cell.textLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    cell.detailTextLabel.text = [NSString stringWithFormat:@"Minecraft %@", minecraft];
+    cell.detailTextLabel.textColor = [self nexaColor:155 green:146 blue:178];
+    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    UIView *card = [[UIView alloc] initWithFrame:CGRectInset(cell.bounds, 12, 4)];
+    card.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    card.backgroundColor = [self nexaColor:17 green:16 blue:34];
+    card.layer.cornerRadius = 12;
+    card.layer.borderWidth = 1;
+    card.layer.borderColor = [self nexaColor:55 green:45 blue:82].CGColor;
+    cell.backgroundView = card;
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    NSUInteger sourceIndex = self.visibleIndexes[indexPath.row].unsignedIntegerValue;
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (self.selectionHandler) self.selectionHandler(sourceIndex);
+}
+
+@end
+
 @interface ModpackInstallViewController()<UIContextMenuInteractionDelegate, UIDocumentPickerDelegate>
 @property(nonatomic) UISearchController *searchController;
 @property(nonatomic) UIMenu *currentMenu;
@@ -294,6 +463,27 @@
     return cell;
 }
 
+- (void)presentVersionPickerForPack:(NSDictionary *)pack icon:(UIImage *)icon {
+    NEXAModpackVersionPickerController *picker = [NEXAModpackVersionPickerController new];
+    picker.packTitle = pack[@"title"] ?: @"Modpack versions";
+    picker.selectionHandler = ^(NSUInteger selectedIndex) {
+        NSData *iconData = UIImagePNGRepresentation([icon _imageWithSize:CGSizeMake(40, 40)]);
+        if (!iconData) iconData = UIImagePNGRepresentation(icon);
+        if (iconData) {
+            NSString *iconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
+            [iconData writeToFile:iconPath options:NSDataWritingAtomic error:nil];
+        }
+        [picker dismissViewControllerAnimated:YES completion:^{
+            [self actionClose];
+            [self.modpackAPI installModpackFromDetail:pack atIndex:selectedIndex];
+        }];
+    };
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:picker];
+    navigation.modalPresentationStyle = UIModalPresentationFormSheet;
+    navigation.preferredContentSize = CGSizeMake(620, 680);
+    [self presentViewController:navigation animated:YES completion:nil];
+}
+
 - (void)showDetails:(NSDictionary *)details atIndexPath:(NSIndexPath *)indexPath {
     if (![details isKindOfClass:NSDictionary.class]) return;
     NSArray *versionNames = [details[@"versionNames"] isKindOfClass:NSArray.class] ? details[@"versionNames"] : @[];
@@ -302,57 +492,54 @@
         showDialog(localize(@"Error", nil), @"No installable modpack versions were returned.");
         return;
     }
-
     NEXAModpackResultCell *cell = (NEXAModpackResultCell *)[self.tableView cellForRowAtIndexPath:indexPath];
-    NSDictionary *selectedPack = [details copy];
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:details[@"title"] ?: @"Modpack Versions" message:@"Choose a version to install" preferredStyle:UIAlertControllerStyleActionSheet];
-
-    for (NSUInteger i = 0; i < versionNames.count; i++) {
-        id rawName = versionNames[i];
-        if (![rawName isKindOfClass:NSString.class] || ![rawName length]) continue;
-        NSString *name = rawName;
-        id rawMinecraftVersion = i < mcVersionNames.count ? mcVersionNames[i] : nil;
-        NSString *mcVersion = [rawMinecraftVersion isKindOfClass:NSString.class] ? rawMinecraftVersion : @"Unknown Minecraft version";
-        NSString *title = [name containsString:mcVersion] ? name : [NSString stringWithFormat:@"%@ - %@", name, mcVersion];
-        [sheet addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-            UIImage *icon = cell.packImageView.image ?: [UIImage imageNamed:@"DefaultProfile"];
-            NSData *iconData = UIImagePNGRepresentation([icon _imageWithSize:CGSizeMake(40, 40)]);
-            if (!iconData) iconData = UIImagePNGRepresentation(icon);
-            if (iconData) {
-                NSString *iconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
-                [iconData writeToFile:iconPath options:NSDataWritingAtomic error:nil];
-            }
-            [self actionClose];
-            [self.modpackAPI installModpackFromDetail:selectedPack atIndex:i];
-        }]];
-    }
-
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    UIPopoverPresentationController *popover = sheet.popoverPresentationController;
-    if (popover) {
-        popover.sourceView = cell ?: self.tableView;
-        popover.sourceRect = cell ? cell.bounds : CGRectMake(CGRectGetMidX(self.tableView.bounds), CGRectGetMidY(self.tableView.bounds), 1, 1);
-        popover.permittedArrowDirections = UIPopoverArrowDirectionAny;
-    }
-    [self presentViewController:sheet animated:YES completion:nil];
+    UIImage *icon = cell.packImageView.image ?: [UIImage imageNamed:@"DefaultProfile"];
+    [self presentVersionPickerForPack:[details mutableCopy] icon:icon];
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     NSDictionary *item = self.list[indexPath.row];
+    [tableView deselectRowAtIndexPath:indexPath animated:NO];
     if ([item[@"versionDetailsLoaded"] boolValue]) {
         [self showDetails:item atIndexPath:indexPath];
         return;
     }
-    [tableView deselectRowAtIndexPath:indexPath animated:NO];
-    [self switchToLoadingState];
-dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        [self.modpackAPI loadDetailsOfMod:self.list[indexPath.row]];
+
+    UIImage *icon = ((NEXAModpackResultCell *)[tableView cellForRowAtIndexPath:indexPath]).packImageView.image ?: [UIImage imageNamed:@"DefaultProfile"];
+    NSDictionary *selectedPack = item;
+    NEXAModpackVersionPickerController *picker = [NEXAModpackVersionPickerController new];
+    picker.packTitle = selectedPack[@"title"] ?: @"Modpack versions";
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:picker];
+    navigation.modalPresentationStyle = UIModalPresentationFormSheet;
+    navigation.preferredContentSize = CGSizeMake(620, 680);
+    [self presentViewController:navigation animated:YES completion:nil];
+
+    ModpackAPI *api = self.modpackAPI;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        [api loadDetailsOfMod:(NSMutableDictionary *)selectedPack];
         dispatch_async(dispatch_get_main_queue(), ^{
-            [self switchToReadyState];
-            if ([item[@"versionDetailsLoaded"] boolValue]) {
-                [self showDetails:item atIndexPath:indexPath];
+            if ([selectedPack[@"versionDetailsLoaded"] boolValue]) {
+                NSArray *names = selectedPack[@"versionNames"];
+                NSArray *minecraft = selectedPack[@"mcVersionNames"];
+                picker.selectionHandler = ^(NSUInteger selectedIndex) {
+                    NSData *iconData = UIImagePNGRepresentation([icon _imageWithSize:CGSizeMake(40, 40)]);
+                    if (!iconData) iconData = UIImagePNGRepresentation(icon);
+                    if (iconData) {
+                        NSString *iconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
+                        [iconData writeToFile:iconPath options:NSDataWritingAtomic error:nil];
+                    }
+                    [picker dismissViewControllerAnimated:YES completion:^{
+                        [self actionClose];
+                        [api installModpackFromDetail:(NSDictionary *)selectedPack atIndex:selectedIndex];
+                    }];
+                };
+                [picker setVersions:names minecraftVersions:minecraft];
+                NSMutableArray *mutableList = [self.list mutableCopy] ?: [NSMutableArray new];
+                NSUInteger currentIndex = [mutableList indexOfObjectIdenticalTo:item];
+                if (currentIndex != NSNotFound) mutableList[currentIndex] = selectedPack;
+                self.list = mutableList;
             } else {
-                showDialog(localize(@"Error", nil), self.modpackAPI.lastError.localizedDescription);
+                [picker showLoadingError:api.lastError.localizedDescription ?: @"Could not load modpack versions."];
             }
         });
     });
