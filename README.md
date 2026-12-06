@@ -1,3 +1,9 @@
+
+# Angel Aura Amethyst (iOS)
+[![Development build](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml/badge.svg?branch=main)](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml)
+[![Crowdin](https://badges.crowdin.net/angelauramc/localized.svg)](https://crowdin.com/project/angelauramc)
+[![Discord](https://img.shields.io/discord/724163890803638273.svg?label=&logo=discord&logoColor=ffffff&color=7389D8&labelColor=6A7EC2)](https://discord.gg/5ptqkyZxEy)
+
 - **GGTU renderer diagnostics:** Amethyst now checks the selected profile's `mods` folder for GGTU/NeoGGTU JARs and logs a clear compatibility warning when a native Vulkan renderer is selected. The warning explains that the current Minecraft 26.3 GGTU GPU hooks target OpenGL. This does not switch renderers or implement Vulkan frame generation; OpenGL compatibility still requires device testing.\n- **Development build #160 fix:** The CI SDK does not declare `MTLFXFrameInterpolatorDescriptor`. The capability probe now resolves the optional descriptor and `supportsDevice:` selector at runtime, avoiding a compile-time dependency on an API absent from Xcode 16.4 / iOS 18.5. API availability and device support are logged separately. This does not add actual frame generation; a fresh CI run must verify the fix.
 - **Development build #134 follow-up:** Fixed the missing `LauncherPreferences.h` import in `egl_bridge.m`, corrected the generic Modrinth/CurseForge API property type and document-picker delegate conformance, and switched to the current document-picker initializer. Also fixed mutable `options.txt` storage, string formatting for window dimensions, the declared `loadFromPath:` method, JNI clipboard pointer types, and several deprecated/availability-sensitive UIKit calls. A fresh CI build is required to confirm the complete set.
 - **EGL bridge build fix:** Imported `LauncherPreferences.h` so the EGL swap-interval bridge has a declaration for `getPrefBool`; this fixes the undeclared-function compiler error found in development build #134. The next CI build is required to reveal any subsequent errors.
@@ -214,13 +220,6 @@ The following fixes and improvements have been made in this repository:
 - **iPad interface and Thai localization:** Improved iPad interface-idiom detection and updated Thai localization.
 
 </details>
-
-# Angel Aura Amethyst (iOS)
-[![Development build](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml/badge.svg?branch=main)](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml)
-[![Crowdin](https://badges.crowdin.net/angelauramc/localized.svg)](https://crowdin.com/project/angelauramc)
-[![Discord](https://img.shields.io/discord/724163890803638273.svg?label=&logo=discord&logoColor=ffffff&color=7389D8&labelColor=6A7EC2)](https://discord.gg/5ptqkyZxEy)
-
-
 
 ## Introduction
 Amethyst is a Minecraft: Java Edition launcher for Android, iOS, and iPadOS, based off of zhuowei's [Boardwalk](https://github.com/zhuowei/Boardwalk) project.
