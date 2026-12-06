@@ -16,6 +16,86 @@
 #define kCurseForgeClassIDModpack 4471
 #define kCurseForgeClassIDMod 6
 
+@interface NEXAModpackResultCell : UITableViewCell
+@property(nonatomic) UIImageView *packImageView;
+@property(nonatomic) UILabel *packTitleLabel;
+@property(nonatomic) UILabel *packDescriptionLabel;
+@end
+
+@implementation NEXAModpackResultCell
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
+    self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
+    if (self) {
+        self.backgroundColor = UIColor.clearColor;
+        self.contentView.backgroundColor = UIColor.clearColor;
+        self.selectionStyle = UITableViewCellSelectionStyleDefault;
+
+        UIView *card = [UIView new];
+        card.translatesAutoresizingMaskIntoConstraints = NO;
+        card.backgroundColor = [UIColor colorWithRed:17.0/255.0 green:16.0/255.0 blue:34.0/255.0 alpha:1.0];
+        card.layer.cornerRadius = 14;
+        card.layer.borderWidth = 1;
+        card.layer.borderColor = [UIColor colorWithRed:55.0/255.0 green:44.0/255.0 blue:86.0/255.0 alpha:1.0].CGColor;
+        [self.contentView addSubview:card];
+
+        self.packImageView = [UIImageView new];
+        self.packImageView.translatesAutoresizingMaskIntoConstraints = NO;
+        self.packImageView.contentMode = UIViewContentModeScaleAspectFit;
+        self.packImageView.clipsToBounds = YES;
+        self.packImageView.backgroundColor = [UIColor colorWithRed:10.0/255.0 green:9.0/255.0 blue:23.0/255.0 alpha:1.0];
+        self.packImageView.layer.cornerRadius = 10;
+        self.packImageView.layer.borderWidth = 1;
+        self.packImageView.layer.borderColor = [UIColor colorWithRed:48.0/255.0 green:39.0/255.0 blue:72.0/255.0 alpha:1.0].CGColor;
+
+        self.packTitleLabel = [UILabel new];
+        self.packTitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        self.packTitleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+        self.packTitleLabel.textColor = UIColor.whiteColor;
+        self.packTitleLabel.numberOfLines = 2;
+        self.packTitleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+
+        self.packDescriptionLabel = [UILabel new];
+        self.packDescriptionLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        self.packDescriptionLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
+        self.packDescriptionLabel.textColor = [UIColor colorWithWhite:0.68 alpha:1.0];
+        self.packDescriptionLabel.numberOfLines = 3;
+        self.packDescriptionLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+
+        [card addSubview:self.packImageView];
+        [card addSubview:self.packTitleLabel];
+        [card addSubview:self.packDescriptionLabel];
+
+        [NSLayoutConstraint activateConstraints:@[
+            [card.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor constant:12],
+            [card.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor constant:-12],
+            [card.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:5],
+            [card.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-5],
+            [self.packImageView.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:10],
+            [self.packImageView.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
+            [self.packImageView.widthAnchor constraintEqualToConstant:72],
+            [self.packImageView.heightAnchor constraintEqualToConstant:72],
+            [self.packTitleLabel.leadingAnchor constraintEqualToAnchor:self.packImageView.trailingAnchor constant:12],
+            [self.packTitleLabel.topAnchor constraintEqualToAnchor:card.topAnchor constant:12],
+            [self.packTitleLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-12],
+            [self.packDescriptionLabel.leadingAnchor constraintEqualToAnchor:self.packTitleLabel.leadingAnchor],
+            [self.packDescriptionLabel.topAnchor constraintEqualToAnchor:self.packTitleLabel.bottomAnchor constant:5],
+            [self.packDescriptionLabel.trailingAnchor constraintEqualToAnchor:self.packTitleLabel.trailingAnchor],
+            [self.packDescriptionLabel.bottomAnchor constraintLessThanOrEqualToAnchor:card.bottomAnchor constant:-10]
+        ]];
+    }
+    return self;
+}
+
+- (void)prepareForReuse {
+    [super prepareForReuse];
+    self.packImageView.image = nil;
+    self.packTitleLabel.text = nil;
+    self.packDescriptionLabel.text = nil;
+}
+
+@end
+
 @interface ModpackInstallViewController()<UIContextMenuInteractionDelegate, UIDocumentPickerDelegate>
 @property(nonatomic) UISearchController *searchController;
 @property(nonatomic) UIMenu *currentMenu;
@@ -32,10 +112,13 @@
     [super viewDidLoad];
 
     self.title = @"Modpacks";
-    self.tableView.backgroundColor = UIColor.systemBackgroundColor;
-    self.tableView.separatorColor = UIColor.separatorColor;
-    self.tableView.rowHeight = UITableViewAutomaticDimension;
-    self.tableView.estimatedRowHeight = 88;
+    self.view.backgroundColor = [UIColor colorWithRed:7.0/255.0 green:8.0/255.0 blue:19.0/255.0 alpha:1.0];
+    self.tableView.backgroundColor = UIColor.clearColor;
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tableView.rowHeight = 112;
+    self.tableView.estimatedRowHeight = 112;
+    self.tableView.contentInset = UIEdgeInsetsMake(8, 0, 20, 0);
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Import" style:UIBarButtonItemStylePlain target:self action:@selector(importModpack)];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose target:self action:@selector(actionClose)];
     self.providerControl = [[UISegmentedControl alloc] initWithItems:@[@"Modrinth", @"CurseForge"]];
@@ -178,33 +261,14 @@
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"cell"];
-    if (!cell) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell"];
-        cell.imageView.contentMode = UIViewContentModeScaleAspectFit;
-        cell.imageView.clipsToBounds = YES;
-        cell.textLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
-        cell.detailTextLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
-        cell.textLabel.numberOfLines = 0;
-        cell.detailTextLabel.numberOfLines = 0;
-        cell.textLabel.lineBreakMode = NSLineBreakByWordWrapping;
-        cell.detailTextLabel.lineBreakMode = NSLineBreakByWordWrapping;
-        cell.textLabel.adjustsFontForContentSizeCategory = YES;
-        cell.detailTextLabel.adjustsFontForContentSizeCategory = YES;
-        cell.textLabel.textColor = UIColor.labelColor;
-        cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
-        cell.backgroundColor = UIColor.secondarySystemBackgroundColor;
-        cell.contentView.backgroundColor = UIColor.secondarySystemBackgroundColor;
-        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-    }
+    NEXAModpackResultCell *cell = (NEXAModpackResultCell *)[tableView dequeueReusableCellWithIdentifier:@"nexa.modpack.result"];
+    if (!cell) cell = [[NEXAModpackResultCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"nexa.modpack.result"];
 
     NSDictionary *item = self.list[indexPath.row];
-    cell.textLabel.text = item[@"title"];
-    cell.detailTextLabel.text = item[@"description"];
-    cell.textLabel.textColor = UIColor.labelColor;
-    cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
+    cell.packTitleLabel.text = item[@"title"];
+    cell.packDescriptionLabel.text = item[@"description"];
     UIImage *fallbackImage = [UIImage imageNamed:@"DefaultProfile"];
-    [cell.imageView setImageWithURL:[NSURL URLWithString:item[@"imageUrl"]] placeholderImage:fallbackImage];
+    [cell.packImageView setImageWithURL:[NSURL URLWithString:item[@"imageUrl"]] placeholderImage:fallbackImage];
 
     if (!self.modpackAPI.reachedLastPage && indexPath.row == self.list.count-1) {
         [self loadSearchResultsWithPrevList:YES];
@@ -214,7 +278,7 @@
 }
 
 - (void)showDetails:(NSDictionary *)details atIndexPath:(NSIndexPath *)indexPath {
-    UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:indexPath];
+    NEXAModpackResultCell *cell = (NEXAModpackResultCell *)[self.tableView cellForRowAtIndexPath:indexPath];
 
     NSMutableArray<UIAction *> *menuItems = [[NSMutableArray alloc] init];
     [details[@"versionNames"] enumerateObjectsUsingBlock:
@@ -230,7 +294,7 @@
             handler:^(UIAction *action) {
             [self actionClose];
             NSString *tmpIconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
-                [UIImagePNGRepresentation([cell.imageView.image _imageWithSize:CGSizeMake(40, 40)]) writeToFile:tmpIconPath atomically:YES];
+                [UIImagePNGRepresentation([cell.packImageView.image _imageWithSize:CGSizeMake(40, 40)]) writeToFile:tmpIconPath atomically:YES];
             [self.modpackAPI installModpackFromDetail:self.list[indexPath.row] atIndex:i];
         }]];
     }];
