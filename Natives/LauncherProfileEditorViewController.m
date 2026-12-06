@@ -8,6 +8,192 @@
 #import "ios_uikit_bridge.h"
 #import "utils.h"
 
+@interface NEXAMinecraftVersionPickerController : UIViewController <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate>
+@property(nonatomic) NSArray *allVersions;
+@property(nonatomic) NSArray *visibleVersions;
+@property(nonatomic) NSString *selectedVersion;
+@property(nonatomic) NSString *selectedType;
+@property(nonatomic) UITextField *searchField;
+@property(nonatomic) UITableView *tableView;
+@property(nonatomic) UIStackView *filterStack;
+@property(nonatomic, copy) void (^selectionHandler)(NSString *);
+@end
+
+@implementation NEXAMinecraftVersionPickerController
+
+- (instancetype)initWithCurrentVersion:(NSString *)version selectionHandler:(void (^)(NSString *))handler {
+    self = [super init];
+    if (self) {
+        self.selectedVersion = version ?: @"";
+        self.selectionHandler = handler;
+        self.selectedType = @"installed";
+    }
+    return self;
+}
+
+- (UIColor *)nexaColor:(CGFloat)red green:(CGFloat)green blue:(CGFloat)blue {
+    return [UIColor colorWithRed:red / 255.0 green:green / 255.0 blue:blue / 255.0 alpha:1.0];
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"Choose Minecraft Version";
+    self.view.backgroundColor = [self nexaColor:7 green:8 blue:19];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Cancel" style:UIBarButtonItemStylePlain target:self action:@selector(closePicker)];
+    self.navigationController.navigationBar.tintColor = [self nexaColor:194 green:151 blue:255];
+
+    self.searchField = [UITextField new];
+    self.searchField.translatesAutoresizingMaskIntoConstraints = NO;
+    self.searchField.placeholder = @"Search versions...";
+    self.searchField.textColor = UIColor.whiteColor;
+    self.searchField.tintColor = [self nexaColor:194 green:151 blue:255];
+    self.searchField.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
+    self.searchField.autocorrectionType = UITextAutocorrectionTypeNo;
+    self.searchField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    self.searchField.clearButtonMode = UITextFieldViewModeWhileEditing;
+    self.searchField.delegate = self;
+    self.searchField.backgroundColor = [self nexaColor:19 green:17 blue:38];
+    self.searchField.layer.cornerRadius = 12;
+    self.searchField.layer.borderWidth = 1;
+    self.searchField.layer.borderColor = [self nexaColor:65 green:51 blue:102].CGColor;
+    UIView *searchInset = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 42, 44)];
+    UIImageView *searchIcon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"magnifyingglass"]];
+    searchIcon.tintColor = [self nexaColor:174 green:137 blue:235];
+    searchIcon.frame = CGRectMake(14, 13, 18, 18);
+    [searchInset addSubview:searchIcon];
+    self.searchField.leftView = searchInset;
+    self.searchField.leftViewMode = UITextFieldViewModeAlways;
+    [self.view addSubview:self.searchField];
+
+    self.filterStack = [UIStackView new];
+    self.filterStack.translatesAutoresizingMaskIntoConstraints = NO;
+    self.filterStack.axis = UILayoutConstraintAxisHorizontal;
+    self.filterStack.spacing = 7;
+    self.filterStack.distribution = UIStackViewDistributionFillEqually;
+    NSArray *filters = @[@"Installed", @"Release", @"Snapshot", @"Old Beta", @"Old Alpha"];
+    NSArray *keys = @[@"installed", @"release", @"snapshot", @"old_beta", @"old_alpha"];
+    for (NSUInteger index = 0; index < filters.count; index++) {
+        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        button.tag = index;
+        button.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold];
+        button.layer.cornerRadius = 9;
+        button.layer.borderWidth = 1;
+        button.accessibilityLabel = filters[index];
+        [button setTitle:filters[index] forState:UIControlStateNormal];
+        [button addTarget:self action:@selector(selectFilter:) forControlEvents:UIControlEventTouchUpInside];
+        [self.filterStack addArrangedSubview:button];
+    }
+    [self.view addSubview:self.filterStack];
+
+    self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.tableView.backgroundColor = UIColor.clearColor;
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tableView.dataSource = self;
+    self.tableView.delegate = self;
+    self.tableView.rowHeight = 66;
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+    [self.view addSubview:self.tableView];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [self.searchField.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:14],
+        [self.searchField.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:18],
+        [self.searchField.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-18],
+        [self.searchField.heightAnchor constraintEqualToConstant:48],
+        [self.filterStack.topAnchor constraintEqualToAnchor:self.searchField.bottomAnchor constant:12],
+        [self.filterStack.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:12],
+        [self.filterStack.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-12],
+        [self.filterStack.heightAnchor constraintEqualToConstant:36],
+        [self.tableView.topAnchor constraintEqualToAnchor:self.filterStack.bottomAnchor constant:8],
+        [self.tableView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.tableView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.tableView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor]
+    ]];
+    [self updateFilterAppearance];
+    [self applyFilter];
+}
+
+- (void)closePicker {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)selectFilter:(UIButton *)sender {
+    NSArray *keys = @[@"installed", @"release", @"snapshot", @"old_beta", @"old_alpha"];
+    self.selectedType = keys[sender.tag];
+    [self updateFilterAppearance];
+    [self applyFilter];
+}
+
+- (void)updateFilterAppearance {
+    NSArray *keys = @[@"installed", @"release", @"snapshot", @"old_beta", @"old_alpha"];
+    for (UIButton *button in self.filterStack.arrangedSubviews) {
+        BOOL selected = [keys[button.tag] isEqualToString:self.selectedType];
+        button.backgroundColor = selected ? [self nexaColor:83 green:48 blue:139] : [self nexaColor:19 green:17 blue:38];
+        button.layer.borderColor = (selected ? [self nexaColor:174 green:126 blue:255] : [self nexaColor:61 green:49 blue:91]).CGColor;
+        [button setTitleColor:selected ? UIColor.whiteColor : [self nexaColor:177 green:169 blue:194] forState:UIControlStateNormal];
+    }
+}
+
+- (void)applyFilter {
+    NSArray *source = [self.selectedType isEqualToString:@"installed"] ? localVersionList : [remoteVersionList filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"type == %@", self.selectedType]];
+    NSString *query = self.searchField.text.lowercaseString ?: @"";
+    NSMutableArray *matches = [NSMutableArray array];
+    for (id item in source) {
+        NSString *identifier = [item isKindOfClass:NSString.class] ? item : ([item[@"id"] isKindOfClass:NSString.class] ? item[@"id"] : @"");
+        if (!query.length || [identifier.lowercaseString containsString:query]) [matches addObject:item];
+    }
+    self.allVersions = source;
+    self.visibleVersions = matches;
+    [self.tableView reloadData];
+}
+
+- (void)textFieldDidChangeSelection:(UITextField *)textField {
+    [self applyFilter];
+}
+
+- (BOOL)textField:(UITextField *)textField shouldChangeCharactersInRange:(NSRange)range replacementString:(NSString *)string {
+    NSString *value = [textField.text stringByReplacingCharactersInRange:range withString:string];
+    dispatch_async(dispatch_get_main_queue(), ^{ [self applyFilter]; });
+    return YES;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return self.visibleVersions.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"nexa.minecraft.version"];
+    if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"nexa.minecraft.version"];
+    id item = self.visibleVersions[indexPath.row];
+    NSString *identifier = [item isKindOfClass:NSString.class] ? item : item[@"id"];
+    cell.backgroundColor = UIColor.clearColor;
+    cell.contentView.backgroundColor = UIColor.clearColor;
+    cell.textLabel.text = identifier;
+    cell.textLabel.textColor = UIColor.whiteColor;
+    cell.textLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    cell.detailTextLabel.text = [self.selectedType isEqualToString:@"installed"] ? @"Installed on this device" : self.selectedType.capitalizedString;
+    cell.detailTextLabel.textColor = [self nexaColor:151 green:143 blue:171];
+    cell.accessoryType = [identifier isEqualToString:self.selectedVersion] ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    cell.tintColor = [self nexaColor:191 green:145 blue:255];
+    UIView *card = [[UIView alloc] initWithFrame:CGRectInset(cell.bounds, 14, 4)];
+    card.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    card.backgroundColor = [self nexaColor:17 green:16 blue:34];
+    card.layer.cornerRadius = 12;
+    card.layer.borderWidth = 1;
+    card.layer.borderColor = [identifier isEqualToString:self.selectedVersion] ? [self nexaColor:132 green:87 blue:204].CGColor : [self nexaColor:49 green:42 blue:73].CGColor;
+    cell.backgroundView = card;
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    id item = self.visibleVersions[indexPath.row];
+    NSString *identifier = [item isKindOfClass:NSString.class] ? item : item[@"id"];
+    if (self.selectionHandler) self.selectionHandler(identifier);
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+@end
+
 @interface LauncherProfileEditorViewController()<UIPickerViewDataSource, UIPickerViewDelegate>
 @property(nonatomic) NSString* oldName;
 
@@ -68,8 +254,9 @@
         self.typeTextField(cell, section, key, item);
         PickTextField *textField = (id)cell.accessoryView;
         weakSelf.versionTextField = textField;
-        textField.inputAccessoryView = weakSelf.versionPickerToolbar;
-        textField.inputView = weakSelf.versionPickerView;
+        textField.inputAccessoryView = nil;
+        textField.inputView = [UIView new];
+        [textField addTarget:weakSelf action:@selector(openNEXAVersionPicker:) forControlEvents:UIControlEventEditingDidBegin];
         // Auto pick version type
         if (self.versionList) return;
         if ([MinecraftResourceUtils findVersion:textField.text inList:localVersionList]) {
@@ -223,6 +410,18 @@
 }
 
 #pragma mark Version picker
+
+- (void)openNEXAVersionPicker:(UITextField *)sender {
+    [sender resignFirstResponder];
+    NEXAMinecraftVersionPickerController *picker = [[NEXAMinecraftVersionPickerController alloc] initWithCurrentVersion:sender.text selectionHandler:^(NSString *version) {
+        sender.text = version;
+        [self textFieldDidEndEditing:sender];
+    }];
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:picker];
+    navigation.modalPresentationStyle = UIModalPresentationFormSheet;
+    navigation.preferredContentSize = CGSizeMake(620, 720);
+    [self presentViewController:navigation animated:YES completion:nil];
+}
 
 - (void)setupVersionPicker {
     self.versionPickerView = [[UIPickerView alloc] init];
