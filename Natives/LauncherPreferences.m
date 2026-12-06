@@ -15,6 +15,9 @@ void loadPreferences(BOOL reset) {
     } else {
         pref = [[PLPreferences alloc] initWithAutomaticMigrator];
     }
+    if (getPrefObject(@"control.gesture_offhand") == nil) {
+        setPrefBool(@"control.gesture_offhand", YES);
+    }
 }
 
 void toggleIsolatedPref(BOOL forceEnable) {
