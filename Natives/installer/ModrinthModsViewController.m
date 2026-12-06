@@ -510,8 +510,7 @@ static NSString *MRCategorySymbol(NSString *category) {
 - (NSString *)contentType { return @"mod"; }
 
 - (void)importLocalFile {
-    NSString *extension = [self.contentType isEqual:@"mod"] ? @"jar" : @"zip";
-    UTType *fileType = [UTType typeWithFilenameExtension:extension] ?: [UTType typeWithIdentifier:@"public.data"];
+    UTType *fileType = [UTType typeWithIdentifier:@"public.data"] ?: UTType.data;
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[fileType] asCopy:NO];
     picker.allowsMultipleSelection = YES;
     picker.delegate = self;
@@ -850,8 +849,8 @@ static NSString *MRCategorySymbol(NSString *category) {
     return [filtered sortedArrayUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
         BOOL aRecent = [self.recentImportedFilenames containsObject:a[@"filename"]];
         BOOL bRecent = [self.recentImportedFilenames containsObject:b[@"filename"]];
-        if (aRecent == bRecent) return NSOrderedSame;
-        return aRecent ? NSOrderedAscending : NSOrderedDescending;
+        if (aRecent != bRecent) return aRecent ? NSOrderedAscending : NSOrderedDescending;
+        return [a[@"filename"] localizedCaseInsensitiveCompare:b[@"filename"]];
     }];
 }
 - (void)refreshInstalled:(BOOL)updates {
