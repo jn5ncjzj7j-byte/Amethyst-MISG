@@ -1,5 +1,11 @@
 - **Development build #134 follow-up:** Fixed the missing `LauncherPreferences.h` import in `egl_bridge.m`, corrected the generic Modrinth/CurseForge API property type and document-picker delegate conformance, and switched to the current document-picker initializer. Also fixed mutable `options.txt` storage, string formatting for window dimensions, the declared `loadFromPath:` method, JNI clipboard pointer types, and several deprecated/availability-sensitive UIKit calls. A fresh CI build is required to confirm the complete set.
 - **EGL bridge build fix:** Imported `LauncherPreferences.h` so the EGL swap-interval bridge has a declaration for `getPrefBool`; this fixes the undeclared-function compiler error found in development build #134. The next CI build is required to reveal any subsequent errors.
+## Frame generation research
+
+- Added a runtime MetalFX frame-interpolation support probe. It reports whether the current Metal device supports the API; it does not generate or present interpolated frames yet.
+- The iPad 10th generation's A14 GPU is in Apple GPU family 7, above Apple's documented family 5 minimum for MetalFX frame interpolation. Runtime support still needs to be confirmed on the device.
+- Minecraft currently presents through Vulkan/MoltenVK or OpenGL. Connecting the game's rendered color, motion, and depth data to MetalFX, then presenting generated frames safely, remains the main integration task.
+
 ## Recent fixes and improvements
 
 - **NEXA preference UI:** Replaced system option action sheets with a searchable selection panel, applied an opaque dark theme with readable text, and aligned displayed option names with their saved values.
