@@ -363,7 +363,7 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 <details>
 <summary>🧭 NEXA sidebar footer and JIT indicator</summary>
 
-- Reworked the sidebar footer positioning to respect the navigation controller's safe-area bottom inset.
+- Rebased the sidebar footer on the actual sidebar view bounds, with responsive centered shortcut buttons so GitHub, Discord, and Changelog remain inside the sidebar.
 - Reduced shortcut button width and centered the complete GitHub, Discord, and Changelog group within the sidebar.
 - Added a compact `JIT ON` indicator above the three shortcut buttons. It is hidden when JIT is not enabled.
 - Refreshes the indicator when the sidebar reappears and after the AltKit JIT-enable callback succeeds.
