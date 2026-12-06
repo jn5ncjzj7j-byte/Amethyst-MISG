@@ -23,6 +23,7 @@
 @property(nonatomic) NSMutableDictionary *filters;
 @property(nonatomic) ModpackAPI *modpackAPI;
 @property(nonatomic) BOOL curseForgeSelected;
+@property(nonatomic) UISegmentedControl *providerControl;
 @end
 
 @implementation ModpackInstallViewController
@@ -30,7 +31,17 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
 
-    //NSString *curseforgeAPIKey = CONFIG_CURSEFORGE_API_KEY;
+    self.title = @"Modpacks";
+    self.tableView.backgroundColor = UIColor.systemBackgroundColor;
+    self.tableView.separatorColor = UIColor.separatorColor;
+    self.tableView.rowHeight = UITableViewAutomaticDimension;
+    self.tableView.estimatedRowHeight = 88;
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Import" style:UIBarButtonItemStylePlain target:self action:@selector(importModpack)];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose target:self action:@selector(actionClose)];
+    self.providerControl = [[UISegmentedControl alloc] initWithItems:@[@"Modrinth", @"CurseForge"]];
+    self.providerControl.selectedSegmentIndex = 0;
+    [self.providerControl addTarget:self action:@selector(toggleProvider) forControlEvents:UIControlEventValueChanged];
+    self.navigationItem.titleView = self.providerControl;
     self.searchController = [[UISearchController alloc] initWithSearchResultsController:nil];
     self.searchController.searchResultsUpdater = self;
     self.searchController.obscuresBackgroundDuringPresentation = NO;
@@ -48,13 +59,14 @@
     self.curseForgeSelected = !self.curseForgeSelected;
     if (self.curseForgeSelected && ![CurseForgeAPI isConfigured]) {
         self.curseForgeSelected = NO;
+        self.providerControl.selectedSegmentIndex = 0;
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"CurseForge API key required" message:@"Add your CurseForge API key in Settings before browsing CurseForge modpacks." preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];
         return;
     }
     self.modpackAPI = self.curseForgeSelected ? [CurseForgeAPI new] : [ModrinthAPI new];
-    self.navigationItem.rightBarButtonItems.lastObject.title = self.curseForgeSelected ? @"CurseForge" : @"Modrinth";
+    self.providerControl.selectedSegmentIndex = self.curseForgeSelected ? 1 : 0;
     self.list = nil;
     self.filters[@"name"] = nil;
     [self loadSearchResultsWithPrevList:NO];
@@ -169,13 +181,28 @@
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"cell"];
     if (!cell) {
         cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell"];
-        cell.imageView.contentMode = UIViewContentModeScaleToFill;
+        cell.imageView.contentMode = UIViewContentModeScaleAspectFit;
         cell.imageView.clipsToBounds = YES;
+        cell.textLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+        cell.detailTextLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+        cell.textLabel.numberOfLines = 0;
+        cell.detailTextLabel.numberOfLines = 0;
+        cell.textLabel.lineBreakMode = NSLineBreakByWordWrapping;
+        cell.detailTextLabel.lineBreakMode = NSLineBreakByWordWrapping;
+        cell.textLabel.adjustsFontForContentSizeCategory = YES;
+        cell.detailTextLabel.adjustsFontForContentSizeCategory = YES;
+        cell.textLabel.textColor = UIColor.labelColor;
+        cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
+        cell.backgroundColor = UIColor.secondarySystemBackgroundColor;
+        cell.contentView.backgroundColor = UIColor.secondarySystemBackgroundColor;
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     }
 
     NSDictionary *item = self.list[indexPath.row];
     cell.textLabel.text = item[@"title"];
     cell.detailTextLabel.text = item[@"description"];
+    cell.textLabel.textColor = UIColor.labelColor;
+    cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
     UIImage *fallbackImage = [UIImage imageNamed:@"DefaultProfile"];
     [cell.imageView setImageWithURL:[NSURL URLWithString:item[@"imageUrl"]] placeholderImage:fallbackImage];
 
