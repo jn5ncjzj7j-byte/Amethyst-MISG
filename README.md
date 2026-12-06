@@ -394,3 +394,15 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 - Device testing remains pending.
 
 </details>
+
+
+<details>
+<summary>✨ Newly imported mod feedback</summary>
+
+- The local mod document picker supports selecting multiple `.jar` files in one import.
+- Successfully imported mods are moved to the top of the Installed list for five seconds.
+- Their titles use a gold highlight during that period, then the normal installed-file ordering and label color are restored.
+- The temporary highlight is limited to the files imported in that operation.
+- Build and physical iPad verification are pending.
+
+</details>
