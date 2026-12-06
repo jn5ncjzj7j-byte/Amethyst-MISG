@@ -1,7 +1,6 @@
 
 # Angel Aura Amethyst (iOS)
 [![Development build](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml/badge.svg?branch=main)](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml)
-[![Crowdin](https://badges.crowdin.net/angelauramc/localized.svg)](https://crowdin.com/project/angelauramc)
 [![Discord](https://img.shields.io/discord/724163890803638273.svg?label=&logo=discord&logoColor=ffffff&color=7389D8&labelColor=6A7EC2)](https://discord.gg/5ptqkyZxEy)
 
 - **GGTU renderer diagnostics:** Amethyst now checks the selected profile's `mods` folder for GGTU/NeoGGTU JARs and logs a clear compatibility warning when a native Vulkan renderer is selected. The warning explains that the current Minecraft 26.3 GGTU GPU hooks target OpenGL. This does not switch renderers or implement Vulkan frame generation; OpenGL compatibility still requires device testing.\n- **Development build #160 fix:** The CI SDK does not declare `MTLFXFrameInterpolatorDescriptor`. The capability probe now resolves the optional descriptor and `supportsDevice:` selector at runtime, avoiding a compile-time dependency on an API absent from Xcode 16.4 / iOS 18.5. API availability and device support are logged separately. This does not add actual frame generation; a fresh CI run must verify the fix.
