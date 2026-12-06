@@ -93,26 +93,49 @@
 }
 
 - (void)loadDetailsOfMod:(NSMutableDictionary *)item {
-    NSArray *response = [self getEndpoint:[NSString stringWithFormat:@"project/%@/version", item[@"id"]] params:nil];
-    if (!response) {
+    if (![item[@"id"] isKindOfClass:NSString.class] || ![item[@"id"] length]) {
+        self.lastError = [NSError errorWithDomain:@"Modrinth" code:5 userInfo:@{NSLocalizedDescriptionKey:@"The selected modpack has an invalid project ID."}];
         return;
     }
-    NSArray<NSString *> *names = [response valueForKey:@"name"];
-    NSMutableArray<NSString *> *mcNames = [NSMutableArray new];
+    id response = [self getEndpoint:[NSString stringWithFormat:@"project/%@/version", item[@"id"]] params:nil];
+    if (![response isKindOfClass:NSArray.class]) {
+        if (!self.lastError) self.lastError = [NSError errorWithDomain:@"Modrinth" code:6 userInfo:@{NSLocalizedDescriptionKey:@"Modrinth returned an invalid version list for this modpack."}];
+        return;
+    }
+
+    NSMutableArray *names = [NSMutableArray new];
+    NSMutableArray *mcNames = [NSMutableArray new];
     NSMutableArray *urls = [NSMutableArray new];
     NSMutableArray *hashes = [NSMutableArray new];
     NSMutableArray *sizes = [NSMutableArray new];
+    NSCharacterSet *hex = [NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF"];
+
     for (id value in response) {
         if (![value isKindOfClass:NSDictionary.class]) continue;
         NSDictionary *version = value;
-        NSDictionary *file = [version[@"files"] isKindOfClass:NSArray.class] ? [version[@"files"] firstObject] : nil;
-        NSArray *gameVersions = [version[@"game_versions"] isKindOfClass:NSArray.class] ? version[@"game_versions"] : @[];
-        [mcNames addObject:gameVersions.firstObject ?: [NSNull null]];
-        [sizes addObject:file[@"size"] ?: [NSNull null]];
-        [urls addObject:file[@"url"] ?: [NSNull null]];
+        NSString *name = [version[@"name"] isKindOfClass:NSString.class] ? version[@"name"] : nil;
+        NSArray *files = [version[@"files"] isKindOfClass:NSArray.class] ? version[@"files"] : @[];
+        NSDictionary *file = files.firstObject;
+        NSString *url = [file[@"url"] isKindOfClass:NSString.class] ? file[@"url"] : nil;
         NSDictionary *hashesMap = [file[@"hashes"] isKindOfClass:NSDictionary.class] ? file[@"hashes"] : @{};
-        [hashes addObject:hashesMap[@"sha1"] ?: [NSNull null]];
+        NSString *sha = [hashesMap[@"sha1"] isKindOfClass:NSString.class] ? hashesMap[@"sha1"] : nil;
+        NSNumber *size = [file[@"size"] isKindOfClass:NSNumber.class] ? file[@"size"] : nil;
+        NSURL *downloadURL = [url isKindOfClass:NSString.class] ? [NSURL URLWithString:url] : nil;
+        if (!name.length || ![downloadURL.scheme.lowercaseString isEqual:@"https"] || !downloadURL.host.length || sha.length != 40 || [sha rangeOfCharacterFromSet:hex.invertedSet].location != NSNotFound || size.unsignedLongLongValue == 0) continue;
+
+        NSArray *gameVersions = [version[@"game_versions"] isKindOfClass:NSArray.class] ? version[@"game_versions"] : @[];
+        [names addObject:name];
+        [mcNames addObject:[gameVersions.firstObject isKindOfClass:NSString.class] ? gameVersions.firstObject : @"Unknown Minecraft version"];
+        [sizes addObject:size];
+        [urls addObject:url];
+        [hashes addObject:sha];
     }
+
+    if (!names.count) {
+        self.lastError = [NSError errorWithDomain:@"Modrinth" code:7 userInfo:@{NSLocalizedDescriptionKey:@"This modpack has no valid downloadable versions."}];
+        return;
+    }
+
     item[@"versionNames"] = names;
     item[@"mcVersionNames"] = mcNames;
     item[@"versionSizes"] = sizes;
