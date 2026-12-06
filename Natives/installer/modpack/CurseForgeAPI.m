@@ -55,6 +55,13 @@ static NSNumber *CFLoader(NSDictionary *filters) {
 }
 - (instancetype)init { return [super initWithURL:@"https://api.curseforge.com/v1"]; }
 + (BOOL)isConfigured { return CFKey().length > 0; }
++ (BOOL)isAvailable {
+    if (![self isConfigured]) return NO;
+    CurseForgeAPI *api = [self new];
+    id response = [api getEndpoint:@"games/432" params:nil];
+    NSDictionary *game = [response isKindOfClass:NSDictionary.class] ? response[@"data"] : nil;
+    return [game isKindOfClass:NSDictionary.class] && [game[@"id"] isEqual:@432];
+}
 - (NSDictionary *)requestHeaders { return self.class.isConfigured ? @{@"x-api-key": CFKey()} : @{}; }
 - (BOOL)checkConfiguration {
     if (self.class.isConfigured) return YES;
