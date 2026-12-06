@@ -345,3 +345,17 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 - [UnzipKit](https://github.com/abbeycode/UnzipKit): [BSD-2 License](https://github.com/abbeycode/UnzipKit/blob/master/LICENSE).
 - [DyldDeNeuralyzer](https://github.com/xpn/DyldDeNeuralyzer): bypasses Library Validation for loading external runtime
 - Thanks to [MCHeads](https://mc-heads.net) for providing Minecraft avatars.
+
+
+<details>
+<summary>🧪 Persistent GGTU crash diagnostics</summary>
+
+- Added `ggtu_diagnostics.txt` under Amethyst's `AME_HOME` directory.
+- Diagnostic events are appended and synchronized to disk immediately, rather than relying only on the live log view.
+- Records the Minecraft version, selected renderer, GGTU/ResolutionScaler JAR detection, game directory, and JVM launch request.
+- Tracks game-session begin and normal Java exit callbacks. On the next launch, an unfinished previous session is marked as an unexpected termination; this is a clue, not proof of a native crash.
+- Added a share/export action to the in-game log viewer for the diagnostic report.
+- The current instrumentation does not run inside GGTU's own settings screen and cannot identify the exact Java method or native instruction that crashes. That requires mod-side instrumentation or a usable native crash trace.
+- Device testing and confirmation of the exported report are still pending.
+
+</details>
