@@ -138,7 +138,6 @@
 
     PLProfiles *profiles = PLProfiles.current;
 
-    downloader.progress.totalUnitCount = [indexDict[@"files"] count];
     for (NSDictionary *indexFile in indexDict[@"files"]) {
 /*
         if ([indexFile[@"downloads"] count] > 1) {
@@ -166,10 +165,8 @@
         if (task) {
             [downloader.fileList addObject:indexFile[@"path"]];
             [task resume];
-        } else if (!downloader.progress.cancelled) {
-            downloader.progress.completedUnitCount++;
-        } else {
-            return; // cancelled
+        } else if (downloader.progress.cancelled) {
+            return;
         }
     }
 
@@ -183,6 +180,16 @@
     if (error) {
         [downloader finishDownloadWithErrorString:[NSString stringWithFormat:localize(@"content.modpack.error_client_overrides", nil), error.localizedDescription]];
         return;
+    }
+
+    if (downloader.progressList.count) {
+        downloader.progress.totalUnitCount--;
+        downloader.textProgress.totalUnitCount--;
+    } else {
+        downloader.progress.totalUnitCount = 1;
+        downloader.progress.completedUnitCount = 1;
+        downloader.textProgress.totalUnitCount = 1;
+        downloader.textProgress.completedUnitCount = 1;
     }
 
     // Delete package cache
