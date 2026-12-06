@@ -334,7 +334,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         ame_renderer_t activeRenderer = ame_renderer_from_name(getenv("AME_RENDERER"));
         NSString *rendererName = [NSString stringWithUTF8String:getenv("AME_RENDERER") ?: "unknown"];
         NSString *versionName = [launchTarget isKindOfClass:NSDictionary.class] ? (launchTarget[@"id"] ?: @"unknown") : @"unknown";
-        [RendererCrashTracker recordDiagnosticEvent:[NSString stringWithFormat:@"Game launch prepared; version=%@; renderer=%@; GGTU_or_ResolutionScaler=%@; gameDir=%@", versionName, rendererName, hasGGTU ? @"yes" : @"no", gameDir]];
+        [RendererCrashTracker beginGameSessionWithDetails:[NSString stringWithFormat:@"version=%@; renderer=%@; GGTU_or_ResolutionScaler=%@; gameDir=%@", versionName, rendererName, hasGGTU ? @"yes" : @"no", gameDir]];
         if (hasGGTU && ame_renderer_is_vulkan_native(activeRenderer)) {
             NSLog(@"[RendererCompatibility] GGTU/NeoGGTU detected with a native Vulkan renderer. Its current Minecraft 26.3 GPU hooks target OpenGL; frame generation and upscaling will not initialize on this Vulkan session. Select a supported OpenGL renderer to test GGTU. Vulkan remains unchanged.");
         } else if (hasGGTU) {
