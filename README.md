@@ -369,3 +369,14 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 - Device layout verification remains pending.
 
 </details>
+
+
+<details>
+<summary>📦 Automatic installed-mod refresh after import</summary>
+
+- After one or more `.jar` mods are imported successfully, the launcher automatically selects the **Installed** tab and refreshes its contents for the active profile.
+- Failed imports do not force a tab change; the installed list is still refreshed so the view stays current.
+- This avoids manually leaving the page and opening Installed to see newly imported mods.
+- Device testing remains pending.
+
+</details>
