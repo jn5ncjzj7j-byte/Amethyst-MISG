@@ -1,5 +1,9 @@
 # Angel Aura Amethyst (iOS)
 
+## Build Fixes (December 6, 2026)
+- Fixed the EGL bridge compile error by importing the launcher preferences declarations used by the OpenGL VSync setting.
+- Build #134 exposed this missing header after the earlier Vulkan bridge fix; a new CI run is needed to verify the correction and identify any remaining compiler issues.
+
 ## 1.2 (Development)
 
 ### Version Picker
