@@ -1,3 +1,9 @@
+## Mod Import Picker and Recent Import Highlight (December 6, 2026)
+- Changed the local content picker to accept general Files-provider documents so selecting multiple `.jar` mods is not restricted by a narrow file-type declaration.
+- Kept extension validation in the importer, so only `.jar` files are accepted for mods and `.zip` files for resource packs and shaders.
+- Newly imported mods move to the top of Installed and use a gold title for five seconds, then return to the normal alphabetical list and standard text color.
+- Build and physical iPad verification are pending.
+
 ## Newly imported mod feedback (December 6, 2026)
 - Kept multi-select enabled for local `.jar` imports so multiple mods can be selected in one Files picker session.
 - Tracks the exact filenames copied successfully, including collision-renamed files.
