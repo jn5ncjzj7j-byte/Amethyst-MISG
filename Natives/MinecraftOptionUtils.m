@@ -18,8 +18,8 @@
     // initial gui scale, also implicitly calls load
     [options updateMCGuiScale];
     [options setKey:@"fullscreen" value:@"false"];
-    [options setKey:@"overrideWidth" value:@(windowWidth)];
-    [options setKey:@"overrideHeight" value:@(windowHeight)];
+    [options setKey:@"overrideWidth" value:@(windowWidth).stringValue];
+    [options setKey:@"overrideHeight" value:@(windowHeight).stringValue];
     if (graphicsBackend.length) {
         // only on first creation of options.txt, never overwrite what the player or a mod (MetalUniversal) set (#44)
         [options setDefaultForKey:@"preferredGraphicsBackend" value:[NSString stringWithFormat:@"\"%@\"", graphicsBackend]];
@@ -57,8 +57,13 @@
         return;
     }
 
-    self.lineList = [contents componentsSeparatedByCharactersInSet:
-                                  [NSCharacterSet newlineCharacterSet]];
+    self.lineList = [[contents componentsSeparatedByCharactersInSet:
+                                  [NSCharacterSet newlineCharacterSet]] mutableCopy];
+}
+
+- (void)loadFromPath:(NSString *)optionsPath {
+    self.optionsPath = optionsPath;
+    [self load];
 }
 
 - (void)ensureLoaded {
