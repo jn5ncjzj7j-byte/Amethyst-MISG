@@ -1,6 +1,9 @@
 #import <Foundation/Foundation.h>
 #import "CurseForgeAPI.h"
 #import "ModrinthSearchFilters.h"
+#import "MinecraftResourceDownloadTask.h"
+#import "ModpackUtils.h"
+#import "PLProfiles.h"
 #import <Security/Security.h>
 
 static NSString *CFString(id value) { return [value isKindOfClass:NSString.class] ? value : @""; }
@@ -179,6 +182,85 @@ static NSNumber *CFLoader(NSDictionary *filters) {
     NSDictionary *links = [item[@"links"] isKindOfClass:NSDictionary.class] ? item[@"links"] : @{};
     return @{@"id": CFIdentifier(item[@"id"]), @"provider": @"curseforge", @"contentType": @"mod", @"title": CFString(item[@"name"]), @"description": CFString(item[@"summary"]), @"imageUrl": CFString(logo[@"thumbnailUrl"]), @"author": @"", @"websiteUrl": CFString(links[@"websiteUrl"])};
 }
+- (void)loadDetailsOfMod:(NSMutableDictionary *)item {
+    NSArray *versions = [self versionsForProject:CFIdentifier(item[@"id"]) filters:@{@"contentType": @"modpack"}];
+    if (!versions) return;
+    NSMutableArray *names = [NSMutableArray new];
+    NSMutableArray *gameVersions = [NSMutableArray new];
+    NSMutableArray *urls = [NSMutableArray new];
+    NSMutableArray *hashes = [NSMutableArray new];
+    NSMutableArray *sizes = [NSMutableArray new];
+    for (NSDictionary *version in versions) {
+        NSDictionary *file = [version[@"files"] isKindOfClass:NSArray.class] ? [version[@"files"] firstObject] : nil;
+        NSArray *supported = [version[@"game_versions"] isKindOfClass:NSArray.class] ? version[@"game_versions"] : @[];
+        [names addObject:version[@"name"] ?: version[@"version_number"] ?: @"Latest"];
+        [gameVersions addObject:supported.firstObject ?: @"Unknown Minecraft version"];
+        [urls addObject:file[@"url"] ?: @""];
+        [hashes addObject:file[@"hashes"][@"sha1"] ?: @""];
+        [sizes addObject:file[@"size"] ?: @0];
+    }
+    item[@"versionNames"] = names;
+    item[@"mcVersionNames"] = gameVersions;
+    item[@"versionUrls"] = urls;
+    item[@"versionHashes"] = hashes;
+    item[@"versionSizes"] = sizes;
+    item[@"versionDetailsLoaded"] = @YES;
+}
+
+- (void)submitDownloadTasksFromArchive:(NSString *)packagePath downloader:(MinecraftResourceDownloadTask *)downloader toPath:(NSString *)destPath {
+    NSError *error;
+    UZKArchive *archive = [[UZKArchive alloc] initWithPath:packagePath error:&error];
+    NSData *manifestData = error ? nil : [archive extractDataFromFile:@"manifest.json" error:&error];
+    NSDictionary *manifest = manifestData ? [NSJSONSerialization JSONObjectWithData:manifestData options:0 error:&error] : nil;
+    if (![manifest isKindOfClass:NSDictionary.class] || ![manifest[@"files"] isKindOfClass:NSArray.class]) {
+        [downloader finishDownloadWithErrorString:error.localizedDescription ?: @"This ZIP is not a valid CurseForge modpack."];
+        return;
+    }
+    NSString *name = [manifest[@"name"] isKindOfClass:NSString.class] ? manifest[@"name"] : @"Imported CurseForge Pack";
+    if (![NSFileManager.defaultManager createDirectoryAtPath:destPath withIntermediateDirectories:YES attributes:nil error:&error]) {
+        [downloader finishDownloadWithErrorString:error.localizedDescription];
+        return;
+    }
+    NSArray *files = manifest[@"files"];
+    downloader.progress.totalUnitCount = MAX(1, files.count);
+    for (NSDictionary *entry in files) {
+        if (![entry isKindOfClass:NSDictionary.class] || ![entry[@"projectID"] isKindOfClass:NSNumber.class] || ![entry[@"fileID"] isKindOfClass:NSNumber.class]) continue;
+        NSDictionary *response = [self getEndpoint:[NSString stringWithFormat:@"mods/%@/files/%@", entry[@"projectID"], entry[@"fileID"]] params:nil];
+        NSDictionary *file = [response isKindOfClass:NSDictionary.class] ? response[@"data"] : nil;
+        NSString *url = CFString(file[@"downloadUrl"]);
+        NSString *filename = CFString(file[@"fileName"]);
+        if (!url.length || !filename.length || [filename containsString:@"/"] || [filename containsString:@"\\"] || [filename isEqual:@"."] || [filename isEqual:@".."]) {
+            [downloader finishDownloadWithErrorString:self.lastError.localizedDescription ?: [NSString stringWithFormat:@"CurseForge file %@ is unavailable.", entry[@"fileID"]]];
+            return;
+        }
+        NSString *sha = @"";
+        for (NSDictionary *hash in [file[@"hashes"] isKindOfClass:NSArray.class] ? file[@"hashes"] : @[]) if ([hash[@"algo"] isEqual:@1]) sha = CFString(hash[@"value"]);
+        NSString *target = [destPath stringByAppendingPathComponent:filename];
+        NSURLSessionDownloadTask *task = [downloader createDownloadTask:url size:[file[@"fileLength"] unsignedIntegerValue] sha:sha altName:nil toPath:target];
+        if (task) [task resume];
+    }
+    [ModpackUtils archive:archive extractDirectory:@"overrides" toPath:destPath error:&error];
+    if (error) {
+        [downloader finishDownloadWithErrorString:error.localizedDescription];
+        return;
+    }
+    NSDictionary *minecraft = [manifest[@"minecraft"] isKindOfClass:NSDictionary.class] ? manifest[@"minecraft"] : @{};
+    NSString *gameVersion = CFString(minecraft[@"version"]);
+    NSArray *loaders = [minecraft[@"modLoaders"] isKindOfClass:NSArray.class] ? minecraft[@"modLoaders"] : @[];
+    NSString *loaderID = [loaders.firstObject isKindOfClass:NSDictionary.class] ? CFString(loaders.firstObject[@"id"]) : @"";
+    NSString *versionID = gameVersion;
+    if ([loaderID hasPrefix:@"forge-"]) versionID = [NSString stringWithFormat:@"%@-forge-%@", gameVersion, [loaderID substringFromIndex:6]];
+    else if ([loaderID hasPrefix:@"fabric-"]) versionID = [NSString stringWithFormat:@"fabric-loader-%@-%@", [loaderID substringFromIndex:7], gameVersion];
+    else if ([loaderID hasPrefix:@"quilt-"]) versionID = [NSString stringWithFormat:@"quilt-loader-%@-%@", [loaderID substringFromIndex:6], gameVersion];
+    NSString *folder = [[name lowercaseString] stringByReplacingOccurrencesOfString:@" " withString:@"_"];
+    NSString *profileName = name;
+    NSUInteger suffix = 2;
+    while (PLProfiles.current.profiles[profileName]) profileName = [NSString stringWithFormat:@"%@ (%lu)", name, (unsigned long)suffix++];
+    PLProfiles.current.profiles[profileName] = [@{@"gameDir": [NSString stringWithFormat:@"./custom_gamedir/%@", folder], @"name": profileName, @"lastVersionId": versionID} mutableCopy];
+    PLProfiles.current.selectedProfileName = profileName;
+    [NSFileManager.defaultManager removeItemAtPath:packagePath error:nil];
+}
+
 - (NSDictionary *)versionForID:(NSString *)versionID projectID:(NSString *)projectID {
     id response = [self getEndpoint:[NSString stringWithFormat:@"mods/%@/files/%@", projectID, versionID] params:nil];
     return [response isKindOfClass:NSDictionary.class] ? [self.class versionFromFile:response[@"data"]] : nil;
