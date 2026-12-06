@@ -100,6 +100,10 @@ Amethyst makes use of **just-in-time compilation**, or JIT, to provide usable sp
 
 ## Known compatibility issues
 
+### VSync behavior
+
+The VSync preference controls the OpenGL swap interval. On iOS, `CAMetalLayer` does not expose the macOS `displaySyncEnabled` property, so native Vulkan presentation remains synchronized by the iOS/Metal display pipeline; the launcher cannot reliably disable that synchronization through this layer. The Vulkan bridge intentionally avoids using the unavailable property.
+
 ### MobileGlues and Sodium
 
 On some iOS/iPadOS devices, Minecraft may stop updating the displayed frame after entering a world when Sodium is used with the MobileGlues renderer. Game audio may continue even while the picture is frozen.
