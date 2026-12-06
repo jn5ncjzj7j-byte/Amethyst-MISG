@@ -1,3 +1,8 @@
+## CI Build Fix (December 6, 2026)
+- Fixed the Frame Generation capability probe failing to compile with the CI Xcode 16.4 / iOS 18.5 SDK because `MTLFXFrameInterpolatorDescriptor` is not declared in that SDK.
+- Changed the probe to resolve the optional MetalFX descriptor at runtime and call `supportsDevice:` only when the class and selector are available.
+- The probe reports API availability separately from device support. This remains a capability check only; it does not implement frame interpolation or generated-frame presentation.
+
 # Angel Aura Amethyst (iOS)
 
 ## Development Build Follow-up (December 6, 2026)
