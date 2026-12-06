@@ -380,3 +380,16 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 - Device testing remains pending.
 
 </details>
+
+
+<details>
+<summary>🎒 Offhand hotbar gesture toggle</summary>
+
+- Added a separate **Double-tap hotbar to swap offhand** switch under touch/control settings.
+- When enabled, double-tapping the currently selected hotbar slot sends Minecraft's offhand swap key (`F`).
+- When disabled, double-tapping the hotbar does not trigger the offhand swap.
+- Existing installations default this setting to enabled to preserve the previous gesture behavior.
+- The existing hotbar gesture setting still controls hotbar touch detection; the new switch independently controls the offhand action.
+- Device testing remains pending.
+
+</details>
