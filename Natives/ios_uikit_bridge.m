@@ -94,10 +94,10 @@ jstring UIKit_accessClipboard(JNIEnv* env, jint action, jbyteArray copySrc) {
         }
     } else if (action == CLIPBOARD_COPY) {
         // copy request
-        const char* copySrcC = (*env)->GetByteArrayElements(env, copySrc, 0);
+        jbyte *copySrcC = (*env)->GetByteArrayElements(env, copySrc, 0);
         if (copySrcC) {
-            UIPasteboard.generalPasteboard.string = @(copySrcC);
-            (*env)->ReleaseByteArrayElements(env, copySrc, copySrcC, 0);
+            UIPasteboard.generalPasteboard.string = [NSString stringWithUTF8String:(const char *)copySrcC] ?: @"";
+            (*env)->ReleaseByteArrayElements(env, copySrc, copySrcC, JNI_ABORT);
         }
         return NULL;
     } else {
