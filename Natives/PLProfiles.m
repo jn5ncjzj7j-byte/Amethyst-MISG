@@ -88,6 +88,26 @@ NSNotificationName const PLProfilesDidChangeNotification = @"PLProfilesDidChange
         [self save];
     }
 
+    NSMutableDictionary *profiles = [self.profileDict[@"profiles"] mutableCopy];
+    BOOL migratedGameDirectories = NO;
+    for (NSString *key in profiles.allKeys) {
+        id rawProfile = profiles[key];
+        if (![rawProfile isKindOfClass:NSDictionary.class]) continue;
+        NSMutableDictionary *profile = [rawProfile mutableCopy];
+        NSString *gameDirectory = [profile[@"gameDir"] isKindOfClass:NSString.class] ? profile[@"gameDir"] : nil;
+        if (!gameDirectory.length || [gameDirectory isEqualToString:@"."]) {
+            NSString *profileName = [profile[@"name"] isKindOfClass:NSString.class] ? profile[@"name"] : key;
+            NSString *versionID = [profile[@"lastVersionId"] isKindOfClass:NSString.class] ? profile[@"lastVersionId"] : @"latest-release";
+            profile[@"gameDir"] = [PLProfiles defaultGameDirectoryForProfileName:profileName versionID:versionID];
+            profiles[key] = profile;
+            migratedGameDirectories = YES;
+        }
+    }
+    if (migratedGameDirectories) {
+        self.profileDict[@"profiles"] = profiles;
+        [self save];
+    }
+
     return self;
 }
 
