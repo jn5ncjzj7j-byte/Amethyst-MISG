@@ -2,6 +2,8 @@
 
 #import "authenticator/BaseAuthenticator.h"
 #import "installer/modpack/ModpackAPI.h"
+#import "installer/modpack/ModrinthAPI.h"
+#import "installer/modpack/CurseForgeAPI.h"
 #import "AFNetworking.h"
 #import "LauncherNavigationController.h"
 #import "LauncherPreferences.h"
@@ -264,6 +266,33 @@
 }
 
 #pragma mark - Modpack installation
+
+- (void)importModpackArchiveAtPath:(NSString *)archivePath {
+    [self prepareForDownload];
+    NSString *extension = archivePath.pathExtension.lowercaseString;
+    ModpackAPI *api;
+    if ([extension isEqual:@"mrpack"]) {
+        api = [ModrinthAPI new];
+    } else if ([extension isEqual:@"zip"]) {
+        api = [CurseForgeAPI new];
+        if (![CurseForgeAPI isConfigured]) {
+            [self finishDownloadWithErrorString:@"Add a CurseForge API key in Settings to import CurseForge modpacks."];
+            return;
+        }
+    } else {
+        [self finishDownloadWithErrorString:@"Unsupported modpack archive format."];
+        return;
+    }
+    NSString *baseName = archivePath.lastPathComponent.stringByDeletingPathExtension;
+    NSString *folder = [[baseName lowercaseString] stringByReplacingOccurrencesOfString:@" " withString:@"_"];
+    folder = [folder stringByReplacingOccurrencesOfString:@"/" withString:@"_"];
+    NSString *destination = [NSString stringWithFormat:@"%s/custom_gamedir/%@", getenv("GAME_DIR"), folder];
+    if ([api isKindOfClass:ModrinthAPI.class]) {
+        [api downloader:self submitDownloadTasksFromPackage:archivePath toPath:destination];
+    } else {
+        [(CurseForgeAPI *)api submitDownloadTasksFromArchive:archivePath downloader:self toPath:destination];
+    }
+}
 
 - (void)downloadModpackFromAPI:(ModpackAPI *)api detail:(NSDictionary *)modDetail atIndex:(NSUInteger)selectedVersion {
     [self prepareForDownload];
