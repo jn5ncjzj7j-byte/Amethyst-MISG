@@ -625,23 +625,30 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     if (!importing && !downloading) return;
     [self setInteractionEnabled:NO forDownloading:YES];
     self.task = [MinecraftResourceDownloadTask new];
-    self.task.handleError = ^{
+    MinecraftResourceDownloadTask *task = self.task;
+    __weak typeof(self) weakSelf = self;
+    task.handleError = ^{
         dispatch_async(dispatch_get_main_queue(), ^{
-            [self setInteractionEnabled:YES forDownloading:YES];
-            self.task = nil;
-            self.progressVC = nil;
+            [weakSelf setInteractionEnabled:YES forDownloading:YES];
+            weakSelf.task = nil;
+            weakSelf.progressVC = nil;
         });
     };
-    if (importing) {
-        NSString *archivePath = [notification.object isKindOfClass:NSString.class] ? notification.object : nil;
-        if (!archivePath.length) { self.task.handleError(); return; }
-        [self.task importModpackArchiveAtPath:archivePath];
-    } else {
-        NSDictionary *userInfo = notification.userInfo;
-        [self.task downloadModpackFromAPI:notification.object detail:userInfo[@"detail"] atIndex:[userInfo[@"index"] unsignedLongValue]];
-    }
-    self.progressViewMain.observedProgress = self.task.progress;
-    [self.task.progress addObserver:self forKeyPath:@"fractionCompleted" options:NSKeyValueObservingOptionInitial context:ProgressObserverContext];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        if (importing) {
+            NSString *archivePath = [notification.object isKindOfClass:NSString.class] ? notification.object : nil;
+            if (!archivePath.length) { task.handleError(); return; }
+            [task importModpackArchiveAtPath:archivePath];
+        } else {
+            NSDictionary *userInfo = notification.userInfo;
+            [task downloadModpackFromAPI:notification.object detail:userInfo[@"detail"] atIndex:[userInfo[@"index"] unsignedLongValue]];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (weakSelf.task != task) return;
+            weakSelf.progressViewMain.observedProgress = task.progress;
+            [task.progress addObserver:weakSelf forKeyPath:@"fractionCompleted" options:NSKeyValueObservingOptionInitial context:ProgressObserverContext];
+        });
+    });
 
 }
 
