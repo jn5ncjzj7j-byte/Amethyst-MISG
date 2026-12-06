@@ -27,6 +27,11 @@
         self.selectedVersion = version ?: @"";
         self.selectionHandler = handler;
         self.selectedType = @"installed";
+        if (![MinecraftResourceUtils findVersion:self.selectedVersion inList:localVersionList]) {
+            NSDictionary *remote = (id)[MinecraftResourceUtils findVersion:self.selectedVersion inList:remoteVersionList];
+            NSString *type = [remote[@"type"] isKindOfClass:NSString.class] ? remote[@"type"] : nil;
+            if (type.length) self.selectedType = type;
+        }
     }
     return self;
 }
