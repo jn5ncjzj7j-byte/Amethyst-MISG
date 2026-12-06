@@ -96,10 +96,20 @@
 - (void)downloadVersionMetadata:(NSDictionary *)version success:(void (^)())success {
     // Download base json
     NSString *versionStr = version[@"id"];
-    if ([versionStr isEqualToString:@"latest-release"]) {
-        versionStr = getPrefObject(@"internal.latest_version.release");
-    } else if ([versionStr isEqualToString:@"latest-snapshot"]) {
-        versionStr = getPrefObject(@"internal.latest_version.snapshot");
+    if ([versionStr isEqualToString:@"latest-release"] || [versionStr isEqualToString:@"latest-snapshot"]) {
+        NSDictionary *latestVersions = getPrefObject(@"internal.latest_version");
+        NSString *key = [versionStr isEqualToString:@"latest-release"] ? @"release" : @"snapshot";
+        NSString *resolvedVersion = [latestVersions[key] isKindOfClass:NSString.class] ? latestVersions[key] : nil;
+        if (!resolvedVersion.length) {
+            [self finishDownloadWithErrorString:@"The Minecraft version list is unavailable. Check your internet connection and refresh the version list, then try again."];
+            return;
+        }
+        versionStr = resolvedVersion;
+    }
+
+    if (!versionStr.length || [versionStr isEqualToString:@"(null)"]) {
+        [self finishDownloadWithErrorString:@"The selected Minecraft version is invalid. Choose a version again and retry."];
+        return;
     }
 
     NSString *path = [NSString stringWithFormat:@"%1$s/versions/%2$@/%2$@.json", getenv("GAME_DIR"), versionStr];
