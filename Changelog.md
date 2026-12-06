@@ -1,3 +1,9 @@
+## Home Label and Modpack Artwork Layout (December 6, 2026)
+- Kept the Home navigation title visible regardless of whether the sidebar is shown or hidden, and explicitly keeps the Home sidebar row label visible.
+- Replaced variable-size modpack result artwork with a fixed 72 × 72 point image area using aspect-fit scaling, so 720p, 1080p, and 4K source images cannot expand a result row to fill the screen.
+- Rebuilt modpack results as consistent NEXA dark cards with bounded title and description text and a fixed row height.
+- Build and physical iPad verification are pending.
+
 ## NEXA Custom Launcher Selection and Download UI (December 6, 2026)
 - Replaced the profile editor's visible system version wheel with a custom searchable Minecraft version browser using NEXA-styled search, category filters, and selectable version cards.
 - Replaced the home profile selector's native search bar with a custom NEXA search field while retaining searchable profile/version names and selected-profile feedback.
