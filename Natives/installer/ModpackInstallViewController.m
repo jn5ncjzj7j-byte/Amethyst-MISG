@@ -295,31 +295,46 @@
 }
 
 - (void)showDetails:(NSDictionary *)details atIndexPath:(NSIndexPath *)indexPath {
+    if (![details isKindOfClass:NSDictionary.class]) return;
+    NSArray *versionNames = [details[@"versionNames"] isKindOfClass:NSArray.class] ? details[@"versionNames"] : @[];
+    NSArray *mcVersionNames = [details[@"mcVersionNames"] isKindOfClass:NSArray.class] ? details[@"mcVersionNames"] : @[];
+    if (!versionNames.count) {
+        showDialog(localize(@"Error", nil), @"No installable modpack versions were returned.");
+        return;
+    }
+
     NEXAModpackResultCell *cell = (NEXAModpackResultCell *)[self.tableView cellForRowAtIndexPath:indexPath];
+    NSDictionary *selectedPack = [details copy];
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:details[@"title"] ?: @"Modpack Versions" message:@"Choose a version to install" preferredStyle:UIAlertControllerStyleActionSheet];
 
-    NSMutableArray<UIAction *> *menuItems = [[NSMutableArray alloc] init];
-    [details[@"versionNames"] enumerateObjectsUsingBlock:
-    ^(NSString *name, NSUInteger i, BOOL *stop) {
-        NSString *nameWithVersion = name;
-        NSString *mcVersion = details[@"mcVersionNames"][i];
-        if (![name hasSuffix:mcVersion]) {
-            nameWithVersion = [NSString stringWithFormat:@"%@ - %@", name, mcVersion];
-        }
-        [menuItems addObject:[UIAction
-            actionWithTitle:nameWithVersion
-            image:nil identifier:nil
-            handler:^(UIAction *action) {
+    for (NSUInteger i = 0; i < versionNames.count; i++) {
+        id rawName = versionNames[i];
+        if (![rawName isKindOfClass:NSString.class] || ![rawName length]) continue;
+        NSString *name = rawName;
+        id rawMinecraftVersion = i < mcVersionNames.count ? mcVersionNames[i] : nil;
+        NSString *mcVersion = [rawMinecraftVersion isKindOfClass:NSString.class] ? rawMinecraftVersion : @"Unknown Minecraft version";
+        NSString *title = [name containsString:mcVersion] ? name : [NSString stringWithFormat:@"%@ - %@", name, mcVersion];
+        [sheet addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            UIImage *icon = cell.packImageView.image ?: [UIImage imageNamed:@"DefaultProfile"];
+            NSData *iconData = UIImagePNGRepresentation([icon _imageWithSize:CGSizeMake(40, 40)]);
+            if (!iconData) iconData = UIImagePNGRepresentation(icon);
+            if (iconData) {
+                NSString *iconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
+                [iconData writeToFile:iconPath options:NSDataWritingAtomic error:nil];
+            }
             [self actionClose];
-            NSString *tmpIconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
-                [UIImagePNGRepresentation([cell.packImageView.image _imageWithSize:CGSizeMake(40, 40)]) writeToFile:tmpIconPath atomically:YES];
-            [self.modpackAPI installModpackFromDetail:self.list[indexPath.row] atIndex:i];
+            [self.modpackAPI installModpackFromDetail:selectedPack atIndex:i];
         }]];
-    }];
+    }
 
-    self.currentMenu = [UIMenu menuWithTitle:@"" children:menuItems];
-    UIContextMenuInteraction *interaction = [[UIContextMenuInteraction alloc] initWithDelegate:self];
-    cell.detailTextLabel.interactions = @[interaction];
-    [interaction _presentMenuAtLocation:CGPointZero];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    UIPopoverPresentationController *popover = sheet.popoverPresentationController;
+    if (popover) {
+        popover.sourceView = cell ?: self.tableView;
+        popover.sourceRect = cell ? cell.bounds : CGRectMake(CGRectGetMidX(self.tableView.bounds), CGRectGetMidY(self.tableView.bounds), 1, 1);
+        popover.permittedArrowDirections = UIPopoverArrowDirectionAny;
+    }
+    [self presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
