@@ -8,6 +8,38 @@ static NSString * const kFailureCountKey = @"pendingFailureCount";
 
 @implementation RendererCrashTracker
 
++ (nullable NSURL *)diagnosticReportURL {
+    const char *home = getenv("AME_HOME");
+    if (!home || !*home) return nil;
+    NSString *path = [[NSString stringWithUTF8String:home] stringByAppendingPathComponent:@"ggtu_diagnostics.txt"];
+    return [NSURL fileURLWithPath:path];
+}
+
++ (void)recordDiagnosticEvent:(NSString *)event {
+    if (event.length == 0) return;
+    @synchronized(self) {
+        NSURL *url = [self diagnosticReportURL];
+        if (!url) return;
+        NSString *path = url.path;
+        NSFileManager *manager = NSFileManager.defaultManager;
+        if (![manager fileExistsAtPath:path]) {
+            [@"Amethyst GGTU Diagnostic Report\n" writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        }
+        NSString *timestamp = [NSISO8601DateFormatter new].stringFromDate(NSDate.date);
+        NSString *line = [NSString stringWithFormat:@"[%@] %@\n", timestamp, event];
+        NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:path];
+        if (!handle) return;
+        @try {
+            [handle seekToEndOfFile];
+            [handle writeData:[line dataUsingEncoding:NSUTF8StringEncoding]];
+            [handle synchronizeFile];
+        } @catch (NSException *exception) {
+        } @finally {
+            [handle closeFile];
+        }
+    }
+}
+
 + (nullable NSString *)healthFilePath {
     const char *home = getenv("AME_HOME");
     if (!home || !*home) return nil;
