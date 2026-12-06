@@ -136,15 +136,11 @@ static void *TotalProgressObserverContext = &TotalProgressObserverContext;
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
     NSProgress *progress = object;
     if (context == CellProgressObserverContext) {
-        UITableViewCell *cell = objc_getAssociatedObject(progress, @"cell");
+        NEXADownloadFileCell *cell = objc_getAssociatedObject(progress, @"cell");
         if (!cell) return;
         dispatch_async(dispatch_get_main_queue(), ^{
-            cell.detailTextLabel.text = progress.localizedAdditionalDescription;
-            WFWorkflowProgressView *progressView = (id)cell.accessoryView;
-            progressView.fractionCompleted = progress.fractionCompleted;
-            if (progress.finished) {
-                [progressView transitionCompletedLayerToVisible:YES animated:NO haptic:NO];
-            }
+            cell.detailLabel.text = progress.localizedAdditionalDescription ?: [NSString stringWithFormat:@"%.0f%%", progress.fractionCompleted * 100.0];
+            cell.fileProgressView.progress = progress.fractionCompleted;
         });
     } else if (context == TotalProgressObserverContext) {
         dispatch_async(dispatch_get_main_queue(), ^{
