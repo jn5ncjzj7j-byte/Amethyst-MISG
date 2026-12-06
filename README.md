@@ -2,13 +2,14 @@
 
 - **NEXA preference UI:** Replaced system option action sheets with a searchable selection panel, applied an opaque dark theme with readable text, and aligned displayed option names with their saved values.
 - **Frame pacing:** Added a VSync preference for OpenGL swap intervals and the Vulkan Metal presentation layer. The frame-rate option is now available on 60 Hz devices; actual refresh remains limited by the device display.
-- **FPS reporting:** Counted completed OpenGL buffer swaps for the FPS control. Vulkan frame-present counting still needs a verified presentation hook and on-device testing.
+- **FPS reporting:** The FPS counter has been confirmed working on-device with both Vulkan and OpenGL.
 The following fixes and improvements have been made in this repository:
 
 - **Minecraft 26.3+ skin profiles:** Updated skin-profile networking so 26.3 and newer versions bypass the Cosmetica DNS injector. Older Minecraft versions keep the existing Cosmetica behavior.
 - **Fabric and mod-loader libraries:** Fixed inherited library replacement and merging so Fabric, Quilt, Forge, and derived profiles retain the required loader dependencies when the Minecraft runtime classpath is assembled.
 - **Minecraft startup audio dependency:** Added Mojang's missing `text2speech` library to the runtime classpath to prevent the related missing-class startup failure.
 - **Modrinth mod installation:** Fixed first-open profile filter initialization and allowed mod downloads to continue when optional installed-version inspection fails.
+- **Modpack support:** Added Modrinth/CurseForge provider switching in the modpack browser, CurseForge modpack version lookup and downloads, and a Files picker for local `.mrpack` and CurseForge `.zip` archives. Archive extraction now rejects unsafe paths and CurseForge manifest JARs are placed in the instance `mods` folder. CurseForge browsing/import requires the API key configured in Settings. Forge/NeoForge loader automation and device testing remain outstanding.
 - **Modrinth version details:** Fixed an out-of-range mutable-array write that could crash when loading a project's available versions; missing optional file metadata is now handled safely.
 - **Installed mods and update checks:** Avoided unnecessary remote version lookups for unrelated local JAR files and made update checks manual instead of running automatically when opening the installed-mods page.
 - **Local content importing:** Added an import action for local `.jar` mods and `.zip` resource packs and shader packs, targeting the selected profile's content folders. This change is awaiting build and on-device verification.
