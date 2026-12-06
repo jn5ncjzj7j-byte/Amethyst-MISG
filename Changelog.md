@@ -1,3 +1,9 @@
+## Renderer Compatibility Diagnostics (December 6, 2026)
+- Added launch-time detection for GGTU/NeoGGTU JARs in the selected profile's mods folder.
+- When a native Vulkan renderer is selected, Amethyst now logs that the current GGTU/NeoGGTU Minecraft 26.3 GPU hooks target OpenGL and that frame generation/upscaling will not initialize in that Vulkan session.
+- OpenGL launches receive a separate diagnostic noting that successful initialization still depends on the selected renderer's context and GPU capabilities.
+- This is a non-invasive diagnostic only. It does not change the selected renderer, claim GGTU works on OpenGL, or add Vulkan frame generation.
+
 ## CI Build Fix (December 6, 2026)
 - Fixed the Frame Generation capability probe failing to compile with the CI Xcode 16.4 / iOS 18.5 SDK because `MTLFXFrameInterpolatorDescriptor` is not declared in that SDK.
 - Changed the probe to resolve the optional MetalFX descriptor at runtime and call `supportsDevice:` only when the class and selector are available.
