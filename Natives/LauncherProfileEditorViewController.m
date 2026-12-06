@@ -57,6 +57,7 @@
     self.searchField.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.searchField.clearButtonMode = UITextFieldViewModeWhileEditing;
     self.searchField.delegate = self;
+    [self.searchField addTarget:self action:@selector(searchChanged:) forControlEvents:UIControlEventEditingChanged];
     self.searchField.backgroundColor = [self nexaColor:19 green:17 blue:38];
     self.searchField.layer.cornerRadius = 12;
     self.searchField.layer.borderWidth = 1;
@@ -150,6 +151,10 @@
     self.allVersions = source;
     self.visibleVersions = matches;
     [self.tableView reloadData];
+}
+
+- (void)searchChanged:(UITextField *)sender {
+    [self applyFilter];
 }
 
 - (void)textFieldDidChangeSelection:(UITextField *)textField {
