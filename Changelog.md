@@ -1,3 +1,9 @@
+## Sidebar Footer Positioning Fix (December 6, 2026)
+- Rebased the sidebar footer layout on the actual sidebar view bounds instead of the navigation controller's full view width.
+- Attached the footer to the sidebar view and dynamically sized/centered its three shortcut buttons for narrower sidebar widths.
+- Kept the clock, date, and optional JIT indicator within the same sidebar footer region.
+- CI and physical iPad layout verification are pending.
+
 ## Modpack Browser UI Fix (December 6, 2026)
 - Added a visible **Import** toolbar action for local Modrinth `.mrpack` and CurseForge `.zip` archives.
 - Added an explicit Modrinth / CurseForge provider selector; CurseForge still requires an API key configured in Settings.
