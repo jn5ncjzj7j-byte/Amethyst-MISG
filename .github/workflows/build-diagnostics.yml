@@ -46,19 +46,15 @@ jobs:
               echo '## No build log was produced'
               echo 'A step before the build failed, so there is no compiler output. Check the failed step in this run.'
             else
-              MATCHES="$(grep -nE 'error:|fatal error|Undefined symbols|\\*\\*\\* ' "$LOG" | head -60)"
+              MATCHES="$(grep -nE 'error:|fatal error|Undefined symbols|\*\*\* ' "$LOG" | head -60)"
               echo '## Compiler errors'
-              echo '\\`\\`\\`'
               if [ -n "$MATCHES" ]; then
-                echo "$MATCHES"
+                printf '%s\n' "$MATCHES"
               else
                 echo 'No error lines matched the filter.'
               fi
-              echo '\\`\\`\\`'
               echo '## Last 150 lines'
-              echo '\\`\\`\\`'
               tail -n 150 "$LOG"
-              echo '\\`\\`\\`'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
           exit 0
