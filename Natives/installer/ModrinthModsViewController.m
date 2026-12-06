@@ -509,10 +509,9 @@ static NSString *MRCategorySymbol(NSString *category) {
 - (NSString *)contentType { return @"mod"; }
 
 - (void)importLocalFile {
-    UTType *fileType = [UTType typeWithFilenameExtension:[self.contentType isEqual:@"mod"] ? @"jar" : @"zip"];
-    if (!fileType) fileType = [UTType typeWithIdentifier:@"public.data"];
-    NSArray<UTType *> *types = @[fileType];
-    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:YES];
+    NSString *extension = [self.contentType isEqual:@"mod"] ? @"jar" : @"zip";
+    UTType *fileType = [UTType typeWithFilenameExtension:extension] ?: UTType.data;
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[fileType] asCopy:NO];
     picker.allowsMultipleSelection = YES;
     picker.delegate = self;
     picker.modalPresentationStyle = UIModalPresentationFormSheet;
@@ -520,42 +519,73 @@ static NSString *MRCategorySymbol(NSString *category) {
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    if (!urls.count) return;
+
     PLProfiles *profiles = PLProfiles.current;
     NSString *root = profiles.profilePath.stringByDeletingLastPathComponent ?: @"";
     NSString *game = [profiles.selectedProfile[@"gameDir"] isKindOfClass:NSString.class] && [profiles.selectedProfile[@"gameDir"] length] ? profiles.selectedProfile[@"gameDir"] : @".";
     NSString *gameDirectory = [[NSString stringWithFormat:@"%@/%@", root, game] stringByStandardizingPath];
-    NSString *folder = ContentFolder(self.contentType);
-    NSString *destination = [gameDirectory stringByAppendingPathComponent:folder];
-    NSFileManager *fm = NSFileManager.defaultManager;
-    NSError *error = nil;
-    if (![fm createDirectoryAtPath:destination withIntermediateDirectories:YES attributes:nil error:&error]) {
-        [self showImportResult:0 total:urls.count error:error];
-        return;
-    }
-    NSUInteger imported = 0;
-    for (NSURL *url in urls) {
-        NSString *extension = url.pathExtension.lowercaseString;
-        BOOL valid = [self.contentType isEqual:@"mod"] ? [extension isEqual:@"jar"] : [extension isEqual:@"zip"];
-        if (!valid) {
-            error = [NSError errorWithDomain:@"AmethystImport" code:1 userInfo:@{NSLocalizedDescriptionKey:[NSString stringWithFormat:@"Unsupported file type: %@", url.lastPathComponent]}];
-            continue;
-        }
-        NSString *target = [destination stringByAppendingPathComponent:url.lastPathComponent];
-        if ([fm fileExistsAtPath:target]) {
-            NSString *base = url.lastPathComponent.stringByDeletingPathExtension;
-            NSString *suffix = url.pathExtension;
-            NSUInteger index = 2;
-            do {
-                target = [destination stringByAppendingPathComponent:[NSString stringWithFormat:@"%@ (%lu).%@", base, (unsigned long)index++, suffix]];
-            } while ([fm fileExistsAtPath:target]);
-        }
-        NSError *copyError = nil;
-        if ([fm copyItemAtURL:url toURL:[NSURL fileURLWithPath:target] error:&copyError]) imported++;
-        else error = copyError;
-    }
-    [self showImportResult:imported total:urls.count error:error];
-}
+    NSString *destination = [gameDirectory stringByAppendingPathComponent:ContentFolder(self.contentType)];
+    NSString *contentType = self.contentType;
+    __weak typeof(self) weakSelf = self;
 
+    self.navigationItem.leftBarButtonItem.enabled = NO;
+    self.navigationItem.rightBarButtonItem.enabled = NO;
+
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        NSFileManager *fileManager = NSFileManager.defaultManager;
+        NSError *directoryError = nil;
+        NSUInteger imported = 0;
+        NSError *lastError = nil;
+
+        if (![fileManager createDirectoryAtPath:destination withIntermediateDirectories:YES attributes:nil error:&directoryError]) {
+            lastError = directoryError;
+        } else {
+            for (NSURL *source in urls) {
+                @autoreleasepool {
+                    NSString *extension = source.pathExtension.lowercaseString;
+                    BOOL valid = [contentType isEqual:@"mod"] ? [extension isEqual:@"jar"] : [extension isEqual:@"zip"];
+                    if (!valid) {
+                        lastError = [NSError errorWithDomain:@"AmethystImport" code:1 userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Unsupported file type: %@", source.lastPathComponent ?: @""]}];
+                        continue;
+                    }
+
+                    BOOL accessing = [source startAccessingSecurityScopedResource];
+                    __block NSError *copyError = nil;
+                    NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+                    [coordinator coordinateReadingItemAtURL:source options:0 error:&copyError byAccessor:^(NSURL *readURL) {
+                        NSString *filename = readURL.lastPathComponent;
+                        NSString *target = [destination stringByAppendingPathComponent:filename];
+                        if ([fileManager fileExistsAtPath:target]) {
+                            NSString *base = filename.stringByDeletingPathExtension;
+                            NSString *suffix = filename.pathExtension;
+                            NSUInteger index = 2;
+                            do {
+                                NSString *candidate = [NSString stringWithFormat:@"%@ (%lu).%@", base, (unsigned long)index++, suffix];
+                                target = [destination stringByAppendingPathComponent:candidate];
+                            } while ([fileManager fileExistsAtPath:target]);
+                        }
+                        if (![fileManager copyItemAtURL:readURL toURL:[NSURL fileURLWithPath:target] error:&copyError]) {
+                            [fileManager removeItemAtPath:target error:nil];
+                        }
+                    }];
+                    if (accessing) [source stopAccessingSecurityScopedResource];
+                    if (copyError) lastError = copyError;
+                    else imported++;
+                }
+            }
+        }
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            typeof(self) self = weakSelf;
+            if (!self) return;
+            self.navigationItem.leftBarButtonItem.enabled = YES;
+            self.navigationItem.rightBarButtonItem.enabled = YES;
+            [self showImportResult:imported total:urls.count error:lastError];
+            [self refreshInstalled:NO];
+        });
+    });
+}
 - (void)showImportResult:(NSUInteger)imported total:(NSUInteger)total error:(NSError *)error {
     NSString *title = imported == total ? @"Import complete" : imported ? @"Import partially complete" : @"Import failed";
     NSString *message = [NSString stringWithFormat:@"%lu/%lu %@", (unsigned long)imported, (unsigned long)total, error.localizedDescription ?: @""];
