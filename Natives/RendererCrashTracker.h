@@ -7,6 +7,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSUInteger)consecutiveFailuresForRenderer:(NSString *)renderer;
 + (void)recordLaunchAttemptForRenderer:(NSString *)renderer;
 + (void)markLaunchStableForRenderer:(NSString *)renderer;
++ (void)recordDiagnosticEvent:(NSString *)event;
++ (nullable NSURL *)diagnosticReportURL;
 
 @end
 
