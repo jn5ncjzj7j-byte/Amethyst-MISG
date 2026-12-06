@@ -480,6 +480,9 @@ static NSString *MRCategorySymbol(NSString *category) {
 @interface ModrinthModsViewController () <UIDocumentPickerDelegate>
 @property(nonatomic) UISearchBar *searchBar;
 @property(nonatomic) UISegmentedControl *providerToggle;
+@property(nonatomic) BOOL curseForgeAvailable;
+@property(nonatomic) BOOL curseForgeAvailabilityChecked;
+@property(nonatomic) BOOL checkingCurseForgeAvailability;
 @property(nonatomic) NSString *provider;
 @property(nonatomic) NSMutableDictionary *filters;
 @property(nonatomic) NSDictionary *profileDefaults;
@@ -593,7 +596,7 @@ static NSString *MRCategorySymbol(NSString *category) {
                 if (!self.recentImportedFilenames) self.recentImportedFilenames = [NSMutableSet new];
                 [self.recentImportedFilenames addObjectsFromArray:importedFilenames];
                 NSSet<NSString *> *highlighted = [NSSet setWithArray:importedFilenames];
-                self.providerToggle.selectedSegmentIndex = 2;
+                self.providerToggle.selectedSegmentIndex = self.curseForgeAvailable ? 2 : 1;
                 [self providerChanged:self.providerToggle];
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                     [self.recentImportedFilenames minusSet:highlighted];
@@ -616,8 +619,7 @@ static NSString *MRCategorySymbol(NSString *category) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.providerToggle = [[UISegmentedControl alloc] initWithItems:@[@"Modrinth", @"CurseForge", localize(@"mods.installed.tab", nil)]];
-    [self.providerToggle setEnabled:[CurseForgeAPI isConfigured] forSegmentAtIndex:1];
+    self.providerToggle = [[UISegmentedControl alloc] initWithItems:@[@"Modrinth", localize(@"mods.installed.tab", nil)]];
     self.providerToggle.selectedSegmentIndex = 0;
     self.providerToggle.accessibilityLabel = localize(@"content.provider", nil);
     self.providerToggle.accessibilityIdentifier = @"content-provider";
@@ -679,12 +681,41 @@ static NSString *MRCategorySymbol(NSString *category) {
     [self reloadSearch];
 }
 
-- (BOOL)isInstalledMode { return self.providerToggle.selectedSegmentIndex == 2; }
-- (void)providerConfigurationChanged:(NSNotification *)notification { dispatch_async(dispatch_get_main_queue(), ^{ [self refreshProviderAvailability]; }); }
+- (BOOL)isInstalledMode { return self.providerToggle.selectedSegmentIndex == (self.curseForgeAvailable ? 2 : 1); }
+- (void)providerConfigurationChanged:(NSNotification *)notification {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        self.curseForgeAvailabilityChecked = NO;
+        [self refreshProviderAvailability];
+    });
+}
 - (void)refreshProviderAvailability {
-    BOOL enabled = [CurseForgeAPI isConfigured];
-    [self.providerToggle setEnabled:enabled forSegmentAtIndex:1];
-    if (!enabled && self.providerToggle.selectedSegmentIndex == 1) { self.providerToggle.selectedSegmentIndex = 0; [self providerChanged:self.providerToggle]; }
+    if (self.curseForgeAvailabilityChecked || self.checkingCurseForgeAvailability) return;
+    self.checkingCurseForgeAvailability = YES;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        BOOL available = [CurseForgeAPI isAvailable];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.checkingCurseForgeAvailability = NO;
+            self.curseForgeAvailabilityChecked = YES;
+            BOOL wasInstalled = self.isInstalledMode;
+            BOOL wasCurseForge = [self.provider isEqual:@"curseforge"];
+            self.curseForgeAvailable = available;
+            NSArray *items = available ? @[@"Modrinth", @"CurseForge", localize(@"mods.installed.tab", nil)] : @[@"Modrinth", localize(@"mods.installed.tab", nil)];
+            [self.providerToggle removeAllSegments];
+            [items enumerateObjectsUsingBlock:^(NSString *title, NSUInteger index, BOOL *stop) { [self.providerToggle insertSegmentWithTitle:title atIndex:index animated:NO]; }];
+            if (wasInstalled) {
+                self.providerToggle.selectedSegmentIndex = available ? 2 : 1;
+            } else if (wasCurseForge && available) {
+                self.providerToggle.selectedSegmentIndex = 1;
+            } else {
+                self.providerToggle.selectedSegmentIndex = 0;
+                if (wasCurseForge && !available) {
+                    self.provider = @"modrinth";
+                    [self updateSearchPlaceholder];
+                    [self reloadSearch];
+                }
+            }
+        });
+    });
 }
 - (NSInteger)filterRow:(NSInteger)row { return [self.contentType isEqual:@"mod"] || row == 0 ? row : row + 1; }
 - (NSString *)categoryTitle:(NSString *)identifier {
@@ -697,7 +728,7 @@ static NSString *MRCategorySymbol(NSString *category) {
 - (void)updateSearchPlaceholder { if (self.isInstalledMode) { self.searchBar.placeholder = localize([self.contentType isEqual:@"mod"] ? @"mods.installed.search" : @"content.installed.search", nil); return; } self.searchBar.placeholder = [NSString stringWithFormat:localize(@"content.search_placeholder", nil), ContentProviderTitle(self.provider)]; }
 - (void)providerChanged:(UISegmentedControl *)sender {
     [self.searchBar resignFirstResponder];
-    if (sender.selectedSegmentIndex == 1 && ![CurseForgeAPI isConfigured]) { sender.selectedSegmentIndex = 0; }
+    if (sender.selectedSegmentIndex == 1 && !self.curseForgeAvailable) { sender.selectedSegmentIndex = 0; }
     if (self.isInstalledMode) { self.requestGeneration++; [self updateSearchPlaceholder]; [self refreshInstalled:NO]; return; }
     self.provider = sender.selectedSegmentIndex == 1 ? @"curseforge" : @"modrinth";
     self.categoryCatalog = nil;
