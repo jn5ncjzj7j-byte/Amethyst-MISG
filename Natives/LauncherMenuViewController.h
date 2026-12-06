@@ -19,10 +19,6 @@
 @property(nonatomic) UIButton *accountButton;
 @property(nonatomic) UIBarButtonItem *accountBtnItem;
 @property(nonatomic) BOOL isInitialVc;
-@property(nonatomic) UIView *nexaFooterView;
-@property(nonatomic) UILabel *clockLabel;
-@property(nonatomic) UILabel *dateLabel;
-@property(nonatomic) UILabel *jitStatusLabel;
 
 - (void)restoreHighlightedSelection;
 - (void)openOptionAtIndex:(NSUInteger)index;
