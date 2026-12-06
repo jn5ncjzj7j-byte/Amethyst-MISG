@@ -166,3 +166,11 @@ You're helping to shape our future while we work to build a release.
 - Moved file copying off the main thread and processes each selected file in an autorelease pool to reduce peak memory pressure on low-memory devices.
 - Refreshes the installed content list after the import finishes and reports partial failures.
 - Physical low-memory iPad testing is still required.
+
+
+### Persistent GGTU crash diagnostics — 2026-12-06
+- Added an on-disk `ggtu_diagnostics.txt` report with immediate synchronized writes.
+- Records game version, renderer, GGTU/ResolutionScaler detection, game directory, and JVM launch checkpoints.
+- Detects a previous game session that did not record a normal Java exit callback and labels it as a possible unexpected termination.
+- Added a share action in the in-game log viewer to export the diagnostic report.
+- This first pass does not instrument GGTU's internal settings screen or prove the native crash location; device testing and deeper instrumentation remain required.
