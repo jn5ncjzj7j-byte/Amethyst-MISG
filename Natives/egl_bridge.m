@@ -21,6 +21,8 @@
 #include "ctxbridges/osmesa_internal.h"
 #include "utils.h"
 
+void amethystRecordRenderedFrame(void);
+
 int clientAPI;
 
 void JNI_LWJGL_changeRenderer(const char* value_c) {
@@ -111,6 +113,7 @@ void pojavSetWindowHint(int hint, int value) {
 
 void pojavSwapBuffers() {
     br_swap_buffers();
+    amethystRecordRenderedFrame();
 }
 
 void pojavMakeCurrent(basic_render_window_t* window) {
