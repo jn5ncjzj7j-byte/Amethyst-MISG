@@ -61,7 +61,7 @@ static GameSurfaceView* pojavWindow;
 @property(nonatomic) BOOL isMacCatalystApp, shouldHideControlsFromRecording,
     shouldTriggerClick, shouldTriggerHaptic, slideableHotbar, toggleHidden;
 
-@property(nonatomic) BOOL enableMouseGestures, enableHotbarGestures;
+@property(nonatomic) BOOL enableMouseGestures, enableHotbarGestures, enableOffhandGesture;
 
 @property(nonatomic) UIImpactFeedbackGenerator *lightHaptic;
 @property(nonatomic) UIImpactFeedbackGenerator *mediumHaptic;
@@ -508,10 +508,11 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
     self.slideableHotbar = getPrefBool(@"control.slideable_hotbar");
     self.enableMouseGestures = getPrefBool(@"control.gesture_mouse");
     self.enableHotbarGestures = getPrefBool(@"control.gesture_hotbar");
+    self.enableOffhandGesture = getPrefBool(@"control.gesture_offhand");
     self.shouldTriggerHaptic = !getPrefBool(@"control.disable_haptics");
 
     self.scrollPanGesture.enabled = self.enableMouseGestures;
-    self.doubleTapGesture.enabled = self.enableHotbarGestures;
+    self.doubleTapGesture.enabled = self.enableHotbarGestures && self.enableOffhandGesture;
     self.longPressGesture.minimumPressDuration = getPrefFloat(@"control.press_duration") / 1000.0;
 
     // Update audio settings
