@@ -62,7 +62,7 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
     UIToolbar *toolbar = UIToolbar.appearance;
     toolbar.standardAppearance = toolbarAppearance;
     toolbar.compactAppearance = toolbarAppearance;
-    toolbar.scrollEdgeAppearance = toolbarAppearance;
+    if (@available(iOS 15.0, *)) toolbar.scrollEdgeAppearance = toolbarAppearance;
     toolbar.translucent = NO;
     toolbar.tintColor = [UIColor colorWithRed:190.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
 
