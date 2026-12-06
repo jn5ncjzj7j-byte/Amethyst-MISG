@@ -315,10 +315,14 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         }
 
         // Setup gameDir
-        gameDir = [NSString stringWithFormat:@"%s/instances/%@/%@",
-            getenv("AME_HOME"), getPrefObject(@"general.game_directory"),
-            [PLProfiles resolveKeyForCurrentProfile:@"gameDir"]]
-            .stringByStandardizingPath;
+        NSString *profileGameDirectory = [PLProfiles resolveKeyForCurrentProfile:@"gameDir"];
+        if (profileGameDirectory.isAbsolutePath) {
+            gameDir = profileGameDirectory.stringByStandardizingPath;
+        } else {
+            NSString *instanceRoot = [NSString stringWithFormat:@"%s/instances/%@",
+                getenv("AME_HOME"), getPrefObject(@"general.game_directory")];
+            gameDir = [[instanceRoot stringByAppendingPathComponent:profileGameDirectory ?: @"."] stringByStandardizingPath];
+        }
 
         NSString *modsDirectory = [gameDir stringByAppendingPathComponent:@"mods"];
         NSArray<NSString *> *modFiles = [fm contentsOfDirectoryAtPath:modsDirectory error:nil];
