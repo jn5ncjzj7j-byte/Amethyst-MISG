@@ -146,7 +146,8 @@
             return;
         }
 */
-        NSString *url = [[indexFile[@"downloads"] isKindOfClass:NSArray.class] ? indexFile[@"downloads"] : @[] firstObject];
+        NSArray *downloads = [indexFile[@"downloads"] isKindOfClass:NSArray.class] ? indexFile[@"downloads"] : @[];
+        NSString *url = downloads.firstObject;
         NSString *relativePath = [indexFile[@"path"] isKindOfClass:NSString.class] ? indexFile[@"path"] : @"";
         NSArray *components = relativePath.pathComponents;
         if (!relativePath.length || relativePath.isAbsolutePath || [components containsObject:@".."] || [components containsObject:@"."]) {
