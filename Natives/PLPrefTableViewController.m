@@ -154,7 +154,11 @@
     self.tableView.separatorColor = [UIColor colorWithWhite:1 alpha:0.1];
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
     self.navigationController.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    self.navigationController.view.backgroundColor = self.view.backgroundColor;
+    self.navigationController.navigationBar.translucent = NO;
+    self.navigationController.navigationBar.barTintColor = self.view.backgroundColor;
     self.navigationController.navigationBar.tintColor = [UIColor colorWithRed:190.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
+    [self.navigationController.navigationBar setTitleTextAttributes:@{NSForegroundColorAttributeName: UIColor.whiteColor}];
     if (self.prefSections) {
         self.prefSectionsVisibility = [[NSMutableArray<NSNumber *> alloc] initWithCapacity:self.prefSections.count];
         for (int i = 0; i < self.prefSections.count; i++) {
@@ -242,7 +246,12 @@
     cell.accessoryView = nil;
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
     cell.backgroundColor = [UIColor colorWithRed:18.0/255.0 green:17.0/255.0 blue:35.0/255.0 alpha:1.0];
+    cell.backgroundView = [[UIView alloc] initWithFrame:CGRectZero];
+    cell.backgroundView.backgroundColor = cell.backgroundColor;
     cell.contentView.backgroundColor = cell.backgroundColor;
+    UIView *selectedBackground = [[UIView alloc] initWithFrame:CGRectZero];
+    selectedBackground.backgroundColor = [UIColor colorWithRed:49.0/255.0 green:35.0/255.0 blue:77.0/255.0 alpha:1.0];
+    cell.selectedBackgroundView = selectedBackground;
     cell.textLabel.textColor = UIColor.whiteColor;
     cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.78 alpha:1.0];
     cell.detailTextLabel.text = nil;
