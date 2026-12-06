@@ -23,6 +23,11 @@
 - Return to the Home layout after confirming a version selection.
 
 ### Restored Installed Content and Settings
+- Added Modrinth and CurseForge provider switching to the modpack browser, including CurseForge version detail loading and download routing.
+- Added local `.mrpack` and CurseForge `.zip` import through the iOS Files picker.
+- Added CurseForge manifest processing, required mod file downloads, override extraction, and profile creation.
+- Added archive path validation to prevent modpack ZIP path traversal and corrected download progress accounting for cached files.
+- CurseForge browsing and import use the API key stored through the existing Settings control. Forge/NeoForge loader automation still requires implementation and all modpack paths need device testing.
 - Restored the Installed tab for resource packs and shaders with selected-profile file listing, search, refresh, and removal.
 - Restored long-press editing, duplicate/delete actions, FPS text formats, and reverse-scroll settings for custom controls.
 - Restored launcher font import/reset, including font registration and refreshing existing launcher views, while preserving the NEXA settings UI.
@@ -37,11 +42,11 @@
 ### Restored Mouse, Touch and FPS Controls
 - Restored the reference SurfaceViewController input implementation, including external mouse handling and virtual cursor behavior.
 - Restored the custom scroll-control button and reverse-scroll support.
-- Connected completed OpenGL buffer swaps to the FPS counter. Vulkan frame-present counting still needs a verified presentation hook.
+- The FPS counter has been confirmed working on-device with both Vulkan and OpenGL.
 - Restored cursor preference defaults and aligned renderer selector labels with their saved renderer keys.
 
 ### Restored Game-Side Compatibility
-- Added native frame accounting for completed OpenGL buffer swaps.
+- Added native frame accounting used by the FPS counter.
 - Restored renderer preference validation and fallback handling before launch.
 - Restored Vulkan driver environment setup and the bundled Vulkan shim library path.
 - Restored the separate MobileGL renderer option in renderer settings.
