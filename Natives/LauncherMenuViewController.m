@@ -611,6 +611,7 @@
 @property(nonatomic) UIView *nexaFooterView;
 @property(nonatomic) UILabel *clockLabel;
 @property(nonatomic) UILabel *dateLabel;
+@property(nonatomic) UILabel *jitStatusLabel;
 @property(nonatomic) NSTimer *clockTimer;
 @end
 
