@@ -11,6 +11,124 @@
 #import "ios_uikit_bridge.h"
 #import "utils.h"
 
+@interface NEXAOptionPickerViewController : UIViewController<UITableViewDataSource, UITableViewDelegate, UISearchBarDelegate>
+@property(nonatomic, copy) NSArray<NSString *> *keys;
+@property(nonatomic, copy) NSArray<NSString *> *titles;
+@property(nonatomic, copy) NSString *selectedKey;
+@property(nonatomic, copy) void (^selectionHandler)(NSString *);
+@property(nonatomic, copy) NSString *searchText;
+@property(nonatomic, strong) UITableView *optionsTable;
+@property(nonatomic, strong) UISearchBar *searchBar;
+@end
+
+@implementation NEXAOptionPickerViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    self.view.backgroundColor = [UIColor colorWithRed:10.0/255.0 green:9.0/255.0 blue:23.0/255.0 alpha:1.0];
+
+    UILabel *heading = [UILabel new];
+    heading.translatesAutoresizingMaskIntoConstraints = NO;
+    heading.text = self.title;
+    heading.textColor = UIColor.whiteColor;
+    heading.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
+    [self.view addSubview:heading];
+
+    UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
+    close.translatesAutoresizingMaskIntoConstraints = NO;
+    [close setTitle:localize(@"Done", nil) forState:UIControlStateNormal];
+    close.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    [close addTarget:self action:@selector(closePicker) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:close];
+
+    self.searchBar = [UISearchBar new];
+    self.searchBar.translatesAutoresizingMaskIntoConstraints = NO;
+    self.searchBar.delegate = self;
+    self.searchBar.placeholder = localize(@"Search", nil);
+    self.searchBar.searchTextField.textColor = UIColor.whiteColor;
+    self.searchBar.searchTextField.backgroundColor = [UIColor colorWithRed:22.0/255.0 green:20.0/255.0 blue:42.0/255.0 alpha:1.0];
+    self.searchBar.tintColor = [UIColor colorWithRed:190.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
+    self.searchBar.barTintColor = self.view.backgroundColor;
+    self.searchBar.backgroundImage = [UIImage new];
+    [self.view addSubview:self.searchBar];
+
+    self.optionsTable = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    self.optionsTable.translatesAutoresizingMaskIntoConstraints = NO;
+    self.optionsTable.backgroundColor = self.view.backgroundColor;
+    self.optionsTable.separatorColor = [UIColor colorWithWhite:1 alpha:0.09];
+    self.optionsTable.dataSource = self;
+    self.optionsTable.delegate = self;
+    self.optionsTable.rowHeight = 58;
+    self.optionsTable.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+    [self.view addSubview:self.optionsTable];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [heading.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:22],
+        [heading.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:18],
+        [heading.trailingAnchor constraintLessThanOrEqualToAnchor:close.leadingAnchor constant:-12],
+        [close.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-20],
+        [close.centerYAnchor constraintEqualToAnchor:heading.centerYAnchor],
+        [self.searchBar.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:12],
+        [self.searchBar.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-12],
+        [self.searchBar.topAnchor constraintEqualToAnchor:heading.bottomAnchor constant:12],
+        [self.optionsTable.topAnchor constraintEqualToAnchor:self.searchBar.bottomAnchor constant:8],
+        [self.optionsTable.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.optionsTable.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.optionsTable.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor]
+    ]];
+}
+
+- (NSArray<NSNumber *> *)filteredIndexes {
+    NSMutableArray *matches = [NSMutableArray array];
+    NSString *query = self.searchText.lowercaseString ?: @"";
+    for (NSUInteger index = 0; index < self.keys.count; index++) {
+        NSString *key = self.keys[index];
+        NSString *title = self.titles[index];
+        if (query.length == 0 || [key.lowercaseString containsString:query] || [title.lowercaseString containsString:query]) {
+            [matches addObject:@(index)];
+        }
+    }
+    return matches;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return self.filteredIndexes.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"NEXAOptionCell"];
+    if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"NEXAOptionCell"];
+    NSUInteger index = self.filteredIndexes[indexPath.row].unsignedIntegerValue;
+    NSString *key = self.keys[index];
+    cell.backgroundColor = [UIColor colorWithRed:16.0/255.0 green:15.0/255.0 blue:31.0/255.0 alpha:1.0];
+    cell.contentView.backgroundColor = cell.backgroundColor;
+    cell.textLabel.text = self.titles[index];
+    cell.textLabel.textColor = UIColor.whiteColor;
+    cell.textLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
+    cell.accessoryType = [key isEqualToString:self.selectedKey] ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    cell.tintColor = [UIColor colorWithRed:190.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    NSUInteger index = self.filteredIndexes[indexPath.row].unsignedIntegerValue;
+    NSString *key = self.keys[index];
+    if (self.selectionHandler) self.selectionHandler(key);
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText {
+    self.searchText = searchText;
+    [self.optionsTable reloadData];
+}
+
+- (void)closePicker {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+@end
+
 @interface PLPrefTableViewController()<UIContextMenuInteractionDelegate>{}
 @property(nonatomic) UIMenu* currentMenu;
 @property(nonatomic) UIBarButtonItem *helpBtn;
@@ -29,8 +147,14 @@
 {
     [super viewDidLoad];
 
+    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    self.view.backgroundColor = [UIColor colorWithRed:10.0/255.0 green:9.0/255.0 blue:23.0/255.0 alpha:1.0];
     self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
+    self.tableView.backgroundColor = self.view.backgroundColor;
+    self.tableView.separatorColor = [UIColor colorWithWhite:1 alpha:0.1];
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
+    self.navigationController.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    self.navigationController.navigationBar.tintColor = [UIColor colorWithRed:190.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
     if (self.prefSections) {
         self.prefSectionsVisibility = [[NSMutableArray<NSNumber *> alloc] initWithCapacity:self.prefSections.count];
         for (int i = 0; i < self.prefSections.count; i++) {
@@ -117,8 +241,12 @@
     cell.accessoryType = UITableViewCellAccessoryNone;
     cell.accessoryView = nil;
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
-    cell.textLabel.textColor = nil;
+    cell.backgroundColor = [UIColor colorWithRed:18.0/255.0 green:17.0/255.0 blue:35.0/255.0 alpha:1.0];
+    cell.contentView.backgroundColor = cell.backgroundColor;
+    cell.textLabel.textColor = UIColor.whiteColor;
+    cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.78 alpha:1.0];
     cell.detailTextLabel.text = nil;
+    cell.tintColor = [UIColor colorWithRed:190.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
 
     NSString *key = item[@"key"];
     if (indexPath.row == 0 && self.prefSections) {
@@ -199,6 +327,7 @@
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         cell.selectionStyle = UITableViewCellSelectionStyleGray;
         cell.detailTextLabel.text = weakSelf.getPreference(section, key);
+        cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.78 alpha:1.0];
     };
 
     self.typeSlider = ^void(UITableViewCell *cell, NSString *section, NSString *key, NSDictionary *item) {
@@ -364,30 +493,22 @@
         message = localize(([NSString stringWithFormat:@"preference.detail.%@", item[@"key"]]), nil);
     }
 
-    UIAlertController *picker = [UIAlertController alertControllerWithTitle:cell.textLabel.text
-                                                                     message:message
-                                                              preferredStyle:UIAlertControllerStyleActionSheet];
-    for (NSUInteger i = 0; i < pickList.count; i++) {
-        NSString *pickKey = pickKeys[i];
-        NSString *pickTitle = pickList[i];
-        [picker addAction:[UIAlertAction actionWithTitle:pickTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-            cell.detailTextLabel.text = pickKey;
-            self.setPreference(self.prefSections[indexPath.section], item[@"key"], pickKey);
-            void(^invokeAction)(NSString *) = item[@"action"];
-            if (invokeAction) {
-                invokeAction(pickKey);
-            }
-        }]];
-    }
-    [picker addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil)
-                                               style:UIAlertActionStyleCancel
-                                             handler:nil]];
-
-    UIPopoverPresentationController *popover = picker.popoverPresentationController;
-    if (popover) {
-        popover.sourceView = cell;
-        popover.sourceRect = cell.bounds;
-    }
+    NEXAOptionPickerViewController *picker = [NEXAOptionPickerViewController new];
+    picker.title = cell.textLabel.text;
+    picker.keys = pickKeys;
+    picker.titles = pickList;
+    picker.selectedKey = self.getPreference(self.prefSections[indexPath.section], item[@"key"]);
+    picker.modalPresentationStyle = UIModalPresentationFormSheet;
+    picker.preferredContentSize = CGSizeMake(520, 620);
+    __weak typeof(self) weakSelf = self;
+    __weak UITableViewCell *weakCell = cell;
+    picker.selectionHandler = ^(NSString *pickKey) {
+        weakCell.detailTextLabel.text = pickKey;
+        [weakCell setNeedsLayout];
+        weakSelf.setPreference(weakSelf.prefSections[indexPath.section], item[@"key"], pickKey);
+        void(^invokeAction)(NSString *) = item[@"action"];
+        if (invokeAction) invokeAction(pickKey);
+    };
     [self presentViewController:picker animated:YES completion:nil];
 }
 
