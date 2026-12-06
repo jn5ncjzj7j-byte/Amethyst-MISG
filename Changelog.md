@@ -142,3 +142,11 @@ You're helping to shape our future while we work to build a release.
 - MetalFX frame generation is currently at the capability-probe stage; frame interpolation and x2–x4 controls are not implemented yet.
 - MobileGlues and Sodium can still freeze the displayed frame on some devices.
 - Zink shader stability remains under investigation.
+
+
+### Local import reliability — 2026-12-06
+- Changed mod, resource-pack, and shader-pack importing to open document-provider URLs without making an extra picker-managed copy.
+- Added security-scoped and coordinated file access for provider-backed files.
+- Moved file copying off the main thread and processes each selected file in an autorelease pool to reduce peak memory pressure on low-memory devices.
+- Refreshes the installed content list after the import finishes and reports partial failures.
+- Physical low-memory iPad testing is still required.
