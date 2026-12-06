@@ -131,6 +131,7 @@
 @property(atomic) AFURLSessionManager *afManager;
 @property(nonatomic) WFWorkflowProgressView *progressView;
 @property(nonatomic, strong) NSString *currentVendor;
+@property(nonatomic, strong) UIStackView *vendorSelector;
 
 @property(nonatomic) NSDictionary *endpoints;
 @property(nonatomic) NSMutableArray<NSNumber *> *visibilityList;
@@ -179,11 +180,24 @@
     [self.tableView registerClass:[ForgeVersionCell class] forCellReuseIdentifier:@"ForgeVersionCell"];
     [self.tableView registerClass:[MinecraftVersionHeaderView class] forHeaderFooterViewReuseIdentifier:@"MinecraftVersionHeader"];
     
-    UISegmentedControl *segment = [[UISegmentedControl alloc] initWithItems:@[@"Forge", @"NeoForge"]];
-    segment.selectedSegmentIndex = 0;
-    [segment addTarget:self action:@selector(segmentChanged:) forControlEvents:UIControlEventValueChanged];
-    self.navigationItem.titleView = segment;
+    self.vendorSelector = [UIStackView new];
+    self.vendorSelector.axis = UILayoutConstraintAxisHorizontal;
+    self.vendorSelector.spacing = 6;
+    self.vendorSelector.distribution = UIStackViewDistributionFillEqually;
+    self.vendorSelector.frame = CGRectMake(0, 0, 190, 36);
+    for (NSUInteger index = 0; index < 2; index++) {
+        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        button.tag = index;
+        button.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+        button.layer.cornerRadius = 10;
+        button.layer.borderWidth = 1;
+        [button setTitle:index == 0 ? @"Forge" : @"NeoForge" forState:UIControlStateNormal];
+        [button addTarget:self action:@selector(segmentChanged:) forControlEvents:UIControlEventTouchUpInside];
+        [self.vendorSelector addArrangedSubview:button];
+    }
+    self.navigationItem.titleView = self.vendorSelector;
     self.currentVendor = @"Forge";
+    [self updateVendorSelectorAppearance];
 
     self.searchController = [[UISearchController alloc] initWithSearchResultsController:nil];
     self.searchController.searchResultsUpdater = (id<UISearchResultsUpdating>)self;
@@ -255,17 +269,22 @@
     [self.navigationController dismissViewControllerAnimated:YES completion:nil];
 }
 
-- (void)segmentChanged:(UISegmentedControl *)segment {
+- (void)updateVendorSelectorAppearance {
+    for (UIButton *button in self.vendorSelector.arrangedSubviews) {
+        BOOL selected = (button.tag == 0 && [self.currentVendor isEqualToString:@"Forge"]) || (button.tag == 1 && [self.currentVendor isEqualToString:@"NeoForge"]);
+        button.backgroundColor = selected ? [UIColor colorWithRed:83.0/255.0 green:48.0/255.0 blue:139.0/255.0 alpha:1.0] : [UIColor colorWithRed:19.0/255.0 green:17.0/255.0 blue:38.0/255.0 alpha:1.0];
+        button.layer.borderColor = (selected ? [UIColor colorWithRed:174.0/255.0 green:126.0/255.0 blue:255.0/255.0 alpha:1.0] : [UIColor colorWithRed:61.0/255.0 green:49.0/255.0 blue:91.0/255.0 alpha:1.0]).CGColor;
+        [button setTitleColor:selected ? UIColor.whiteColor : [UIColor colorWithWhite:0.72 alpha:1.0] forState:UIControlStateNormal];
+    }
+}
+
+- (void)segmentChanged:(UIButton *)button {
     [self.searchDebounceTimer invalidate];
     self.searchDebounceTimer = nil;
-
-    if (self.searchController.isActive) {
-        [self.searchController dismissViewControllerAnimated:YES completion:nil];
-    }
-    
-    NSString *vendor = [segment titleForSegmentAtIndex:segment.selectedSegmentIndex];
-    self.currentVendor = vendor;
-    [self loadMetadataFromVendor:vendor];
+    if (self.searchController.isActive) [self.searchController dismissViewControllerAnimated:YES completion:nil];
+    self.currentVendor = button.tag == 0 ? @"Forge" : @"NeoForge";
+    [self updateVendorSelectorAppearance];
+    [self loadMetadataFromVendor:self.currentVendor];
 }
 
 - (void)refreshVersions {
