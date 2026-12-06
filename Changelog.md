@@ -1,3 +1,10 @@
+## CurseForge Provider Availability (December 6, 2026)
+- CurseForge is no longer displayed in the mod, resource-pack, shader, or modpack provider selector until its saved API credential successfully passes a live Minecraft game-endpoint check.
+- Missing, invalid, expired, or unavailable CurseForge credentials cause the provider option to stay hidden; the content browser falls back to Modrinth if a CurseForge request fails.
+- The Installed tab remains available when CurseForge is hidden, and local CurseForge ZIP modpack importing remains separate from online CurseForge browsing.
+- A valid API key with no matches for a particular search is treated as an empty search result, not proof that the API integration is unavailable.
+- CI build and physical iPad verification are pending.
+
 ## Persistent Home Label and Responsive Modpack Artwork (December 6, 2026)
 - Kept the Home navigation title visible regardless of whether the sidebar is shown or hidden, and explicitly keeps the Home sidebar row label visible.
 - Replaced variable-size modpack result artwork with a fixed 72 × 72 point image area using aspect-fit scaling, so 720p, 1080p, and 4K source images cannot expand a result row to fill the screen.
