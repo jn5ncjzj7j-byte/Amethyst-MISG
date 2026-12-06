@@ -37,11 +37,11 @@
 ### Restored Mouse, Touch and FPS Controls
 - Restored the reference SurfaceViewController input implementation, including external mouse handling and virtual cursor behavior.
 - Restored the custom scroll-control button and reverse-scroll support.
-- Restored the FPS button display and native rendered-frame counting for OpenGL and Vulkan presentation paths.
+- Connected completed OpenGL buffer swaps to the FPS counter. Vulkan frame-present counting still needs a verified presentation hook.
 - Restored cursor preference defaults and aligned renderer selector labels with their saved renderer keys.
 
 ### Restored Game-Side Compatibility
-- Restored the native rendered-frame callback used by FPS tracking.
+- Added native frame accounting for completed OpenGL buffer swaps.
 - Restored renderer preference validation and fallback handling before launch.
 - Restored Vulkan driver environment setup and the bundled Vulkan shim library path.
 - Restored the separate MobileGL renderer option in renderer settings.
@@ -55,6 +55,10 @@
 - Added the native MoltenVK and Misg Rendered (Vulkan/Kosmic Krisp) choices to renderer settings.
 
 ### Stability and Layout Fixes
+- Replaced system action-sheet option lists with a searchable NEXA selection panel.
+- Forced preference screens and profile editors to use an opaque dark theme with readable text, values, and controls.
+- Displayed friendly option names instead of internal renderer and control keys.
+- Kept the frame-rate option available on 60 Hz devices and added a separate VSync switch.
 - Replaced the Home version action sheet with a searchable, scrollable profile picker.
 - Cached profile search results so large profile lists are not rescanned for every table row.
 - Kept Home profile selection independent from the legacy toolbar text-field picker.
@@ -105,7 +109,7 @@ You're helping to shape our future while we work to build a release.
 - Improved skin profile loading for Minecraft 26.3 and newer.
 - Improved Modrinth installation and manual update checks.
 - Added a fallback for invalid renderer preferences to prevent startup from continuing with an uninitialized renderer.
-- Improved native Vulkan FPS frame accounting by resolving the host frame callback once.
+- Added a VSync toggle that applies to OpenGL swap intervals and the Vulkan Metal presentation layer.
 
 ### Known Issues
 - Native Vulkan FPS reporting still needs on-device verification.
