@@ -41,6 +41,50 @@
     [self updateSearchResults];
 }
 
+- (void)toggleProvider {
+    self.curseForgeSelected = !self.curseForgeSelected;
+    if (self.curseForgeSelected && ![CurseForgeAPI isConfigured]) {
+        self.curseForgeSelected = NO;
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"CurseForge API key required" message:@"Add your CurseForge API key in Settings before browsing CurseForge modpacks." preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+        return;
+    }
+    self.modrinth = self.curseForgeSelected ? [CurseForgeAPI new] : [ModrinthAPI new];
+    self.navigationItem.rightBarButtonItems.lastObject.title = self.curseForgeSelected ? @"CurseForge" : @"Modrinth";
+    self.list = nil;
+    self.filters[@"name"] = @"";
+    [self loadSearchResultsWithPrevList:NO];
+}
+
+- (void)importModpack {
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.zip-archive"] inMode:UIDocumentPickerModeImport];
+    picker.delegate = self;
+    picker.allowsMultipleSelection = NO;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSURL *source = urls.firstObject;
+    if (!source) return;
+    BOOL accessed = [source startAccessingSecurityScopedResource];
+    NSString *extension = source.pathExtension.lowercaseString;
+    if (![extension isEqual:@"mrpack"] && ![extension isEqual:@"zip"]) {
+        if (accessed) [source stopAccessingSecurityScopedResource];
+        showDialog(localize(@"Error", nil), @"Choose a Modrinth .mrpack or CurseForge .zip modpack.");
+        return;
+    }
+    NSString *target = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.%@", NSUUID.UUID.UUIDString, extension]];
+    NSError *copyError;
+    if (![NSFileManager.defaultManager copyItemAtURL:source toURL:[NSURL fileURLWithPath:target] error:&copyError]) {
+        if (accessed) [source stopAccessingSecurityScopedResource];
+        showDialog(localize(@"Error", nil), copyError.localizedDescription);
+        return;
+    }
+    if (accessed) [source stopAccessingSecurityScopedResource];
+    [self actionClose];
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"ImportModpackArchive" object:target];
+}
 - (void)loadSearchResultsWithPrevList:(BOOL)prevList {
     NSString *name = self.searchController.searchBar.text;
     if (!prevList && [self.filters[@"name"] isEqualToString:name]) {
