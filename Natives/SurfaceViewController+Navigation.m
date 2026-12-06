@@ -2,6 +2,7 @@
 #import "LauncherPreferences.h"
 #import "LauncherPreferencesViewController.h"
 #import "PLProfiles.h"
+#import "RendererCrashTracker.h"
 #import "SurfaceViewController.h"
 #import "utils.h"
 
