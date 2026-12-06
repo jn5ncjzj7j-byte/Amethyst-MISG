@@ -1,4 +1,5 @@
 #import "SurfaceViewController.h"
+#import "LauncherPreferences.h"
 
 #include "jni.h"
 #include "renderer_info.h"
