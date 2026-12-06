@@ -1,4 +1,4 @@
-## Home Label and Modpack Artwork Layout (December 6, 2026)
+## Persistent Home Label and Responsive Modpack Artwork (December 6, 2026)
 - Kept the Home navigation title visible regardless of whether the sidebar is shown or hidden, and explicitly keeps the Home sidebar row label visible.
 - Replaced variable-size modpack result artwork with a fixed 72 × 72 point image area using aspect-fit scaling, so 720p, 1080p, and 4K source images cannot expand a result row to fill the screen.
 - Rebuilt modpack results as consistent NEXA dark cards with bounded title and description text and a fixed row height.
