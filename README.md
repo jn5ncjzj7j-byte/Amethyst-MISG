@@ -1,9 +1,16 @@
+<div align="center">
+  <img src="Natives/Assets.xcassets/AppIcon-Light.appiconset/1024x1024.png" alt="Amethyst Nexa Icon" width="120" style="border-radius: 24px;">
+</div>
+<h1 align="center">Nexa</h1>
+<p align="center"><sub>Nexa Launcher a minecaft launcher (unofficial) for ios</sub></p>
+<div align="center">
+  <img alt="Build Status" src="https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml/badge.svg?branch=nexa%2Fmigrate-launcher-redesign-fixes">
+  <img alt="Downloads" src="https://img.shields.io/github/downloads/jn5ncjzj7j-byte/Amethyst-Nexa/total?label=Downloads&style=flat">
+  <img alt="Release" src="https://img.shields.io/github/v/release/jn5ncjzj7j-byte/Amethyst-Nexa?style=flat">
+  <img alt="License" src="https://img.shields.io/github/license/jn5ncjzj7j-byte/Amethyst-Nexa?style=flat">
+</div>
+
 - **Development build #239 fix:** Removed the unsupported Objective-C `UTType.data` property fallback from the local content picker. The picker now uses the `public.data` Uniform Type Identifier directly, which is available in the Xcode 16.4 / iOS 18.5 SDK used by CI. The next workflow run must confirm the fix.
-
-# Amethyst Nexa (iOS)
-[![Development build](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml/badge.svg?branch=main)](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml)
-[![Discord](https://img.shields.io/discord/.svg?label=&logo=discord&logoColor=ffffff&color=7389D8&labelColor=6A7EC2)](https://discord.gg/)
-
 - **GGTU renderer diagnostics:** Amethyst now checks the selected profile's `mods` folder for GGTU/NeoGGTU JARs and logs a clear compatibility warning when a native Vulkan renderer is selected. The warning explains that the current Minecraft 26.3 GGTU GPU hooks target OpenGL. This does not switch renderers or implement Vulkan frame generation; OpenGL compatibility still requires device testing.\n- **Development build #160 fix:** The CI SDK does not declare `MTLFXFrameInterpolatorDescriptor`. The capability probe now resolves the optional descriptor and `supportsDevice:` selector at runtime, avoiding a compile-time dependency on an API absent from Xcode 16.4 / iOS 18.5. API availability and device support are logged separately. This does not add actual frame generation; a fresh CI run must verify the fix.
 - **Development build #134 follow-up:** Fixed the missing `LauncherPreferences.h` import in `egl_bridge.m`, corrected the generic Modrinth/CurseForge API property type and document-picker delegate conformance, and switched to the current document-picker initializer. Also fixed mutable `options.txt` storage, string formatting for window dimensions, the declared `loadFromPath:` method, JNI clipboard pointer types, and several deprecated/availability-sensitive UIKit calls. A fresh CI build is required to confirm the complete set.
 - **EGL bridge build fix:** Imported `LauncherPreferences.h` so the EGL swap-interval bridge has a declaration for `getPrefBool`; this fixes the undeclared-function compiler error found in development build #134. The next CI build is required to reveal any subsequent errors.
