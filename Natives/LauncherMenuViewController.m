@@ -733,10 +733,11 @@
     [self.nexaFooterView addSubview:self.jitStatusLabel];
     [self updateNexaJITStatus];
 
-    NSArray *shortcutSymbols = @[@"chevron.left.forwardslash.chevron.right", @"gamecontroller.fill", @"doc.text"];
+    NSArray *shortcutSymbols = @[@"chevron.left.forwardslash.chevron.right", @"", @"doc.text"];
     for (NSUInteger i = 0; i < shortcutSymbols.count; i++) {
         UIButton *shortcut = [UIButton buttonWithType:UIButtonTypeSystem];
-        [shortcut setImage:[UIImage systemImageNamed:shortcutSymbols[i]] forState:UIControlStateNormal];
+        UIImage *shortcutImage = i == 1 ? [self discordShortcutImage] : [UIImage systemImageNamed:shortcutSymbols[i]];
+        [shortcut setImage:shortcutImage forState:UIControlStateNormal];
         shortcut.backgroundColor = [UIColor colorWithRed:18.0/255.0 green:17.0/255.0 blue:34.0/255.0 alpha:1.0];
         shortcut.layer.cornerRadius = 13;
         shortcut.layer.borderWidth = 1;
@@ -850,17 +851,19 @@
     CGFloat sidebarWidth = CGRectGetWidth(self.view.bounds);
     CGFloat footerBottom = CGRectGetHeight(self.view.bounds) - self.view.safeAreaInsets.bottom;
     self.nexaFooterView.frame = CGRectMake(0, footerBottom - footerHeight, sidebarWidth, footerHeight);
-    self.clockLabel.frame = CGRectMake(22, 8, MAX(0, sidebarWidth - 44), 28);
-    self.dateLabel.frame = CGRectMake(22, 36, MAX(0, sidebarWidth - 44), 18);
+    self.clockLabel.frame = CGRectMake(34, 18, MAX(0, sidebarWidth - 46), 28);
+    self.dateLabel.frame = CGRectMake(34, 46, MAX(0, sidebarWidth - 46), 18);
     CGFloat buttonGap = 10;
-    CGFloat buttonWidth = MIN(54, MAX(42, (sidebarWidth - 48 - buttonGap * 2) / 3.0));
+    CGFloat buttonWidth = MIN(50, MAX(42, (sidebarWidth - 64 - buttonGap * 2) / 3.0));
     CGFloat totalWidth = buttonWidth * 3 + buttonGap * 2;
-    CGFloat startX = MAX(12, (sidebarWidth - totalWidth) / 2.0 + 12);
-    self.jitStatusLabel.frame = CGRectMake(startX, 80, totalWidth, 22);
+    CGFloat centeredStartX = (sidebarWidth - totalWidth) / 2.0 + 14;
+    CGFloat maximumStartX = MAX(12, sidebarWidth - totalWidth - 12);
+    CGFloat startX = MIN(MAX(16, centeredStartX), maximumStartX);
+    self.jitStatusLabel.frame = CGRectMake(startX, 90, totalWidth, 22);
     for (UIView *view in self.nexaFooterView.subviews) {
         if (![view isKindOfClass:UIButton.class]) continue;
         UIButton *button = (UIButton *)view;
-        button.frame = CGRectMake(startX + button.tag * (buttonWidth + buttonGap), 112, buttonWidth, 52);
+        button.frame = CGRectMake(startX + button.tag * (buttonWidth + buttonGap), 122, buttonWidth, 52);
         button.imageView.contentMode = UIViewContentModeScaleAspectFit;
     }
 }
@@ -869,6 +872,33 @@
     BOOL enabled = isJITEnabled(false);
     self.jitStatusLabel.hidden = !enabled;
     self.jitStatusLabel.text = enabled ? @"JIT ON" : nil;
+}
+
+- (UIImage *)discordShortcutImage {
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(48, 40)];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        UIBezierPath *body = [UIBezierPath bezierPath];
+        [body moveToPoint:CGPointMake(7, 7)];
+        [body addCurveToPoint:CGPointMake(21, 2) controlPoint1:CGPointMake(11, 4) controlPoint2:CGPointMake(16, 2)];
+        [body addCurveToPoint:CGPointMake(24, 5) controlPoint1:CGPointMake(22, 3) controlPoint2:CGPointMake(23, 4)];
+        [body addCurveToPoint:CGPointMake(27, 2) controlPoint1:CGPointMake(25, 4) controlPoint2:CGPointMake(26, 3)];
+        [body addCurveToPoint:CGPointMake(41, 7) controlPoint1:CGPointMake(32, 2) controlPoint2:CGPointMake(37, 4)];
+        [body addCurveToPoint:CGPointMake(46, 30) controlPoint1:CGPointMake(47, 14) controlPoint2:CGPointMake(47, 23)];
+        [body addCurveToPoint:CGPointMake(33, 37) controlPoint1:CGPointMake(42, 35) controlPoint2:CGPointMake(38, 37)];
+        [body addLineToPoint:CGPointMake(29, 31)];
+        [body addCurveToPoint:CGPointMake(19, 31) controlPoint1:CGPointMake(26, 32) controlPoint2:CGPointMake(22, 32)];
+        [body addLineToPoint:CGPointMake(15, 37)];
+        [body addCurveToPoint:CGPointMake(2, 30) controlPoint1:CGPointMake(10, 37) controlPoint2:CGPointMake(5, 35)];
+        [body addCurveToPoint:CGPointMake(7, 7) controlPoint1:CGPointMake(1, 22) controlPoint2:CGPointMake(2, 14)];
+        [body closePath];
+        [UIColor.whiteColor setFill];
+        [body fill];
+        UIBezierPath *leftEye = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(13, 17, 5, 6)];
+        UIBezierPath *rightEye = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(30, 17, 5, 6)];
+        [UIColor colorWithRed:18.0/255.0 green:17.0/255.0 blue:34.0/255.0 alpha:1.0].setFill;
+        [leftEye fill];
+        [rightEye fill];
+    }];
 }
 
 - (void)updateNexaClock {
