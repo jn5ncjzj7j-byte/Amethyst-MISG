@@ -181,3 +181,8 @@ You're helping to shape our future while we work to build a release.
 - Centered the GitHub, Discord, and Changelog shortcuts with a more compact layout.
 - Added a `JIT ON` indicator above the shortcuts that remains hidden when JIT is off.
 - Refreshes JIT status when the sidebar appears and after successful AltKit enablement.
+
+
+### Mod import navigation — 2026-12-06
+- After a successful local `.jar` mod import, Amethyst automatically switches to the Installed tab and refreshes the list for the selected profile.
+- Users no longer need to leave the mod browser and manually open Installed to see imported mods.
