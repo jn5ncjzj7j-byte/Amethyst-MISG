@@ -1,3 +1,10 @@
+## NEXA Custom Launcher Selection and Download UI (December 6, 2026)
+- Replaced the profile editor's visible system version wheel with a custom searchable Minecraft version browser using NEXA-styled search, category filters, and selectable version cards.
+- Replaced the home profile selector's native search bar with a custom NEXA search field while retaining searchable profile/version names and selected-profile feedback.
+- Redesigned account browsing with custom search, dark account cards, selected actions, and a custom Microsoft/local account chooser. Microsoft authentication still uses the platform's secure web authentication session.
+- Redesigned download progress with NEXA-styled overall progress and individual file progress cards, retaining the existing download task and progress observers.
+- Build and iPad interaction testing are pending; verify version filtering, profile editing, account sign-in/removal, and live download progress before release.
+
 ## Sidebar Shortcuts and Java 25 Preference (December 6, 2026)
 - Moved the GitHub, Discord-server, and Changelog shortcut buttons slightly right and down to improve visibility in the iPad sidebar.
 - Changed the Discord shortcut to a game-controller-style icon and identified it to accessibility as the NEXA Discord server.
