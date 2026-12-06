@@ -186,3 +186,9 @@ You're helping to shape our future while we work to build a release.
 ### Mod import navigation — 2026-12-06
 - After a successful local `.jar` mod import, Amethyst automatically switches to the Installed tab and refreshes the list for the selected profile.
 - Users no longer need to leave the mod browser and manually open Installed to see imported mods.
+
+
+### Offhand hotbar gesture setting — 2026-12-06
+- Added a separate switch for double-tapping the selected hotbar slot to swap the held item with the offhand.
+- Turning the switch off disables only the offhand double-tap action; the existing hotbar gesture controls remain separate.
+- Existing profiles default to enabled to preserve the previous behavior.
