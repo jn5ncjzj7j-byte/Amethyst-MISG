@@ -115,7 +115,8 @@
         NSDictionary *version = value;
         NSString *name = [version[@"name"] isKindOfClass:NSString.class] ? version[@"name"] : nil;
         NSArray *files = [version[@"files"] isKindOfClass:NSArray.class] ? version[@"files"] : @[];
-        NSDictionary *file = files.firstObject;
+        id rawFile = files.firstObject;
+        NSDictionary *file = [rawFile isKindOfClass:NSDictionary.class] ? rawFile : nil;
         NSString *url = [file[@"url"] isKindOfClass:NSString.class] ? file[@"url"] : nil;
         NSDictionary *hashesMap = [file[@"hashes"] isKindOfClass:NSDictionary.class] ? file[@"hashes"] : @{};
         NSString *sha = [hashesMap[@"sha1"] isKindOfClass:NSString.class] ? hashesMap[@"sha1"] : nil;
