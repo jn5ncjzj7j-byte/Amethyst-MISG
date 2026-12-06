@@ -279,7 +279,7 @@ static NSNumber *CFLoader(NSDictionary *filters) {
     NSString *profileName = name;
     NSUInteger suffix = 2;
     while (PLProfiles.current.profiles[profileName]) profileName = [NSString stringWithFormat:@"%@ (%lu)", name, (unsigned long)suffix++];
-    PLProfiles.current.profiles[profileName] = [@{@"gameDir": [NSString stringWithFormat:@"./custom_gamedir/%@", destPath.lastPathComponent], @"name": profileName, @"lastVersionId": versionID} mutableCopy];
+    PLProfiles.current.profiles[profileName] = [@{@"gameDir": [NSString stringWithFormat:@"modpack/%@", destPath.lastPathComponent], @"name": profileName, @"lastVersionId": versionID} mutableCopy];
     PLProfiles.current.selectedProfileName = profileName;
     [NSFileManager.defaultManager removeItemAtPath:packagePath error:nil];
 }

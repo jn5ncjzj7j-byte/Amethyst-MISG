@@ -288,7 +288,7 @@
     NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyz0123456789-_"] invertedSet];
     folder = [[folder componentsSeparatedByCharactersInSet:invalid] componentsJoinedByString:@"_"];
     if (!folder.length) folder = @"imported_modpack";
-    NSString *destination = [NSString stringWithFormat:@"%s/custom_gamedir/%@", getenv("GAME_DIR"), folder];
+    NSString *destination = [NSString stringWithFormat:@"%s/modpack/%@", getenv("GAME_DIR"), folder];
     if ([api isKindOfClass:ModrinthAPI.class]) {
         [api downloader:self submitDownloadTasksFromPackage:archivePath toPath:destination];
     } else {
@@ -307,7 +307,7 @@
     NSString *packagePath = [NSTemporaryDirectory() stringByAppendingFormat:@"/%@.zip", name];
 
     NSURLSessionDownloadTask *task = [self createDownloadTask:url size:size sha:sha altName:nil toPath:packagePath success:^{
-        NSString *path = [NSString stringWithFormat:@"%s/custom_gamedir/%@", getenv("GAME_DIR"), name];
+        NSString *path = [NSString stringWithFormat:@"%s/modpack/%@", getenv("GAME_DIR"), name];
         [api downloader:self submitDownloadTasksFromPackage:packagePath toPath:path];
     }];
     [task resume];

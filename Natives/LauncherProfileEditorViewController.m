@@ -201,6 +201,7 @@
 
 @interface LauncherProfileEditorViewController()<UIPickerViewDataSource, UIPickerViewDelegate>
 @property(nonatomic) NSString* oldName;
+@property(nonatomic) NSString *initialAutoGameDir;
 
 @property(nonatomic) NSArray<NSDictionary *> *versionList;
 @property(nonatomic) PickTextField* versionTextField;
@@ -243,6 +244,15 @@
     if ([self.oldName length] == 0) {
         self.setPreference(nil, @"name", @"New Profile");
     }
+    NSString *initialName = self.profile[@"name"] ?: @"New Profile";
+    NSString *initialVersion = self.profile[@"lastVersionId"] ?: @"latest-release";
+    NSString *currentGameDir = self.profile[@"gameDir"];
+    NSString *defaultGameDir = [PLProfiles defaultGameDirectoryForProfileName:initialName versionID:initialVersion];
+    if (!currentGameDir.length || [currentGameDir isEqualToString:@"."]) {
+        self.profile[@"gameDir"] = defaultGameDir;
+        currentGameDir = defaultGameDir;
+    }
+    self.initialAutoGameDir = [currentGameDir isEqualToString:defaultGameDir] ? defaultGameDir : nil;
     NSArray *rendererKeys = getRendererKeys(YES);
     NSArray *rendererList = getRendererNames(YES);
     NSArray *touchControlList = [self listFilesAtPath:[NSString stringWithFormat:@"%s/controlmap", getenv("AME_HOME")]];
@@ -366,6 +376,10 @@
     if ([self.profile[@"name"] length] == 0 && self.oldName.length > 0) {
         // Return to its old name
         self.profile[@"name"] = self.oldName;
+    }
+
+    if (self.initialAutoGameDir.length && [self.profile[@"gameDir"] isEqualToString:self.initialAutoGameDir]) {
+        self.profile[@"gameDir"] = [PLProfiles defaultGameDirectoryForProfileName:self.profile[@"name"] versionID:self.profile[@"lastVersionId"]];
     }
 
     if ([self.oldName isEqualToString:self.profile[@"name"]]) {

@@ -12,6 +12,7 @@ FOUNDATION_EXPORT NSNotificationName const PLProfilesDidChangeNotification;
 
 //+ (id)profile:(NSMutableDictionary *)profile resolveKey:(id)key;
 + (NSString *)resolveKeyForCurrentProfile:(id)key;
++ (NSString *)defaultGameDirectoryForProfileName:(NSString *)name versionID:(NSString *)versionID;
 
 - (id)initWithCurrentInstance;
 - (NSMutableDictionary<NSString *, NSMutableDictionary<NSString *, NSString *> *> *)profiles;

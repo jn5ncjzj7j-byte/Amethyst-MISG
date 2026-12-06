@@ -1,3 +1,9 @@
+## Automatic per-profile game directories (December 6, 2026)
+- Added loader-aware default directories: `vanilla/<profile-name>`, `fabric/<profile-name>`, `quilt/<profile-name>`, `forge/<profile-name>`, and `neoforge/<profile-name>`.
+- The Game Directory field remains editable. If a profile still uses its generated default, renaming the profile or changing its Minecraft/loader version updates the generated folder; manually customized paths are preserved.
+- New Modrinth and CurseForge modpack instances are stored under `modpack/<profile-name>`.
+- Existing custom paths are preserved; profiles using an empty path or `.` are moved to the appropriate generated default when edited.
+
 ## Modpack Installed Directory Resolution (December 6, 2026)
 - Fixed selected profiles whose `gameDir` points to an absolute modpack instance directory. Absolute paths are now used directly, while relative paths are resolved against the Minecraft instance root.
 - Applied the same directory resolution to Installed content browsing, local content importing, and Modrinth content installation.
