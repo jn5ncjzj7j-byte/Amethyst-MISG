@@ -313,23 +313,43 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 
 - (void)fetchRemoteVersionList {
     [(id)(self.buttonInstall ?: self.buttonInstallItem) setEnabled:NO];
-    remoteVersionList = @[
-        @{@"id": @"latest-release", @"type": @"release"},
-        @{@"id": @"latest-snapshot", @"type": @"snapshot"}
-    ].mutableCopy;
-
-    AFHTTPSessionManager *manager = [AFHTTPSessionManager manager];
-    [manager GET:@"https://piston-meta.mojang.com/mc/game/version_manifest_v2.json" parameters:nil headers:nil progress:^(NSProgress * _Nonnull progress) {
-        self.progressViewMain.progress = progress.fractionCompleted;
-    } success:^(NSURLSessionTask *task, NSDictionary *responseObject) {
-        [remoteVersionList addObjectsFromArray:responseObject[@"versions"]];
-        NSDebugLog(@"[VersionList] Got %d versions", remoteVersionList.count);
-        setPrefObject(@"internal.latest_version", responseObject[@"latest"]);
-        [(id)(self.buttonInstall ?: self.buttonInstallItem) setEnabled:YES];
-    } failure:^(NSURLSessionTask *operation, NSError *error) {
-        NSDebugLog(@"[VersionList] Warning: Unable to fetch version list: %@", error.localizedDescription);
-        [(id)(self.buttonInstall ?: self.buttonInstallItem) setEnabled:YES];
-    }];
+    NSArray<NSString *> *endpoints = @[
+        @"https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
+        @"https://launchermeta.mojang.com/mc/game/version_manifest_v2.json"
+    ];
+    __block void (^tryEndpoint)(NSUInteger);
+    tryEndpoint = ^(NSUInteger index) {
+        if (index >= endpoints.count) {
+            NSDebugLog(@"[VersionList] All Mojang version manifest endpoints failed");
+            [(id)(self.buttonInstall ?: self.buttonInstallItem) setEnabled:YES];
+            return;
+        }
+        AFHTTPSessionManager *manager = [AFHTTPSessionManager manager];
+        manager.requestSerializer.timeoutInterval = 25;
+        [manager GET:endpoints[index] parameters:nil headers:nil progress:^(NSProgress * _Nonnull progress) {
+            self.progressViewMain.progress = progress.fractionCompleted;
+        } success:^(NSURLSessionTask *task, NSDictionary *responseObject) {
+            NSArray *versions = [responseObject[@"versions"] isKindOfClass:NSArray.class] ? responseObject[@"versions"] : nil;
+            NSDictionary *latest = [responseObject[@"latest"] isKindOfClass:NSDictionary.class] ? responseObject[@"latest"] : nil;
+            if (!versions.count || ![latest[@"release"] isKindOfClass:NSString.class] || ![latest[@"snapshot"] isKindOfClass:NSString.class]) {
+                NSDebugLog(@"[VersionList] Invalid version manifest from %@", endpoints[index]);
+                tryEndpoint(index + 1);
+                return;
+            }
+            remoteVersionList = @[
+                @{@"id": @"latest-release", @"type": @"release"},
+                @{@"id": @"latest-snapshot", @"type": @"snapshot"}
+            ].mutableCopy;
+            [remoteVersionList addObjectsFromArray:versions];
+            setPrefObject(@"internal.latest_version", latest);
+            NSDebugLog(@"[VersionList] Loaded %lu Minecraft versions from %@", (unsigned long)remoteVersionList.count, endpoints[index]);
+            [(id)(self.buttonInstall ?: self.buttonInstallItem) setEnabled:YES];
+        } failure:^(NSURLSessionTask *operation, NSError *error) {
+            NSDebugLog(@"[VersionList] %@ failed: %@", endpoints[index], error.localizedDescription);
+            tryEndpoint(index + 1);
+        }];
+    };
+    tryEndpoint(0);
 }
 
 // Invoked by: startup, instance change event
