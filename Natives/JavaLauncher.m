@@ -318,6 +318,24 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
             getenv("AME_HOME"), getPrefObject(@"general.game_directory"),
             [PLProfiles resolveKeyForCurrentProfile:@"gameDir"]]
             .stringByStandardizingPath;
+
+        NSString *modsDirectory = [gameDir stringByAppendingPathComponent:@"mods"];
+        NSArray<NSString *> *modFiles = [fm contentsOfDirectoryAtPath:modsDirectory error:nil];
+        BOOL hasGGTU = NO;
+        for (NSString *modFile in modFiles) {
+            NSString *lowerName = modFile.lowercaseString;
+            if ([lowerName hasSuffix:@".jar"] &&
+                ([lowerName containsString:@"ggtu"] || [lowerName containsString:@"resolutionscaler"])) {
+                hasGGTU = YES;
+                break;
+            }
+        }
+        ame_renderer_t activeRenderer = ame_renderer_from_name(getenv("AME_RENDERER"));
+        if (hasGGTU && ame_renderer_is_vulkan_native(activeRenderer)) {
+            NSLog(@"[RendererCompatibility] GGTU/NeoGGTU detected with a native Vulkan renderer. Its current Minecraft 26.3 GPU hooks target OpenGL; frame generation and upscaling will not initialize on this Vulkan session. Select a supported OpenGL renderer to test GGTU. Vulkan remains unchanged.");
+        } else if (hasGGTU) {
+            NSLog(@"[RendererCompatibility] GGTU/NeoGGTU detected with an OpenGL renderer. GGTU initialization still depends on the selected renderer's OpenGL context and GPU capabilities.");
+        }
     } else {
         defaultJRETag = @"execute_jar";
         gameDir = @(getenv("GAME_DIR"));
