@@ -285,7 +285,9 @@
     }
     NSString *baseName = archivePath.lastPathComponent.stringByDeletingPathExtension;
     NSString *folder = [[baseName lowercaseString] stringByReplacingOccurrencesOfString:@" " withString:@"_"];
-    folder = [folder stringByReplacingOccurrencesOfString:@"/" withString:@"_"];
+    NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyz0123456789-_"] invertedSet];
+    folder = [[folder componentsSeparatedByCharactersInSet:invalid] componentsJoinedByString:@"_"];
+    if (!folder.length) folder = @"imported_modpack";
     NSString *destination = [NSString stringWithFormat:@"%s/custom_gamedir/%@", getenv("GAME_DIR"), folder];
     if ([api isKindOfClass:ModrinthAPI.class]) {
         [api downloader:self submitDownloadTasksFromPackage:archivePath toPath:destination];
