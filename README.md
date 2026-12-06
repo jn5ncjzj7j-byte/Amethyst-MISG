@@ -423,3 +423,15 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 - Physical iPad testing and a successful CI build are still pending.
 
 </details>
+
+
+<details>
+<summary>🎮 NEXA custom selectors, accounts, and downloader</summary>
+
+- Added a custom searchable Minecraft version browser with Installed, Release, Snapshot, Old Beta, and Old Alpha filters.
+- Replaced the profile selector search bar with a NEXA-styled search field and retained search across profile names and Minecraft versions.
+- Added custom searchable account cards and a NEXA Microsoft/local account chooser. Microsoft sign-in continues through Apple's secure authentication session.
+- Rebuilt the download progress screen with custom overall and per-file progress cards while keeping the existing download engine.
+- Build and device verification remain pending.
+
+</details>
