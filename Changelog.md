@@ -1,3 +1,8 @@
+## Modpack Installed Directory Resolution (December 6, 2026)
+- Fixed selected profiles whose `gameDir` points to an absolute modpack instance directory. Absolute paths are now used directly, while relative paths are resolved against the Minecraft instance root.
+- Applied the same directory resolution to Installed content browsing, local content importing, and Modrinth content installation.
+- CI and physical iPad verification are required to confirm Installed-tab listing and file operations for imported modpacks.
+
 ## CI Build #239 Fix (December 6, 2026)
 - Fixed the iOS compile error in `ModrinthModsViewController.m`: Objective-C `UTType` does not expose the Swift-style `UTType.data` property in the Xcode 16.4 / iOS 18.5 SDK.
 - The local content picker now resolves the supported `public.data` identifier directly while keeping multi-file selection and the existing `.jar` / `.zip` validation.

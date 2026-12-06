@@ -120,6 +120,12 @@ static ModpackAPI *ContentAPI(NSString *provider) { return [provider isEqual:@"c
 static NSString *ContentProviderTitle(NSString *provider) { return [provider isEqual:@"curseforge"] ? @"CurseForge" : @"Modrinth"; }
 static NSString *ContentFolder(NSString *type) { return @{@"mod": @"mods", @"resourcepack": @"resourcepacks", @"shader": @"shaderpacks"}[type] ?: @"mods"; }
 
+static NSString *MRGameDirectory(NSString *root, NSDictionary *profile) {
+    NSString *game = [profile[@"gameDir"] isKindOfClass:NSString.class] && [profile[@"gameDir"] length] ? profile[@"gameDir"] : @".";
+    if (game.isAbsolutePath) return game.stringByStandardizingPath;
+    return [[root stringByAppendingPathComponent:game] stringByStandardizingPath];
+}
+
 static NSString *MRFilterSummary(NSDictionary *filters) {
     NSString *game = [filters[@"mcVersion"] length] ? filters[@"mcVersion"] : localize(@"mods.filter.any", nil);
     if (![[ModrinthSearchFilters contentTypeForFilters:filters] isEqual:@"mod"]) return [@"Minecraft " stringByAppendingString:game];
@@ -299,7 +305,7 @@ static NSString *MRCategorySymbol(NSString *category) {
     PLProfiles *profiles = PLProfiles.current;
     NSDictionary *profile = profiles.selectedProfile ?: @{};
     NSString *root = profiles.profilePath.stringByDeletingLastPathComponent;
-    NSString *gameDir = [profile[@"gameDir"] isKindOfClass:NSString.class] && [profile[@"gameDir"] length] ? profile[@"gameDir"] : @".";
+    NSString *gameDir = MRGameDirectory(root, profile);
     NSArray *signature = @[root ?: @"", profiles.selectedProfileName ?: @"", gameDir, profile[@"lastVersionId"] ?: @""];
     if ([signature isEqual:self.contextSignature]) return;
     if (self.contextSignature && self.installation.busy) [self.installation cancel];
@@ -308,7 +314,7 @@ static NSString *MRCategorySymbol(NSString *category) {
     self.contextSignature = signature;
     self.targetProfileName = profiles.selectedProfileName ?: @"";
     self.installation.stateChanged = nil;
-    NSString *directory = [[NSString stringWithFormat:@"%@/%@", root, gameDir].stringByStandardizingPath stringByAppendingPathComponent:ContentFolder(self.project[@"contentType"])];
+    NSString *directory = [gameDir stringByAppendingPathComponent:ContentFolder(self.project[@"contentType"])];
     self.installation = [ModrinthModInstallation installationForDirectory:directory projectID:self.project[@"id"] provider:self.project[@"provider"] ?: @"modrinth"];
     self.lastAttempt = nil;
     self.retryAfterChecking = NO;
@@ -526,8 +532,7 @@ static NSString *MRCategorySymbol(NSString *category) {
 
     PLProfiles *profiles = PLProfiles.current;
     NSString *root = profiles.profilePath.stringByDeletingLastPathComponent ?: @"";
-    NSString *game = [profiles.selectedProfile[@"gameDir"] isKindOfClass:NSString.class] && [profiles.selectedProfile[@"gameDir"] length] ? profiles.selectedProfile[@"gameDir"] : @".";
-    NSString *gameDirectory = [[NSString stringWithFormat:@"%@/%@", root, game] stringByStandardizingPath];
+    NSString *gameDirectory = MRGameDirectory(root, profiles.selectedProfile ?: @{});
     NSString *destination = [gameDirectory stringByAppendingPathComponent:ContentFolder(self.contentType)];
     NSString *contentType = self.contentType;
     __weak typeof(self) weakSelf = self;
@@ -865,8 +870,8 @@ static NSString *MRCategorySymbol(NSString *category) {
 - (NSString *)installedDirectory {
     PLProfiles *profiles = PLProfiles.current;
     NSString *root = profiles.profilePath.stringByDeletingLastPathComponent ?: @"";
-    NSString *game = [profiles.selectedProfile[@"gameDir"] isKindOfClass:NSString.class] && [profiles.selectedProfile[@"gameDir"] length] ? profiles.selectedProfile[@"gameDir"] : @".";
-    return [[NSString stringWithFormat:@"%@/%@", root, game].stringByStandardizingPath stringByAppendingPathComponent:ContentFolder(self.contentType)];
+    NSString *gameDirectory = MRGameDirectory(root, profiles.selectedProfile ?: @{});
+    return [gameDirectory stringByAppendingPathComponent:ContentFolder(self.contentType)];
 }
 - (NSArray *)visibleInstalledEntries {
     NSString *query = self.searchBar.text ?: @"";
