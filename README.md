@@ -1,11 +1,59 @@
 - **Development build #134 follow-up:** Fixed the missing `LauncherPreferences.h` import in `egl_bridge.m`, corrected the generic Modrinth/CurseForge API property type and document-picker delegate conformance, and switched to the current document-picker initializer. Also fixed mutable `options.txt` storage, string formatting for window dimensions, the declared `loadFromPath:` method, JNI clipboard pointer types, and several deprecated/availability-sensitive UIKit calls. A fresh CI build is required to confirm the complete set.
 - **EGL bridge build fix:** Imported `LauncherPreferences.h` so the EGL swap-interval bridge has a declaration for `getPrefBool`; this fixes the undeclared-function compiler error found in development build #134. The next CI build is required to reveal any subsequent errors.
-## Frame generation research
+## Frame Generation (MetalFX) — Development Progress
 
-- Added a runtime MetalFX frame-interpolation support probe. It reports whether the current Metal device supports the API; it does not generate or present interpolated frames yet.
-- The iPad 10th generation's A14 GPU is in Apple GPU family 7, above Apple's documented family 5 minimum for MetalFX frame interpolation. Runtime support still needs to be confirmed on the device.
-- Minecraft currently presents through Vulkan/MoltenVK or OpenGL. Connecting the game's rendered color, motion, and depth data to MetalFX, then presenting generated frames safely, remains the main integration task.
+**Overall estimated progress: 10% complete · 90% remaining**
 
+This is an engineering estimate for the Frame Generation feature only, not a measurement of FPS improvement or overall Amethyst development. The percentages are planning estimates and will change as implementation and device tests are completed.
+
+### What is implemented
+
+- **MetalFX framework integration — initial setup:** linked the Metal and MetalFX frameworks in the native target.
+- **Runtime capability probe:** added `FrameGenerationSupport.h/.m`. On iOS 18 or later it obtains the default Metal device and calls `[MTLFXFrameInterpolatorDescriptor supportsDevice:]`.
+- **Startup diagnostics:** the game surface logs the Metal device name and whether MetalFX frame interpolation is reported as supported. It logs a clear message when no Metal device is available or the OS version is too old.
+- **A14 investigation:** the iPad 10th generation uses an A14 GPU. Its Apple GPU family information makes MetalFX worth testing, but the runtime probe on the actual iPad is the deciding check.
+
+### What is not implemented yet
+
+- **Connect the Minecraft renderer to MetalFX:** the game currently renders through the existing Vulkan/MoltenVK or OpenGL paths. The probe does not intercept or copy the game's rendered frames.
+- **Provide frame-interpolation inputs:** acquire compatible color frames and the required motion/depth information, or determine a supported fallback if the current renderer cannot provide them.
+- **Create and configure the interpolator:** build the MetalFX frame-interpolator descriptor and resources using dimensions, pixel formats, timing, and device capabilities supported by the target.
+- **GPU synchronization and resource lifetime:** coordinate Vulkan/OpenGL and Metal work safely, avoid CPU readbacks where possible, manage textures and command buffers, and handle resize/background/device-loss cases.
+- **Present generated frames:** integrate generated output into the display path without breaking the existing renderer, VSync, touch input, or frame pacing.
+- **Frame multiplier controls:** no working x2, x3, or x4 mode exists yet. These modes require separate design and testing; they are not guaranteed to be supported or beneficial.
+- **Performance and quality validation:** measure real FPS, frame time, latency, memory use, heat, visual artifacts, and stability on the A14 iPad. A generated-frame counter must be distinguished from the game's real render FPS.
+- **User settings and fallback:** no Frame Generation settings UI, automatic capability fallback, or safe enable/disable switch has been added yet.
+
+### Progress breakdown
+
+| Work area | Status | Estimated share of total work |
+|---|---|---:|
+| Metal / MetalFX framework setup | Implemented | 3% |
+| Runtime support probe and startup logging | Implemented | 7% |
+| Capture and connect Minecraft renderer frames | Not started | 20% |
+| Motion/depth data and interpolation inputs | Not started | 15% |
+| Interpolator resources and GPU synchronization | Not started | 15% |
+| Generated-frame presentation and frame pacing | Not started | 15% |
+| x2 mode, settings, and safe fallback | Not started | 10% |
+| FPS/latency/memory/thermal testing and tuning | Not started | 15% |
+| **Total** | **10% implemented · 90% remaining** | **100%** |
+
+The percentages are approximate work estimates, not test results. The implemented 10% means only the framework setup and capability probe are present; it does **not** mean Frame Generation is already producing extra frames.
+
+### Current test status and next steps
+
+1. Build the current branch and fix any compile/link errors.
+2. Install the resulting IPA on the iPad 10th generation.
+3. Open Minecraft and inspect `latestlog.txt` for `[FrameGen]` lines. Record the Metal device name and the runtime support result.
+4. If the device reports support, prototype a standalone MetalFX interpolation path before connecting it to Minecraft.
+5. Investigate how to obtain compatible renderer textures and motion/depth inputs from the active Vulkan/MoltenVK or OpenGL path.
+6. Integrate presentation behind an experimental setting, with the original rendering path available as a fallback.
+7. Test x2 first and only investigate x3/x4 if the hardware, API, latency, and performance results justify it.
+
+**Current limitation:** no generated frames are being inserted into Minecraft's presentation path. Do not expect an FPS increase from Frame Generation in the current build.
+
+**Latest CI check at the time of this README update:** [Development build #157](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/runs/47613127450) — in_progress (result not yet available). A successful CI build still needs an on-device support check and does not by itself prove Frame Generation works.
+ 
 ## Recent fixes and improvements
 
 - **NEXA preference UI:** Replaced system option action sheets with a searchable selection panel, applied an opaque dark theme with readable text, and aligned displayed option names with their saved values.
