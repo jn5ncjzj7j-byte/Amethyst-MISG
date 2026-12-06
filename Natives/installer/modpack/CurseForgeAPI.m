@@ -207,6 +207,10 @@ static NSNumber *CFLoader(NSDictionary *filters) {
     item[@"versionDetailsLoaded"] = @YES;
 }
 
+- (void)downloader:(MinecraftResourceDownloadTask *)downloader submitDownloadTasksFromPackage:(NSString *)packagePath toPath:(NSString *)destPath {
+    [self submitDownloadTasksFromArchive:packagePath downloader:downloader toPath:destPath];
+}
+
 - (void)submitDownloadTasksFromArchive:(NSString *)packagePath downloader:(MinecraftResourceDownloadTask *)downloader toPath:(NSString *)destPath {
     NSError *error;
     UZKArchive *archive = [[UZKArchive alloc] initWithPath:packagePath error:&error];
