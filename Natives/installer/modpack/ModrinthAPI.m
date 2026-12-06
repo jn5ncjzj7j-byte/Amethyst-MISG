@@ -146,9 +146,20 @@
             return;
         }
 */
-        NSString *url = [indexFile[@"downloads"] firstObject];
+        NSString *url = [[indexFile[@"downloads"] isKindOfClass:NSArray.class] ? indexFile[@"downloads"] : @[] firstObject];
+        NSString *relativePath = [indexFile[@"path"] isKindOfClass:NSString.class] ? indexFile[@"path"] : @"";
+        NSArray *components = relativePath.pathComponents;
+        if (!relativePath.length || relativePath.isAbsolutePath || [components containsObject:@".."] || [components containsObject:@"."]) {
+            [downloader finishDownloadWithErrorString:@"The modpack contains an unsafe file path."];
+            return;
+        }
+        NSString *path = [[destPath stringByAppendingPathComponent:relativePath] stringByStandardizingPath];
+        NSString *rootPath = [destPath stringByStandardizingPath];
+        if (![path hasPrefix:[rootPath stringByAppendingString:@"/"]]) {
+            [downloader finishDownloadWithErrorString:@"The modpack contains a file outside its instance directory."];
+            return;
+        }
         NSString *sha = indexFile[@"hashes"][@"sha1"];
-        NSString *path = [destPath stringByAppendingPathComponent:indexFile[@"path"]];
         NSUInteger size = [indexFile[@"fileSize"] unsignedLongLongValue];
         NSURLSessionDownloadTask *task = [downloader createDownloadTask:url size:size sha:sha altName:nil toPath:path];
         if (task) {
