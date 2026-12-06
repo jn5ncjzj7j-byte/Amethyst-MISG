@@ -11,7 +11,6 @@
 #import "MinecraftResourceDownloadTask.h"
 #import "MinecraftResourceUtils.h"
 #import "PickTextField.h"
-#import "PLPickerView.h"
 #import "PLProfiles.h"
 #import "UIKit+AFNetworking.h"
 #import "UIKit+hook.h"
@@ -182,13 +181,12 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 
 @end
 
-@interface LauncherNavigationController () <UIDocumentPickerDelegate, UIPickerViewDataSource, PLPickerViewDelegate, UIPopoverPresentationControllerDelegate> {
+@interface LauncherNavigationController () <UIDocumentPickerDelegate, UIPopoverPresentationControllerDelegate> {
 }
 
 @property(nonatomic) MinecraftResourceDownloadTask* task;
 @property(nonatomic) UINavigationController* progressVC;
 @property(nonatomic) NSArray* globalToolbarItems;
-@property(nonatomic) PLPickerView* versionPickerView;
 @property(nonatomic) PickTextField* versionTextField;
 @property(nonatomic) UIButton* buttonInstall;
 @property(nonatomic) UIBarButtonItem* buttonInstallItem;
@@ -226,12 +224,9 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     self.versionTextField.rightViewMode = UITextFieldViewModeAlways;
     self.versionTextField.textAlignment = NSTextAlignmentCenter;
 
-    self.versionPickerView = [[PLPickerView alloc] init];
-    self.versionPickerView.delegate = self;
-    self.versionPickerView.dataSource = self;
+    self.versionTextField.inputView = [UIView new];
+    [self.versionTextField addTarget:self action:@selector(showVersionPicker) forControlEvents:UIControlEventEditingDidBegin];
     [self reloadProfileList];
-    self.versionTextField.inputView = self.versionPickerView;
-    [self.versionTextField setupDoneButtonWithTarget:self action:@selector(versionClosePicker)];
 
     self.buttonInstall = [UIButton buttonWithType:UIButtonTypeSystem];
     setButtonPointerInteraction(self.buttonInstall);
@@ -343,15 +338,13 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     [self fetchLocalVersionList];
     // Reload launcher_profiles.json
     [PLProfiles updateCurrent];
-    [self.versionPickerView reloadAllComponents];
-    // Reload selected profile info
-    self.profileSelectedAt = [PLProfiles.current.profiles.allKeys indexOfObject:PLProfiles.current.selectedProfileName];
-    if (self.profileSelectedAt == -1) {
-        // This instance has no profiles?
-        return;
+    NSString *selectedName = PLProfiles.current.selectedProfileName;
+    NSDictionary *selectedProfile = PLProfiles.current.profiles[selectedName];
+    self.profileSelectedAt = (int)[PLProfiles.current.profiles.allKeys indexOfObject:selectedName];
+    if (selectedProfile && selectedName.length) {
+        self.versionTextField.text = selectedName;
+        [self updateVersionFieldIconForProfile:selectedProfile];
     }
-    [self.versionPickerView selectRow:self.profileSelectedAt inComponent:0 animated:NO];
-    [self pickerView:self.versionPickerView didSelectRow:self.profileSelectedAt inComponent:0];
 }
 
 #pragma mark - Options
@@ -478,7 +471,8 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     }
     self.toolbarHidden = NO;
     [self.view layoutIfNeeded];
-    [self.versionTextField becomeFirstResponder];
+    [self.versionTextField resignFirstResponder];
+    [self showHomeVersionPickerFrom:self.versionTextField];
 }
 
 - (void)updateVersionFieldIconForProfile:(NSDictionary *)profile {
@@ -721,73 +715,6 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 #pragma mark - UIPopoverPresentationControllerDelegate
 - (UIModalPresentationStyle)adaptivePresentationStyleForPresentationController:(UIPresentationController *)controller traitCollection:(UITraitCollection *)traitCollection {
     return UIModalPresentationNone;
-}
-
-#pragma mark - UIPickerView stuff
-- (void)pickerView:(PLPickerView *)pickerView didSelectRow:(NSInteger)row inComponent:(NSInteger)component {
-    NSInteger count = [self pickerView:pickerView numberOfRowsInComponent:component];
-    if (row < 0 || row >= count) return;
-    self.profileSelectedAt = (int)row;
-    NSString *selectedName = [self pickerView:pickerView titleForRow:row forComponent:component];
-    if (selectedName.length > 0) [self selectProfileNamed:selectedName];
-}
-
-- (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)pickerView {
-    return 1;
-}
-
-- (NSInteger)pickerView:(UIPickerView *)pickerView numberOfRowsInComponent:(NSInteger)component {
-    return PLProfiles.current.profiles.count;
-}
-
-- (NSString *)pickerView:(PLPickerView *)pickerView titleForRow:(NSInteger)row forComponent:(NSInteger)component {
-    NSArray *profiles = PLProfiles.current.profiles.allValues;
-    if (row < 0 || row >= profiles.count) return @"";
-    id rawProfile = profiles[row];
-    NSDictionary *profile = [rawProfile isKindOfClass:NSDictionary.class] ? rawProfile : @{};
-    id name = profile[@"name"];
-    return [name isKindOfClass:NSString.class] ? name : @"Unknown profile";
-}
-
-- (void)pickerView:(PLPickerView *)pickerView enumerateImageView:(UIImageView *)imageView forRow:(NSInteger)row forComponent:(NSInteger)component {
-    NSArray *profiles = PLProfiles.current.profiles.allValues;
-    if (row < 0 || row >= profiles.count) {
-        imageView.image = [UIImage imageNamed:@"DefaultProfile"];
-        return;
-    }
-    imageView.contentMode = UIViewContentModeScaleAspectFit;
-    imageView.clipsToBounds = YES;
-    UIImage *fallbackImage = [[UIImage imageNamed:@"DefaultProfile"] _imageWithSize:CGSizeMake(28, 28)];
-    id rawProfile = profiles[row];
-    NSDictionary *profile = [rawProfile isKindOfClass:NSDictionary.class] ? rawProfile : @{};
-    NSString *iconValue = [profile[@"icon"] isKindOfClass:NSString.class] ? profile[@"icon"] : nil;
-    if ([iconValue hasPrefix:@"data:image/"] && [iconValue containsString:@","]) {
-        NSString *encoded = [iconValue componentsSeparatedByString:@","].lastObject;
-        NSData *imageData = [[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters];
-        UIImage *profileImage = imageData.length ? [UIImage imageWithData:imageData] : nil;
-        imageView.image = profileImage ? [profileImage _imageWithSize:CGSizeMake(28, 28)] : fallbackImage;
-    } else {
-        NSURL *url = iconValue.length ? [NSURL URLWithString:iconValue] : nil;
-        if ([url.scheme.lowercaseString isEqualToString:@"https"] || [url.scheme.lowercaseString isEqualToString:@"http"]) {
-            [imageView setImageWithURL:url placeholderImage:fallbackImage];
-        } else {
-            imageView.image = fallbackImage;
-        }
-    }
-}
-
-- (void)versionClosePicker {
-    [self.versionTextField endEditing:YES];
-    NSInteger count = [self pickerView:self.versionPickerView numberOfRowsInComponent:0];
-    if (count > 0) {
-        NSInteger selectedRow = MAX(0, MIN([self.versionPickerView selectedRowInComponent:0], count - 1));
-        [self pickerView:self.versionPickerView didSelectRow:selectedRow inComponent:0];
-    }
-    UIViewController *current = self.viewControllers.lastObject;
-    if ([current isKindOfClass:LauncherHomeViewController.class]) {
-        [(LauncherHomeViewController *)current refreshProfileInformation];
-        self.toolbarHidden = YES;
-    }
 }
 
 #pragma mark - View controller UI mode
