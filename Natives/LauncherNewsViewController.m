@@ -174,9 +174,9 @@ static NSString *AMEChangelogHTML(NSString *markdown) {
         insets.left = sidebarInset;
         scrollView.contentInset = insets;
 
-        UIEdgeInsets indicatorInsets = scrollView.scrollIndicatorInsets;
+        UIEdgeInsets indicatorInsets = scrollView.horizontalScrollIndicatorInsets;
         indicatorInsets.left = sidebarInset;
-        scrollView.scrollIndicatorInsets = indicatorInsets;
+        scrollView.horizontalScrollIndicatorInsets = indicatorInsets;
     }
 
     CGPoint offset = scrollView.contentOffset;
