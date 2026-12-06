@@ -727,6 +727,16 @@
     self.dateLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
     [self.nexaFooterView addSubview:self.clockLabel];
     [self.nexaFooterView addSubview:self.dateLabel];
+    self.jitStatusLabel = [UILabel new];
+    self.jitStatusLabel.text = @"JIT ON";
+    self.jitStatusLabel.textColor = [UIColor colorWithRed:190.0/255.0 green:156.0/255.0 blue:255.0/255.0 alpha:1.0];
+    self.jitStatusLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+    self.jitStatusLabel.textAlignment = NSTextAlignmentCenter;
+    self.jitStatusLabel.backgroundColor = [UIColor colorWithRed:73.0/255.0 green:39.0/255.0 blue:125.0/255.0 alpha:0.28];
+    self.jitStatusLabel.layer.cornerRadius = 8;
+    self.jitStatusLabel.layer.masksToBounds = YES;
+    [self.nexaFooterView addSubview:self.jitStatusLabel];
+    [self updateNexaJITStatus];
 
     NSArray *shortcutSymbols = @[@"chevron.left.forwardslash.chevron.right", @"bubble.left.and.bubble.right.fill", @"doc.text"];
     for (NSUInteger i = 0; i < shortcutSymbols.count; i++) {
@@ -787,6 +797,7 @@
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self restoreHighlightedSelection];
+    [self updateNexaJITStatus];
 }
 
 - (UIBarButtonItem *)drawAccountButton {
@@ -840,20 +851,28 @@
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    CGFloat footerHeight = 154;
-    CGFloat footerBottom = self.navigationController.isToolbarHidden ? self.navigationController.view.bounds.size.height : CGRectGetMinY(self.navigationController.toolbar.frame);
+    CGFloat footerHeight = 178;
+    CGFloat footerBottom = CGRectGetMaxY(self.navigationController.view.bounds) - self.navigationController.view.safeAreaInsets.bottom;
+    if (!self.navigationController.isToolbarHidden) footerBottom = MIN(footerBottom, CGRectGetMinY(self.navigationController.toolbar.frame));
     self.nexaFooterView.frame = CGRectMake(0, footerBottom - footerHeight, self.navigationController.view.bounds.size.width, footerHeight);
-    self.clockLabel.frame = CGRectMake(22, 12, self.nexaFooterView.bounds.size.width - 44, 30);
-    self.dateLabel.frame = CGRectMake(22, 43, self.nexaFooterView.bounds.size.width - 44, 20);
-    CGFloat buttonWidth = 58;
+    self.clockLabel.frame = CGRectMake(22, 8, self.nexaFooterView.bounds.size.width - 44, 28);
+    self.dateLabel.frame = CGRectMake(22, 36, self.nexaFooterView.bounds.size.width - 44, 18);
+    CGFloat buttonWidth = 54;
     CGFloat buttonGap = 12;
     CGFloat totalWidth = buttonWidth * 3 + buttonGap * 2;
-    CGFloat startX = (self.nexaFooterView.bounds.size.width - totalWidth) / 2.0;
+    CGFloat startX = MAX(16, (self.nexaFooterView.bounds.size.width - totalWidth) / 2.0);
+    self.jitStatusLabel.frame = CGRectMake(startX, 64, totalWidth, 22);
     for (UIView *view in self.nexaFooterView.subviews) {
         if (![view isKindOfClass:UIButton.class]) continue;
         UIButton *button = (UIButton *)view;
-        button.frame = CGRectMake(startX + button.tag * (buttonWidth + buttonGap), 82, buttonWidth, 52);
+        button.frame = CGRectMake(startX + button.tag * (buttonWidth + buttonGap), 96, buttonWidth, 52);
     }
+}
+
+- (void)updateNexaJITStatus {
+    BOOL enabled = isJITEnabled(false);
+    self.jitStatusLabel.hidden = !enabled;
+    self.jitStatusLabel.text = enabled ? @"JIT ON" : nil;
 }
 
 - (void)updateNexaClock {
@@ -1073,6 +1092,7 @@
                 [ALTServerManager.sharedManager stopDiscovering];
                 [self displayProgress:localize(@"login.jit.enabled", nil)];
                 [self displayProgress:nil];
+                dispatch_async(dispatch_get_main_queue(), ^{ [self updateNexaJITStatus]; });
             } else {
                 NSLog(@"[AltKit] Error enabling JIT: %@", error.localizedRecoverySuggestion);
                 [self displayProgress:localize(@"login.jit.fail", nil)];
