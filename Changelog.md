@@ -174,3 +174,10 @@ You're helping to shape our future while we work to build a release.
 - Detects a previous game session that did not record a normal Java exit callback and labels it as a possible unexpected termination.
 - Added a share action in the in-game log viewer to export the diagnostic report.
 - This first pass does not instrument GGTU's internal settings screen or prove the native crash location; device testing and deeper instrumentation remain required.
+
+
+### NEXA sidebar footer — 2026-12-06
+- Adjusted the sidebar footer to respect the bottom safe area and keep all three shortcut buttons inside the sidebar.
+- Centered the GitHub, Discord, and Changelog shortcuts with a more compact layout.
+- Added a `JIT ON` indicator above the shortcuts that remains hidden when JIT is off.
+- Refreshes JIT status when the sidebar appears and after successful AltKit enablement.
