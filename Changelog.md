@@ -1,3 +1,10 @@
+## Sidebar Shortcuts and Java 25 Preference (December 6, 2026)
+- Moved the GitHub, Discord-server, and Changelog shortcut buttons slightly right and down to improve visibility in the iPad sidebar.
+- Changed the Discord shortcut to a game-controller-style icon and identified it to accessibility as the NEXA Discord server.
+- Added `26.1 and newer` to Preferred Java Version, mapped to Java 25, with Java 25 as the default selection for that range.
+- Kept the Manage Runtimes screen organized with preferred-version rows above the installed Java 8, 17, 21, and 25 sections.
+- CI and physical iPad verification are pending.
+
 ## Mod Import Picker and Recent Import Highlight (December 6, 2026)
 - Changed the local content picker to accept general Files-provider documents so selecting multiple `.jar` mods is not restricted by a narrow file-type declaration.
 - Kept extension validation in the importer, so only `.jar` files are accepted for mods and `.zip` files for resource packs and shaders.
