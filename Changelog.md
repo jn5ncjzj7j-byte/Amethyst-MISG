@@ -78,6 +78,10 @@
 - Fixed account switcher sizing and text clipping.
 - Restored the NEXA header mark when the sidebar is collapsed.
 - Standardized touch handling for the redesigned launcher controls.
+### Build correction — 2026-12-06
+- Fixed the Vulkan bridge compile failure by importing the launcher preference declarations and removing an unavailable `CAMetalLayer.displaySyncEnabled` property access.
+- Clarified that the OpenGL VSync preference is configurable, while native iOS Vulkan presentation remains synchronized by the Metal display pipeline.
+
 ## 1.1 (Development)
 
 ### NEXA Launcher Interface
