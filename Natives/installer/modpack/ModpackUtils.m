@@ -10,7 +10,19 @@
             return;
         }
         NSString *fileName = [fileInfo.filename substringFromIndex:dir.length+1];
-        NSString *destItemPath = [path stringByAppendingPathComponent:fileName];
+        NSArray *components = fileName.pathComponents;
+        if (fileName.isAbsolutePath || [components containsObject:@".."] || [components containsObject:@"."] || !fileName.length) {
+            if (error) *error = [NSError errorWithDomain:@"ModpackArchive" code:1 userInfo:@{NSLocalizedDescriptionKey: @"The modpack contains an unsafe archive path."}];
+            *stop = YES;
+            return;
+        }
+        NSString *destItemPath = [[path stringByAppendingPathComponent:fileName] stringByStandardizingPath];
+        NSString *rootPath = [path stringByStandardizingPath];
+        if (![destItemPath hasPrefix:[rootPath stringByAppendingString:@"/"]]) {
+            if (error) *error = [NSError errorWithDomain:@"ModpackArchive" code:2 userInfo:@{NSLocalizedDescriptionKey: @"The modpack archive path is outside the instance directory."}];
+            *stop = YES;
+            return;
+        }
         NSString *destDirPath = fileInfo.isDirectory ? destItemPath : destItemPath.stringByDeletingLastPathComponent;
         BOOL createdDir = [NSFileManager.defaultManager createDirectoryAtPath:destDirPath
             withIntermediateDirectories:YES
