@@ -1,5 +1,13 @@
 # Angel Aura Amethyst (iOS)
 
+## Development Build Follow-up (December 6, 2026)
+- Fixed the missing `LauncherPreferences.h` import in `egl_bridge.m` that caused build #134 to fail at `getPrefBool`.
+- Corrected the modpack browser's shared provider property to use `ModpackAPI`, added document-picker delegate conformance, and switched to the modern Uniform Type Identifiers document picker initializer.
+- Added explicit abstract provider method implementations to the shared modpack API base class.
+- Fixed `MinecraftOptionUtils` assigning immutable arrays to mutable storage, passing numeric objects where strings are required, and the missing `loadFromPath:` implementation.
+- Corrected JNI clipboard byte-array pointer types and modernized modal dismissal, horizontal scroll indicator insets, and guarded the iOS 15 toolbar appearance API.
+- These source corrections still require a successful fresh CI build and on-device verification.
+
 ## Build Fixes (December 6, 2026)
 - Fixed the EGL bridge compile error by importing the launcher preferences declarations used by the OpenGL VSync setting.
 - Build #134 exposed this missing header after the earlier Vulkan bridge fix; a new CI run is needed to verify the correction and identify any remaining compiler issues.
