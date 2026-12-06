@@ -1,59 +1,170 @@
 - **Development build #134 follow-up:** Fixed the missing `LauncherPreferences.h` import in `egl_bridge.m`, corrected the generic Modrinth/CurseForge API property type and document-picker delegate conformance, and switched to the current document-picker initializer. Also fixed mutable `options.txt` storage, string formatting for window dimensions, the declared `loadFromPath:` method, JNI clipboard pointer types, and several deprecated/availability-sensitive UIKit calls. A fresh CI build is required to confirm the complete set.
 - **EGL bridge build fix:** Imported `LauncherPreferences.h` so the EGL swap-interval bridge has a declaration for `getPrefBool`; this fixes the undeclared-function compiler error found in development build #134. The next CI build is required to reveal any subsequent errors.
-## Frame Generation (MetalFX) — Development Progress
+## Project Progress — NEXA Development
 
-**Overall estimated progress: 10% complete · 90% remaining**
+> **Estimated project completion: 66% · Estimated remaining work: 34%**
+>
+> This is a weighted engineering estimate for the currently documented NEXA development scope, not an official release-readiness score. Percentages are based on implemented code and recorded device checks. Features that compile but have not been tested on a physical device are not counted as fully verified. The estimate will change as the scope and test results change.
 
-This is an engineering estimate for the Frame Generation feature only, not a measurement of FPS improvement or overall Amethyst development. The percentages are planning estimates and will change as implementation and device tests are completed.
+### Overall progress by system
 
-### What is implemented
+| System | Estimated completion | Remaining | Current state |
+|---|---:|---:|---|
+| NEXA interface and navigation | 90% | 10% | Main redesign implemented; final layout and accessibility checks remain |
+| Versions, profiles, and accounts | 85% | 15% | Search, profile-specific settings, account handling; broader regression testing remains |
+| Java runtime and Minecraft launching | 75% | 25% | Core launch path and runtime setup exist; newer-version compatibility gaps remain |
+| Renderer integration and frame pacing | 60% | 40% | OpenGL/Vulkan paths and VSync controls; renderer-specific stability and integration remain |
+| Mods, resource packs, and shaders | 75% | 25% | Browsing, installed-content management, and import paths exist; device validation remains |
+| Modpack browser and installation | 60% | 40% | Modrinth/CurseForge flows and archive handling added; loader automation and testing remain |
+| Touch, keyboard, mouse, and controller input | 80% | 20% | Custom controls and input features restored; outstanding input bugs remain |
+| File import and low-memory handling | 65% | 35% | Coordinated background copy implemented; low-memory device testing remains |
+| Compatibility and stability | 45% | 55% | Several compatibility fixes landed; known renderer and input issues remain |
+| MetalFX Frame Generation | 10% | 90% | Runtime capability probe only; no generated frames yet |
+| CI, device testing, and release readiness | 35% | 65% | Repeated build fixes and some device checks; clean build and full regression pass remain |
+| Documentation and project tracking | 65% | 35% | README and Changelog maintained; progress and release details need ongoing updates |
 
-- **MetalFX framework integration — initial setup:** linked the Metal and MetalFX frameworks in the native target.
-- **Runtime capability probe:** added `FrameGenerationSupport.h/.m`. On iOS 18 or later it obtains the default Metal device and calls `[MTLFXFrameInterpolatorDescriptor supportsDevice:]`.
-- **Startup diagnostics:** the game surface logs the Metal device name and whether MetalFX frame interpolation is reported as supported. It logs a clear message when no Metal device is available or the OS version is too old.
-- **A14 investigation:** the iPad 10th generation uses an A14 GPU. Its Apple GPU family information makes MetalFX worth testing, but the runtime probe on the actual iPad is the deciding check.
+The weighted estimate uses the work areas above as the current project scope. It is a planning aid, not a claim that 66% of every source file or every possible feature is complete.
 
-### What is not implemented yet
+### Completed or implemented
 
-- **Connect the Minecraft renderer to MetalFX:** the game currently renders through the existing Vulkan/MoltenVK or OpenGL paths. The probe does not intercept or copy the game's rendered frames.
-- **Provide frame-interpolation inputs:** acquire compatible color frames and the required motion/depth information, or determine a supported fallback if the current renderer cannot provide them.
-- **Create and configure the interpolator:** build the MetalFX frame-interpolator descriptor and resources using dimensions, pixel formats, timing, and device capabilities supported by the target.
-- **GPU synchronization and resource lifetime:** coordinate Vulkan/OpenGL and Metal work safely, avoid CPU readbacks where possible, manage textures and command buffers, and handle resize/background/device-loss cases.
-- **Present generated frames:** integrate generated output into the display path without breaking the existing renderer, VSync, touch input, or frame pacing.
-- **Frame multiplier controls:** no working x2, x3, or x4 mode exists yet. These modes require separate design and testing; they are not guaranteed to be supported or beneficial.
-- **Performance and quality validation:** measure real FPS, frame time, latency, memory use, heat, visual artifacts, and stability on the A14 iPad. A generated-frame counter must be distinguished from the game's real render FPS.
-- **User settings and fallback:** no Frame Generation settings UI, automatic capability fallback, or safe enable/disable switch has been added yet.
+#### NEXA interface
+- Rebuilt the launcher Home dashboard with the NEXA dark cosmic visual style and opaque, flat surfaces instead of Liquid Glass.
+- Reorganized primary navigation into Home, Versions, and Settings.
+- Added the Minecraft banner, selected profile information, Java/runtime/renderer/RAM status, Play action, and Mods/Resource Packs/Shaders/News cards.
+- Added the account/profile switcher in the main content header and sidebar footer shortcuts for GitHub, Discord, and Changelog.
+- Added responsive iPad split-layout handling, sidebar sizing, and content-width adaptation.
+- Added searchable profile/version selection and NEXA-styled version cards.
+- Added profile-specific Java version, renderer, and memory settings through the Home shortcut.
+- Replaced system action sheets with a searchable NEXA selection panel and improved contrast/readability.
 
-### Progress breakdown
+#### Accounts, profiles, and launching
+- Restored account duplicate detection using Minecraft profile identifiers and safe account-file renaming when usernames change.
+- Added validation of the selected profile before launching.
+- Restored renderer preference validation and fallback handling before launch.
+- Restored runtime classpath merging for Fabric, Quilt, Forge, and derived profiles.
+- Added the missing Minecraft `text2speech` runtime dependency to the launch classpath.
+- Restored the Java runtime management and profile editing paths.
 
-| Work area | Status | Estimated share of total work |
-|---|---|---:|
-| Metal / MetalFX framework setup | Implemented | 3% |
-| Runtime support probe and startup logging | Implemented | 7% |
-| Capture and connect Minecraft renderer frames | Not started | 20% |
-| Motion/depth data and interpolation inputs | Not started | 15% |
-| Interpolator resources and GPU synchronization | Not started | 15% |
-| Generated-frame presentation and frame pacing | Not started | 15% |
-| x2 mode, settings, and safe fallback | Not started | 10% |
-| FPS/latency/memory/thermal testing and tuning | Not started | 15% |
-| **Total** | **10% implemented · 90% remaining** | **100%** |
+#### Renderer and performance controls
+- Restored OpenGL and Vulkan renderer paths and Vulkan driver environment setup.
+- Added/retained renderer options for MobileGL, MoltenVK, and the Misg Rendered/Kosmic Krisp choice in settings.
+- Added VSync and frame-rate settings, including OpenGL swap-interval handling and Vulkan-side presentation configuration.
+- Confirmed the FPS counter works on-device with both Vulkan and OpenGL.
+- Restored conservative A14-and-older Zink threading defaults, while keeping the preference user-overridable.
+- Documented that iOS/Metal presentation synchronization cannot be disabled through the unavailable macOS-only `CAMetalLayer.displaySyncEnabled` property.
 
-The percentages are approximate work estimates, not test results. The implemented 10% means only the framework setup and capability probe are present; it does **not** mean Frame Generation is already producing extra frames.
+#### Mods, resource packs, shaders, and modpacks
+- Restored Modrinth mod browsing, filters, downloads, and installed-mod handling.
+- Fixed first-open profile filter initialization and made optional installed-version inspection failures non-fatal.
+- Fixed a Modrinth version-details crash caused by an invalid mutable-array index and added handling for missing optional file metadata.
+- Restored Installed views for resource packs and shaders, including listing, search, refresh, and removal for the selected profile.
+- Added local `.jar` mod import and `.zip` resource-pack/shader-pack import.
+- Added Modrinth and CurseForge provider switching for modpacks.
+- Added CurseForge modpack version lookup and archive download routing.
+- Added local `.mrpack` and CurseForge `.zip` modpack archive import.
+- Added manifest processing, required-file downloads, override extraction, profile creation, and download-progress handling.
+- Added archive path validation to prevent unsafe ZIP extraction paths.
+- Moved modpack archive parsing and CurseForge lookups off the main thread.
+- Added sanitization for imported instance folder names and corrected profile directory mapping.
 
-### Current test status and next steps
+#### Touch and external input
+- Restored custom-control editing, long-press actions, duplicate/delete controls, and control layout handling.
+- Restored FPS and scroll-control button identifiers and FPS text formatting.
+- Restored reverse-scroll configuration and two-finger scroll delta handling.
+- Restored external mouse handling and virtual cursor behavior.
+- Restored cursor styling, color/image options, outline rendering, and outline corner-roundness preference.
+- Restored keyboard, controller, and gyroscope input integration paths.
 
-1. Build the current branch and fix any compile/link errors.
-2. Install the resulting IPA on the iPad 10th generation.
-3. Open Minecraft and inspect `latestlog.txt` for `[FrameGen]` lines. Record the Metal device name and the runtime support result.
-4. If the device reports support, prototype a standalone MetalFX interpolation path before connecting it to Minecraft.
-5. Investigate how to obtain compatible renderer textures and motion/depth inputs from the active Vulkan/MoltenVK or OpenGL path.
-6. Integrate presentation behind an experimental setting, with the original rendering path available as a fallback.
-7. Test x2 first and only investigate x3/x4 if the hardware, API, latency, and performance results justify it.
+#### File handling and low-memory improvements
+- Changed local content importing to use security-scoped document-provider URLs without an additional picker-managed copy.
+- Added coordinated file access for provider-backed documents.
+- Moved file copying to a utility background queue and processes selected files one at a time inside autorelease pools.
+- Added import progress/button-state handling, installed-content refresh, and partial-failure reporting.
+- This approach is intended to reduce peak memory use and UI blocking; it has not yet been confirmed by a dedicated low-memory iPad test.
 
-**Current limitation:** no generated frames are being inserted into Minecraft's presentation path. Do not expect an FPS increase from Frame Generation in the current build.
+#### Build and source corrections
+- Fixed the missing custom-control editor property declaration.
+- Restored launcher font import state, font registration, and refreshing of existing launcher views; linked CoreText.
+- Fixed the Vulkan bridge's iOS SDK compile errors and removed the unavailable macOS-only Metal layer property.
+- Fixed the EGL bridge's missing launcher-preference declaration.
+- Corrected modpack provider declarations, abstract provider method implementations, and document-picker type handling.
+- Fixed Minecraft options mutability/string handling, a missing `loadFromPath:` implementation, JNI clipboard pointer types, and several UIKit API availability issues.
+- Added the MetalFX runtime capability probe and linked Metal/MetalFX frameworks.
 
-**Latest CI check at the time of this README update:** [Development build #157](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/runs/47613127450) — in_progress (result not yet available). A successful CI build still needs an on-device support check and does not by itself prove Frame Generation works.
- 
+### In progress or partially complete
+
+- **Build verification:** Recent compiler errors have been addressed in source, but each correction needs a clean CI build. A successful compile does not replace an install-and-launch test.
+- **Modpack completion:** Modrinth and CurseForge archive flows have substantial implementation, but Forge/NeoForge loader automation and full installation testing are not complete.
+- **Local importing:** Background, coordinated, security-scoped copying is implemented; large-file and low-memory tests on the target iPad remain.
+- **Renderer integration:** Renderer choices and launch setup exist, but the Misg Rendered option must not be treated as a completed, independently implemented renderer unless its actual rendering backend is present and validated.
+- **Frame Generation:** Only MetalFX runtime capability detection and logging are implemented. No interpolated frames are currently generated or presented.
+- **Compatibility:** Newer Minecraft/LWJGL combinations, renderer-specific behavior, and device-specific input need more coverage.
+- **Release preparation:** A clean build, IPA artifact verification, install test, and end-to-end regression pass are still required.
+
+### Known issues and unfinished work
+
+| Area | Remaining issue or work |
+|---|---|
+| Minecraft 26.3+ / LWJGL | Matching LWJGL 3.4.3 JARs and native iOS libraries are not yet available in the current runtime manifests; newer-version compatibility is incomplete |
+| MobileGlues + Sodium | Some combinations can freeze the displayed frame after entering a world while audio continues |
+| Vulkan | Chunk-loading crash/lag has been reported (exit code 8); root cause and fix are not confirmed |
+| Shader settings | A previous shader-settings crash was reported with exit code 6; needs a reproducible test and diagnosis |
+| Misg Rendered | A renderer selection exists, but a complete dedicated renderer implementation must not be claimed until the actual backend is integrated and tested |
+| Frame Generation | No frame interpolation pipeline, renderer texture handoff, motion/depth input, generated-frame presentation, or x2–x4 mode |
+| External mouse | Pointer movement can occasionally stop responding |
+| External keyboard | Left Shift can remain logically pressed after leaving inventory/chest interactions |
+| Low-memory imports | Must be tested with large files and memory pressure on the iPad 10th generation |
+| Font import | OTF import and font registration need further device verification |
+| Light mode | Import button contrast/appearance needs verification and correction |
+| CurseForge | API-key configuration and provider requests need end-to-end verification; earlier API access failures mean this must not be assumed to work for every key/account |
+| Forge / NeoForge modpacks | Automated loader installation and complete launch verification remain unfinished |
+| Modpack management | Installed modpack listing, update/removal, and profile lifecycle need end-to-end review |
+| iPadOS versions | UIKit availability and layout behavior need testing across supported iOS/iPadOS versions |
+| Release | No release should be considered ready until CI succeeds, an IPA artifact is present, and the IPA launches on a physical device |
+
+### MetalFX Frame Generation — detailed progress
+
+**Estimated completion: 10% · Remaining: 90%**
+
+Implemented:
+- Linked Metal and MetalFX frameworks in the native target.
+- Added `FrameGenerationSupport.h/.m`.
+- Added an iOS 18+ runtime check using `MTLFXFrameInterpolatorDescriptor supportsDevice:`.
+- Added startup logging for the Metal device name and runtime support result.
+
+Not implemented:
+- Capturing or sharing Minecraft renderer output with MetalFX.
+- Supplying compatible color, motion, and depth inputs.
+- Creating and configuring interpolation resources for the actual render dimensions and formats.
+- Synchronizing Vulkan/MoltenVK or OpenGL work with Metal without costly CPU readbacks.
+- Presenting generated frames in the game display path.
+- Frame pacing, latency handling, resize handling, and fallback behavior.
+- User-facing settings and x2, x3, or x4 modes.
+- Real-device quality, FPS, latency, memory, and thermal testing.
+
+The A14 GPU family information makes this worth testing, but the runtime capability result on the iPad is authoritative. The capability probe alone does not increase Minecraft FPS.
+
+### CI and device verification
+
+- Latest tracked development workflow: [Build #158](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/runs/47613232513) — **in_progress (no final result yet)**.
+- The preceding Frame Generation workflow #157 was cancelled when a newer commit triggered another run; it was not a successful build.
+- A CI success only confirms the configured build workflow. It does not prove Minecraft launches, a renderer works, or Frame Generation functions.
+- Device testing should record the complete `latestlog.txt`, Minecraft version, loader/mod list, selected renderer, and the exact action that caused a failure.
+
+### Definition of done for the current development scope
+
+The project should not be marked release-ready until all of these are true:
+
+1. The development workflow completes successfully on the current branch.
+2. The workflow produces a downloadable IPA artifact and the artifact is verified.
+3. The IPA installs and opens on the iPad 10th generation.
+4. Microsoft sign-in, profile selection, Java runtime selection, and Minecraft launch are tested.
+5. Vanilla and supported Fabric/Forge/NeoForge paths are tested separately.
+6. Mod, resource-pack, shader-pack, and modpack import/install flows are tested, including large files and low-memory conditions.
+7. OpenGL, Vulkan, VSync, FPS reporting, touch controls, external keyboard, and external mouse are regression-tested.
+8. Known crashes and freezes are either fixed or clearly documented with reproducible conditions.
+9. README and Changelog match the actual state of the code and tested build.
+
 ## Recent fixes and improvements
 
 - **NEXA preference UI:** Replaced system option action sheets with a searchable selection panel, applied an opaque dark theme with readable text, and aligned displayed option names with their saved values.
@@ -157,7 +268,7 @@ Amethyst makes use of **just-in-time compilation**, or JIT, to provide usable sp
 
 ### Current development build status
 
-The latest iOS build attempt exposed missing declarations in the modpack provider switcher. The `CurseForgeAPI` header import and the `curseForgeSelected` property declaration have been added; a fresh GitHub Actions build is required to verify the correction.
+The latest tracked development workflow is [Build #158](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/runs/47613232513) and is currently **in_progress**. Earlier build #157 was cancelled when a newer commit superseded it. The latest source includes fixes for the provider declarations, EGL/Vulkan bridge issues, UIKit availability, Minecraft option handling, and file-picker types. Wait for the current workflow result before treating the branch as build-verified.
 
 ### Local content import and low-memory handling
 
