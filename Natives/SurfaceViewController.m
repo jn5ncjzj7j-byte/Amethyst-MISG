@@ -13,6 +13,7 @@
 #import "input/KeyboardInput.h"
 
 #import "JavaLauncher.h"
+#import "FrameGenerationSupport.h"
 #import "LauncherPreferences.h"
 #import "MinecraftResourceUtils.h"
 #import "PLProfiles.h"
@@ -215,6 +216,7 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
 - (void)viewDidLoad
 {
     [super viewDidLoad];
+    [FrameGenerationSupport logDeviceSupport];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(mouseCursorAppearanceDidChange:) name:@"AmethystMouseCursorAppearanceDidChange" object:nil];
     isControlModifiable = NO;
     self.isMacCatalystApp = NSProcessInfo.processInfo.isMacCatalystApp;
