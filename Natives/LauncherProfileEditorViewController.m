@@ -199,16 +199,12 @@
 
 @end
 
-@interface LauncherProfileEditorViewController()<UIPickerViewDataSource, UIPickerViewDelegate>
+@interface LauncherProfileEditorViewController()
 @property(nonatomic) NSString* oldName;
 @property(nonatomic) NSString *initialAutoGameDir;
 
 @property(nonatomic) NSArray<NSDictionary *> *versionList;
 @property(nonatomic) PickTextField* versionTextField;
-@property(nonatomic) UISegmentedControl* versionTypeControl;
-@property(nonatomic) UIPickerView* versionPickerView;
-@property(nonatomic) UIToolbar* versionPickerToolbar;
-@property(nonatomic) int versionSelectedAt;
 @end
 
 @implementation LauncherProfileEditorViewController
@@ -263,8 +259,6 @@
     NSArray *ramKeys = @[@"auto", @"512", @"768", @"1024", @"1280", @"1536", @"1792", @"2048", @"2304", @"2560"];
     NSArray *ramNames = @[@"Auto", @"512 MB", @"768 MB", @"1024 MB", @"1280 MB", @"1536 MB", @"1792 MB", @"2048 MB", @"2304 MB", @"2560 MB"];
 
-    // Setup version picker
-    [self setupVersionPicker];
     id typeVersionPicker = ^void(UITableViewCell *cell, NSString *section, NSString *key, NSDictionary *item){
         self.typeTextField(cell, section, key, item);
         PickTextField *textField = (id)cell.accessoryView;
@@ -272,23 +266,6 @@
         textField.inputAccessoryView = nil;
         textField.inputView = [UIView new];
         [textField addTarget:weakSelf action:@selector(openNEXAVersionPicker:) forControlEvents:UIControlEventEditingDidBegin];
-        // Auto pick version type
-        if (self.versionList) return;
-        if ([MinecraftResourceUtils findVersion:textField.text inList:localVersionList]) {
-            self.versionTypeControl.selectedSegmentIndex = 0;
-        } else {
-            NSDictionary *selected = (id)[MinecraftResourceUtils findVersion:textField.text inList:remoteVersionList];
-            if (selected) {
-                NSArray *types = @[@"installed", @"release", @"snapshot", @"old_beta", @"old_alpha"];
-                NSString *type = selected[@"type"];
-                self.versionTypeControl.selectedSegmentIndex = [types indexOfObject:type];
-            } else {
-                // Version not found
-                self.versionTypeControl.selectedSegmentIndex = 0;
-            }
-        }
-        self.versionSelectedAt = -1;
-        [self changeVersionType:nil];
     };
 
     self.prefContents = @[
@@ -430,8 +407,24 @@
 
 #pragma mark Version picker
 
+- (void)refreshInstalledMinecraftVersions {
+    NSString *versionsPath = [@(getenv("GAME_DIR")) stringByAppendingPathComponent:@"versions"];
+    NSArray<NSString *> *entries = [NSFileManager.defaultManager contentsOfDirectoryAtPath:versionsPath error:nil] ?: @[];
+    NSMutableArray *installed = [NSMutableArray arrayWithCapacity:entries.count];
+    for (NSString *identifier in entries) {
+        NSString *directory = [versionsPath stringByAppendingPathComponent:identifier];
+        BOOL isDirectory = NO;
+        if (![NSFileManager.defaultManager fileExistsAtPath:directory isDirectory:&isDirectory] || !isDirectory) continue;
+        NSString *metadataPath = [[directory stringByAppendingPathComponent:identifier] stringByAppendingPathExtension:@"json"];
+        if (![NSFileManager.defaultManager fileExistsAtPath:metadataPath]) continue;
+        [installed addObject:@{@"id": identifier, @"type": @"custom"}];
+    }
+    localVersionList = installed;
+}
+
 - (void)openNEXAVersionPicker:(UITextField *)sender {
     [sender resignFirstResponder];
+    [self refreshInstalledMinecraftVersions];
     NEXAMinecraftVersionPickerController *picker = [[NEXAMinecraftVersionPickerController alloc] initWithCurrentVersion:sender.text selectionHandler:^(NSString *version) {
         sender.text = version;
         [self textFieldDidEndEditing:sender];
@@ -442,96 +435,5 @@
     [self presentViewController:navigation animated:YES completion:nil];
 }
 
-- (void)setupVersionPicker {
-    self.versionPickerView = [[UIPickerView alloc] init];
-    self.versionPickerView.delegate = self;
-    self.versionPickerView.dataSource = self;
-    self.versionPickerToolbar = [[UIToolbar alloc] initWithFrame:CGRectMake(0, 0, 390, 44.0)];
-    self.versionTypeControl = [[UISegmentedControl alloc] initWithItems:@[
-        localize(@"Installed", nil),
-        localize(@"Releases", nil),
-        localize(@"Snapshot", nil),
-        localize(@"Old-beta", nil),
-        localize(@"Old-alpha", nil)
-    ]];
-    self.versionTypeControl.frame = CGRectMake(0, 0, 390, 44.0);
-    self.versionTypeControl.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    [self.versionTypeControl addTarget:self action:@selector(changeVersionType:) forControlEvents:UIControlEventValueChanged];
-    // here we go some random private apis I found
-    [[self.versionTypeControl _uiktest_labelsWithState:0] makeObjectsPerformSelector:@selector(setNumberOfLines:) withObject:nil];
-    [self.versionPickerToolbar addSubview:self.versionTypeControl];
-}
-
-- (void)pickerView:(UIPickerView *)pickerView didSelectRow:(NSInteger)row inComponent:(NSInteger)component {
-    if (self.versionList.count == 0) {
-        self.versionTextField.text = @"";
-        return;
-    }
-    self.versionSelectedAt = row;
-    self.versionTextField.text = [self pickerView:pickerView titleForRow:row forComponent:component];
-}
-
-- (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)thePickerView {
-    return 1;
-}
-
-- (NSInteger)pickerView:(UIPickerView *)pickerView numberOfRowsInComponent:(NSInteger)component {
-    return self.versionList.count;
-}
-
-- (NSString *)pickerView:(UIPickerView *)pickerView titleForRow:(NSInteger)row forComponent:(NSInteger)component {
-    if (self.versionList.count <= row) return nil;
-    NSObject *object = self.versionList[row];
-    if ([object isKindOfClass:[NSString class]]) {
-        return (NSString*) object;
-    } else {
-        return [object valueForKey:@"id"];
-    }
-}
-
-- (void)versionClosePicker {
-    [self.versionTextField endEditing:YES];
-    [self pickerView:self.versionPickerView didSelectRow:[self.versionPickerView selectedRowInComponent:0] inComponent:0];
-}
-
-- (void)changeVersionType:(UISegmentedControl *)sender {
-    NSArray *newVersionList = self.versionList;
-    if (sender || !self.versionList) {
-        if (self.versionTypeControl.selectedSegmentIndex == 0) {
-            // installed
-            newVersionList = localVersionList;
-        } else {
-            NSString *type = @[@"installed", @"release", @"snapshot", @"old_beta", @"old_alpha"][self.versionTypeControl.selectedSegmentIndex];
-            newVersionList = [remoteVersionList filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"(type == %@)", type]];
-        }
-    }
-
-    if (self.versionSelectedAt == -1) {
-        NSDictionary *selected = (id)[MinecraftResourceUtils findVersion:self.versionTextField.text inList:newVersionList];
-        self.versionSelectedAt = [newVersionList indexOfObject:selected];
-    } else {
-        // Find the most matching version for this type
-        NSObject *lastSelected = nil; 
-        if (self.versionList.count > self.versionSelectedAt) {
-            lastSelected = self.versionList[self.versionSelectedAt];
-        }
-        if (lastSelected != nil) {
-            NSObject *nearest = [MinecraftResourceUtils findNearestVersion:lastSelected expectedType:self.versionTypeControl.selectedSegmentIndex];
-            if (nearest != nil) {
-                self.versionSelectedAt = [newVersionList indexOfObject:(id)nearest];
-            }
-        }
-        lastSelected = nil;
-        // Get back the currently selected in case none matching version found
-        self.versionSelectedAt = MIN(abs(self.versionSelectedAt), newVersionList.count - 1);
-    }
-
-    self.versionList = newVersionList;
-    [self.versionPickerView reloadAllComponents];
-    if (self.versionSelectedAt != -1) {
-        [self.versionPickerView selectRow:self.versionSelectedAt inComponent:0 animated:NO];
-        [self pickerView:self.versionPickerView didSelectRow:self.versionSelectedAt inComponent:0];
-    }
-}
 
 @end
