@@ -11,6 +11,8 @@
 @interface AccountListViewController()<ASWebAuthenticationPresentationContextProviding>
 
 @property(nonatomic, strong) NSMutableArray *accountList;
+@property(nonatomic, strong) NSArray *visibleAccountList;
+@property(nonatomic) UITextField *nexaSearchField;
 @property(nonatomic) ASWebAuthenticationSession *authVC;
 
 @end
@@ -19,9 +21,13 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.tableView.backgroundColor = UIColor.secondarySystemBackgroundColor;
-    self.tableView.separatorColor = UIColor.separatorColor;
-    self.view.backgroundColor = UIColor.secondarySystemBackgroundColor;
+    UIColor *background = [UIColor colorWithRed:7.0/255.0 green:8.0/255.0 blue:19.0/255.0 alpha:1.0];
+    self.tableView.backgroundColor = background;
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tableView.separatorColor = UIColor.clearColor;
+    self.view.backgroundColor = background;
+    self.tableView.rowHeight = 82;
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
 
     if (self.accountList == nil) {
         self.accountList = [NSMutableArray array];
@@ -68,12 +74,51 @@
         [self.accountList addObject:account];
     }
 
-    [self.tableView setSeparatorStyle:UITableViewCellSeparatorStyleSingleLine];
+    self.visibleAccountList = self.accountList.copy;
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.tableView.bounds.size.width, 78)];
+    self.nexaSearchField = [[UITextField alloc] initWithFrame:CGRectMake(16, 14, MAX(0, CGRectGetWidth(header.bounds) - 32), 48)];
+    self.nexaSearchField.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    self.nexaSearchField.placeholder = @"Search accounts...";
+    self.nexaSearchField.textColor = UIColor.whiteColor;
+    self.nexaSearchField.tintColor = [UIColor colorWithRed:190.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
+    self.nexaSearchField.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    self.nexaSearchField.autocorrectionType = UITextAutocorrectionTypeNo;
+    self.nexaSearchField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    self.nexaSearchField.clearButtonMode = UITextFieldViewModeWhileEditing;
+    self.nexaSearchField.backgroundColor = [UIColor colorWithRed:19.0/255.0 green:17.0/255.0 blue:38.0/255.0 alpha:1.0];
+    self.nexaSearchField.layer.cornerRadius = 12;
+    self.nexaSearchField.layer.borderWidth = 1;
+    self.nexaSearchField.layer.borderColor = [UIColor colorWithRed:65.0/255.0 green:51.0/255.0 blue:102.0/255.0 alpha:1.0].CGColor;
+    UIView *searchInset = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 42, 48)];
+    UIImageView *searchIcon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"magnifyingglass"]];
+    searchIcon.tintColor = [UIColor colorWithRed:174.0/255.0 green:137.0/255.0 blue:235.0/255.0 alpha:1.0];
+    searchIcon.frame = CGRectMake(14, 15, 18, 18);
+    [searchInset addSubview:searchIcon];
+    self.nexaSearchField.leftView = searchInset;
+    self.nexaSearchField.leftViewMode = UITextFieldViewModeAlways;
+    [self.nexaSearchField addTarget:self action:@selector(filterAccounts:) forControlEvents:UIControlEventEditingChanged];
+    [header addSubview:self.nexaSearchField];
+    self.tableView.tableHeaderView = header;
+}
+
+- (void)filterAccounts:(UITextField *)sender {
+    NSString *query = sender.text.lowercaseString ?: @"";
+    if (!query.length) {
+        self.visibleAccountList = self.accountList.copy;
+    } else {
+        NSPredicate *predicate = [NSPredicate predicateWithBlock:^BOOL(NSDictionary *account, NSDictionary *bindings) {
+            NSString *username = [account[@"username"] isKindOfClass:NSString.class] ? account[@"username"] : @"";
+            NSString *gamertag = [account[@"xboxGamertag"] isKindOfClass:NSString.class] ? account[@"xboxGamertag"] : @"";
+            return [username.lowercaseString containsString:query] || [gamertag.lowercaseString containsString:query];
+        }];
+        self.visibleAccountList = [self.accountList filteredArrayUsingPredicate:predicate];
+    }
+    [self.tableView reloadData];
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
 {
-    return self.accountList.count + 1;
+    return self.visibleAccountList.count + 1;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
@@ -84,16 +129,29 @@
         cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell"];
     }
 
-    if (indexPath.row == self.accountList.count) {
-        cell.imageView.image = [UIImage imageNamed:@"IconAdd"];
+    if (indexPath.row == self.visibleAccountList.count) {
+        cell.imageView.image = [UIImage systemImageNamed:@"plus.circle.fill"];
+        cell.imageView.tintColor = [UIColor colorWithRed:191.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
         cell.textLabel.text = localize(@"login.option.add", nil);
+        cell.textLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+        cell.detailTextLabel.text = @"Microsoft or local account";
         cell.textLabel.textColor = UIColor.labelColor;
-        cell.backgroundColor = UIColor.secondarySystemBackgroundColor;
-        cell.contentView.backgroundColor = UIColor.secondarySystemBackgroundColor;
+        cell.backgroundColor = UIColor.clearColor;
+        cell.contentView.backgroundColor = UIColor.clearColor;
+        UIView *addCard = [[UIView alloc] initWithFrame:CGRectInset(cell.bounds, 14, 5)];
+        addCard.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        addCard.backgroundColor = [UIColor colorWithRed:23.0/255.0 green:19.0/255.0 blue:43.0/255.0 alpha:1.0];
+        addCard.layer.cornerRadius = 14;
+        addCard.layer.borderWidth = 1;
+        addCard.layer.borderColor = [UIColor colorWithRed:102.0/255.0 green:73.0/255.0 blue:151.0/255.0 alpha:1.0].CGColor;
+        cell.backgroundView = addCard;
+        cell.textLabel.textColor = UIColor.whiteColor;
+        cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.72 alpha:1.0];
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         return cell;
     }
 
-    NSDictionary *selected = self.accountList[indexPath.row];
+    NSDictionary *selected = self.visibleAccountList[indexPath.row];
     // By default, display the saved username
     cell.textLabel.text = selected[@"username"];
     if ([selected[@"username"] hasPrefix:@"Demo."]) {
@@ -107,10 +165,21 @@
         cell.detailTextLabel.text = selected[@"xboxGamertag"];
     }
 
-    cell.backgroundColor = UIColor.secondarySystemBackgroundColor;
-    cell.contentView.backgroundColor = UIColor.secondarySystemBackgroundColor;
-    cell.textLabel.textColor = UIColor.labelColor;
-    cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
+    cell.backgroundColor = UIColor.clearColor;
+    cell.contentView.backgroundColor = UIColor.clearColor;
+    cell.textLabel.textColor = UIColor.whiteColor;
+    cell.textLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.70 alpha:1.0];
+    cell.detailTextLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    UIView *accountCard = [[UIView alloc] initWithFrame:CGRectInset(cell.bounds, 14, 5)];
+    accountCard.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    accountCard.backgroundColor = [UIColor colorWithRed:17.0/255.0 green:16.0/255.0 blue:34.0/255.0 alpha:1.0];
+    accountCard.layer.cornerRadius = 14;
+    accountCard.layer.borderWidth = 1;
+    accountCard.layer.borderColor = [UIColor colorWithRed:49.0/255.0 green:42.0/255.0 blue:73.0/255.0 alpha:1.0].CGColor;
+    cell.backgroundView = accountCard;
+    cell.tintColor = [UIColor colorWithRed:191.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
+    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     cell.imageView.contentMode = UIViewContentModeCenter;
     [cell.imageView setImageWithURL:[NSURL URLWithString:[selected[@"profilePicURL"] stringByReplacingOccurrencesOfString:@"\\/" withString:@"/"]] placeholderImage:[UIImage imageNamed:@"DefaultAccount"]];
 
@@ -121,7 +190,7 @@
     [tableView deselectRowAtIndexPath:indexPath animated:NO];
     UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:indexPath];
 
-    if (indexPath.row == self.accountList.count) {
+    if (indexPath.row == self.visibleAccountList.count) {
         [self actionAddAccount:cell];
         return;
     }
@@ -135,32 +204,35 @@
             [self callbackMicrosoftAuth:status success:success forCell:cell];
         });
     };
-    [[BaseAuthenticator loadSavedName:self.accountList[indexPath.row][@"username"]] refreshTokenWithCallback:callback];
+    [[BaseAuthenticator loadSavedName:self.visibleAccountList[indexPath.row][@"username"]] refreshTokenWithCallback:callback];
 }
 
 - (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)editingStyle forRowAtIndexPath:(NSIndexPath *)indexPath {
     if (editingStyle == UITableViewCellEditingStyleDelete) {
         // TODO: invalidate token
 
-        NSString *str = self.accountList[indexPath.row][@"username"];
+        NSString *str = self.visibleAccountList[indexPath.row][@"username"];
         NSFileManager *fm = [NSFileManager defaultManager];
         NSString *path = [NSString stringWithFormat:@"%s/accounts/%@.json", getenv("AME_HOME"), str];
         if (self.whenDelete != nil) {
             self.whenDelete(str);
         }
-        NSString *xuid = self.accountList[indexPath.row][@"xuid"];
+        NSString *xuid = self.visibleAccountList[indexPath.row][@"xuid"];
         if (xuid) {
             [MicrosoftAuthenticator clearTokenDataOfProfile:xuid];
         }
         [fm removeItemAtPath:path error:nil];
-        [self.accountList removeObjectAtIndex:indexPath.row];
-        [tableView deleteRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationFade];
+        [self.accountList removeObjectPassingTest:^BOOL(NSDictionary *account, NSUInteger idx, BOOL *stop) {
+            return [account[@"username"] isEqualToString:str];
+        }];
+        [self filterAccounts:self.nexaSearchField];
+        [tableView reloadData];
     }
 }
 
 - (UITableViewCellEditingStyle)tableView:(UITableView *)tableView editingStyleForRowAtIndexPath:(NSIndexPath *)indexPath
 {
-    if (indexPath.row == self.accountList.count) {
+    if (indexPath.row == self.visibleAccountList.count) {
         return UITableViewCellEditingStyleNone;
     } else {
         return UITableViewCellEditingStyleDelete;
