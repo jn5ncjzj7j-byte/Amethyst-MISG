@@ -2,6 +2,8 @@
 #import "ModpackAPI.h"
 
 @interface CurseForgeAPI : ModpackAPI
+- (void)loadDetailsOfMod:(NSMutableDictionary *)item;
+- (void)submitDownloadTasksFromArchive:(NSString *)packagePath downloader:(MinecraftResourceDownloadTask *)downloader toPath:(NSString *)destPath;
 + (BOOL)isConfigured;
 + (NSString *)apiKey;
 + (BOOL)setAPIKey:(NSString *)key error:(NSError **)error;
