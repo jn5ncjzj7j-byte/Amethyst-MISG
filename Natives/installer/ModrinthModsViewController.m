@@ -496,6 +496,7 @@ static NSString *MRCategorySymbol(NSString *category) {
 @property(nonatomic) NSError *installedError;
 @property(nonatomic) NSUInteger installedGeneration;
 @property(nonatomic) ModrinthModInstallation *installedOperation;
+@property(nonatomic) NSMutableSet<NSString *> *recentImportedFilenames;
 
 @end
 
@@ -536,6 +537,7 @@ static NSString *MRCategorySymbol(NSString *category) {
         NSFileManager *fileManager = NSFileManager.defaultManager;
         NSError *directoryError = nil;
         NSUInteger imported = 0;
+        NSMutableArray<NSString *> *importedFilenames = [NSMutableArray new];
         NSError *lastError = nil;
 
         if (![fileManager createDirectoryAtPath:destination withIntermediateDirectories:YES attributes:nil error:&directoryError]) {
@@ -552,6 +554,7 @@ static NSString *MRCategorySymbol(NSString *category) {
 
                     BOOL accessing = [source startAccessingSecurityScopedResource];
                     __block NSError *copyError = nil;
+                    __block NSString *importedFilename = nil;
                     NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
                     [coordinator coordinateReadingItemAtURL:source options:0 error:&copyError byAccessor:^(NSURL *readURL) {
                         NSString *filename = readURL.lastPathComponent;
@@ -567,11 +570,16 @@ static NSString *MRCategorySymbol(NSString *category) {
                         }
                         if (![fileManager copyItemAtURL:readURL toURL:[NSURL fileURLWithPath:target] error:&copyError]) {
                             [fileManager removeItemAtPath:target error:nil];
+                        } else {
+                            importedFilename = target.lastPathComponent;
                         }
                     }];
                     if (accessing) [source stopAccessingSecurityScopedResource];
                     if (copyError) lastError = copyError;
-                    else imported++;
+                    else if (importedFilename.length) {
+                        imported++;
+                        [importedFilenames addObject:importedFilename];
+                    }
                 }
             }
         }
@@ -583,8 +591,15 @@ static NSString *MRCategorySymbol(NSString *category) {
             self.navigationItem.rightBarButtonItem.enabled = YES;
             [self showImportResult:imported total:urls.count error:lastError];
             if ([contentType isEqual:@"mod"] && imported > 0) {
+                if (!self.recentImportedFilenames) self.recentImportedFilenames = [NSMutableSet new];
+                [self.recentImportedFilenames addObjectsFromArray:importedFilenames];
+                NSSet<NSString *> *highlighted = [NSSet setWithArray:importedFilenames];
                 self.providerToggle.selectedSegmentIndex = 2;
                 [self providerChanged:self.providerToggle];
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    [self.recentImportedFilenames minusSet:highlighted];
+                    if (self.isInstalledMode) [self.tableView reloadData];
+                });
             } else {
                 [self refreshInstalled:NO];
             }
@@ -825,10 +840,19 @@ static NSString *MRCategorySymbol(NSString *category) {
 }
 - (NSArray *)visibleInstalledEntries {
     NSString *query = self.searchBar.text ?: @"";
-    if (!query.length) return self.installedEntries ?: @[];
-    return [self.installedEntries filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *entry, NSDictionary *bindings) {
-        return [entry[@"filename"] localizedCaseInsensitiveContainsString:query] || [entry[@"project"][@"title"] localizedCaseInsensitiveContainsString:query];
-    }]];
+    NSArray *filtered = self.installedEntries ?: @[];
+    if (query.length) {
+        filtered = [filtered filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *entry, NSDictionary *bindings) {
+            return [entry[@"filename"] localizedCaseInsensitiveContainsString:query] || [entry[@"project"][@"title"] localizedCaseInsensitiveContainsString:query];
+        }]];
+    }
+    if (!self.recentImportedFilenames.count) return filtered;
+    return [filtered sortedArrayUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+        BOOL aRecent = [self.recentImportedFilenames containsObject:a[@"filename"]];
+        BOOL bRecent = [self.recentImportedFilenames containsObject:b[@"filename"]];
+        if (aRecent == bRecent) return NSOrderedSame;
+        return aRecent ? NSOrderedAscending : NSOrderedDescending;
+    }];
 }
 - (void)refreshInstalled:(BOOL)updates {
     NSUInteger generation = ++self.installedGeneration;
@@ -907,6 +931,8 @@ static NSString *MRCategorySymbol(NSString *category) {
     ModrinthModCell *mod = [tableView dequeueReusableCellWithIdentifier:@"installed-mod"];
     if (!mod) mod = [[ModrinthModCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"installed-mod"];
     [mod configureWithProject:@{@"title":cell.textLabel.text, @"author":summary, @"description":[NSString stringWithFormat:@"%@\n%@", update, entry[@"filename"]], @"imageUrl":entry[@"project"][@"imageUrl"] ?: @""}];
+    BOOL recentlyImported = [self.recentImportedFilenames containsObject:entry[@"filename"]];
+    mod.modTitleLabel.textColor = recentlyImported ? [UIColor colorWithRed:0.92 green:0.65 blue:0.12 alpha:1.0] : UIColor.labelColor;
     mod.accessibilityIdentifier = [@"installed-" stringByAppendingString:entry[@"filename"]];
     return mod;
 }
