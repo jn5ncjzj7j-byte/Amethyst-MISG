@@ -40,7 +40,7 @@ static NSString * const kFailureCountKey = @"pendingFailureCount";
         if (![manager fileExistsAtPath:path]) {
             [@"Amethyst GGTU Diagnostic Report\n" writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
         }
-        NSString *timestamp = [NSISO8601DateFormatter new].stringFromDate(NSDate.date);
+        NSString *timestamp = [[NSISO8601DateFormatter new] stringFromDate:NSDate.date];
         NSString *line = [NSString stringWithFormat:@"[%@] %@\n", timestamp, event];
         NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:path];
         if (!handle) return;
