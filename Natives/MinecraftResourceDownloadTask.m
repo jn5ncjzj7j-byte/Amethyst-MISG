@@ -42,7 +42,12 @@
     }
 
     NSString *name = altName ?: path.lastPathComponent;
-    NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:url]];
+    NSURL *downloadURL = [url isKindOfClass:NSString.class] ? [NSURL URLWithString:url] : nil;
+    if (!downloadURL.host.length || ![@[@"https", @"http"] containsObject:downloadURL.scheme.lowercaseString] || !path.length) {
+        [self finishDownloadWithErrorString:[NSString stringWithFormat:@"Invalid download URL or destination for %@", name ?: @"download"]];
+        return nil;
+    }
+    NSURLRequest *request = [NSURLRequest requestWithURL:downloadURL];
     __block NSProgress *progress;
     __block NSURLSessionDownloadTask *task = [self.manager downloadTaskWithRequest:request progress:nil
     destination:^NSURL * _Nonnull(NSURL * _Nonnull targetPath, NSURLResponse * _Nonnull response) {
@@ -309,14 +314,32 @@
 - (void)downloadModpackFromAPI:(ModpackAPI *)api detail:(NSDictionary *)modDetail atIndex:(NSUInteger)selectedVersion {
     [self prepareForDownload];
 
-    NSString *url = modDetail[@"versionUrls"][selectedVersion];
-    NSUInteger size = [modDetail[@"versionSizes"][selectedVersion] unsignedLongLongValue];
-    NSString *sha = modDetail[@"versionHashes"][selectedVersion];
-    NSString *name = [[modDetail[@"title"] lowercaseString] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-    name = [name stringByReplacingOccurrencesOfString:@" " withString:@"_"];
+    NSArray *urls = [modDetail[@"versionUrls"] isKindOfClass:NSArray.class] ? modDetail[@"versionUrls"] : @[];
+    NSArray *sizes = [modDetail[@"versionSizes"] isKindOfClass:NSArray.class] ? modDetail[@"versionSizes"] : @[];
+    NSArray *hashes = [modDetail[@"versionHashes"] isKindOfClass:NSArray.class] ? modDetail[@"versionHashes"] : @[];
+    if (selectedVersion >= urls.count || selectedVersion >= sizes.count || selectedVersion >= hashes.count) {
+        [self finishDownloadWithErrorString:@"The selected modpack version is incomplete. Reopen the modpack and choose another version."];
+        return;
+    }
+
+    NSString *url = [urls[selectedVersion] isKindOfClass:NSString.class] ? urls[selectedVersion] : nil;
+    NSNumber *sizeValue = [sizes[selectedVersion] isKindOfClass:NSNumber.class] ? sizes[selectedVersion] : nil;
+    NSString *sha = [hashes[selectedVersion] isKindOfClass:NSString.class] ? hashes[selectedVersion] : nil;
+    NSCharacterSet *hex = [NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF"];
+    NSURL *downloadURL = url.length ? [NSURL URLWithString:url] : nil;
+    if (![downloadURL.scheme.lowercaseString isEqual:@"https"] || !downloadURL.host.length || !sizeValue || sizeValue.unsignedLongLongValue == 0 || sha.length != 40 || [sha rangeOfCharacterFromSet:hex.invertedSet].location != NSNotFound) {
+        [self finishDownloadWithErrorString:@"The selected modpack version has invalid download information."];
+        return;
+    }
+
+    NSString *rawName = [modDetail[@"title"] isKindOfClass:NSString.class] ? [modDetail[@"title"] lowercaseString] : @"imported_modpack";
+    NSString *name = [rawName stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyz0123456789-_"] invertedSet];
+    name = [[name componentsSeparatedByCharactersInSet:invalid] componentsJoinedByString:@"_"];
+    if (!name.length) name = @"imported_modpack";
     NSString *packagePath = [NSTemporaryDirectory() stringByAppendingFormat:@"/%@.zip", name];
 
-    NSURLSessionDownloadTask *task = [self createDownloadTask:url size:size sha:sha altName:nil toPath:packagePath success:^{
+    NSURLSessionDownloadTask *task = [self createDownloadTask:url size:sizeValue.unsignedLongLongValue sha:sha altName:nil toPath:packagePath success:^{
         NSString *path = [NSString stringWithFormat:@"%s/modpack/%@", getenv("GAME_DIR"), name];
         [api downloader:self submitDownloadTasksFromPackage:packagePath toPath:path];
     }];
@@ -343,8 +366,10 @@
 - (void)finishDownloadWithErrorString:(NSString *)error {
     [self.progress cancel];
     [self.manager invalidateSessionCancelingTasks:YES resetSession:YES];
-    showDialog(localize(@"Error", nil), error);
-    self.handleError();
+    dispatch_async(dispatch_get_main_queue(), ^{
+        showDialog(localize(@"Error", nil), error);
+        if (self.handleError) self.handleError();
+    });
 }
 
 - (void)finishDownloadWithError:(NSError *)error file:(NSString *)file {
