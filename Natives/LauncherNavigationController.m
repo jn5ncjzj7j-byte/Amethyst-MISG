@@ -322,6 +322,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         if (index >= endpoints.count) {
             NSDebugLog(@"[VersionList] All Mojang version manifest endpoints failed");
             [(id)(self.buttonInstall ?: self.buttonInstallItem) setEnabled:YES];
+            tryEndpoint = nil;
             return;
         }
         AFHTTPSessionManager *manager = [AFHTTPSessionManager manager];
@@ -344,6 +345,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
             setPrefObject(@"internal.latest_version", latest);
             NSDebugLog(@"[VersionList] Loaded %lu Minecraft versions from %@", (unsigned long)remoteVersionList.count, endpoints[index]);
             [(id)(self.buttonInstall ?: self.buttonInstallItem) setEnabled:YES];
+            tryEndpoint = nil;
         } failure:^(NSURLSessionTask *operation, NSError *error) {
             NSDebugLog(@"[VersionList] %@ failed: %@", endpoints[index], error.localizedDescription);
             tryEndpoint(index + 1);
