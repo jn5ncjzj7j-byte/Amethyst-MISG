@@ -226,9 +226,14 @@ static NSNumber *CFLoader(NSDictionary *filters) {
         return;
     }
     NSArray *files = manifest[@"files"];
+    NSString *modsDirectory = [destPath stringByAppendingPathComponent:@"mods"];
+    if (![NSFileManager.defaultManager createDirectoryAtPath:modsDirectory withIntermediateDirectories:YES attributes:nil error:&error]) {
+        [downloader finishDownloadWithErrorString:error.localizedDescription];
+        return;
+    }
     downloader.progress.totalUnitCount = MAX(1, files.count);
     for (NSDictionary *entry in files) {
-        if (![entry isKindOfClass:NSDictionary.class] || ![entry[@"projectID"] isKindOfClass:NSNumber.class] || ![entry[@"fileID"] isKindOfClass:NSNumber.class]) continue;
+        if (![entry isKindOfClass:NSDictionary.class] || ![entry[@"projectID"] isKindOfClass:NSNumber.class] || ![entry[@"fileID"] isKindOfClass:NSNumber.class] || ([entry[@"required"] respondsToSelector:@selector(boolValue)] && ![entry[@"required"] boolValue])) continue;
         NSDictionary *response = [self getEndpoint:[NSString stringWithFormat:@"mods/%@/files/%@", entry[@"projectID"], entry[@"fileID"]] params:nil];
         NSDictionary *file = [response isKindOfClass:NSDictionary.class] ? response[@"data"] : nil;
         NSString *url = CFString(file[@"downloadUrl"]);
@@ -239,7 +244,7 @@ static NSNumber *CFLoader(NSDictionary *filters) {
         }
         NSString *sha = @"";
         for (NSDictionary *hash in [file[@"hashes"] isKindOfClass:NSArray.class] ? file[@"hashes"] : @[]) if ([hash[@"algo"] isEqual:@1]) sha = CFString(hash[@"value"]);
-        NSString *target = [destPath stringByAppendingPathComponent:filename];
+        NSString *target = [modsDirectory stringByAppendingPathComponent:filename];
         NSURLSessionDownloadTask *task = [downloader createDownloadTask:url size:[file[@"fileLength"] unsignedIntegerValue] sha:sha altName:nil toPath:target];
         if (task) [task resume];
     }
