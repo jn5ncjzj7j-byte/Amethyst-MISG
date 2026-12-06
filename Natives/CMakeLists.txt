@@ -175,6 +175,7 @@ add_executable(AngelAuraAmethyst
   MinecraftResourceDownloadTask.m
   MinecraftResourceUtils.m
   MobileGLConfig.m
+  FrameGenerationSupport.m
   PickTextField.m
   PLLogOutputView.m
   PLPickerView.m
@@ -215,6 +216,8 @@ target_link_libraries(AngelAuraAmethyst
   "-framework CoreMotion"
   "-framework CoreText"
   "-framework GameController"
+  "-framework Metal"
+  "-framework MetalFX"
   "-framework IOKit"
   "-framework QuartzCore"
   "-framework PhotosUI"
