@@ -1,7 +1,5 @@
-- **Automatic instance folders:** New and default-path profiles use separate `vanilla/`, `fabric/`, `quilt/`, `forge/`, or `neoforge/` folders named from the profile. Modpacks use `modpack/`; the profile Game Directory field remains editable for custom locations.
 
 <div align="center">
-- Fixed Installed content directory resolution for modpack profiles that use an absolute `gameDir`, and aligned import/install paths with the selected profile directory.
   <img src="Natives/Assets.xcassets/AppIcon-Light.appiconset/1024x1024.png" alt="Amethyst Nexa Icon" width="120" style="border-radius: 24px;">
 </div>
 <h1 align="center">Nexa</h1>
