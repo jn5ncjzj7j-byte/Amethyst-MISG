@@ -753,7 +753,7 @@
         [shortcut addTarget:self action:@selector(nexaShortcutTapped:) forControlEvents:UIControlEventTouchUpInside];
         [self.nexaFooterView addSubview:shortcut];
     }
-    [self.navigationController.view addSubview:self.nexaFooterView];
+    [self.view addSubview:self.nexaFooterView];
     [self updateNexaClock];
     self.clockTimer = [NSTimer scheduledTimerWithTimeInterval:30 target:self selector:@selector(updateNexaClock) userInfo:nil repeats:YES];
 
@@ -853,20 +853,21 @@
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     CGFloat footerHeight = 178;
-    CGFloat footerBottom = CGRectGetMaxY(self.navigationController.view.bounds) - self.navigationController.view.safeAreaInsets.bottom;
-    if (!self.navigationController.isToolbarHidden) footerBottom = MIN(footerBottom, CGRectGetMinY(self.navigationController.toolbar.frame));
-    self.nexaFooterView.frame = CGRectMake(0, footerBottom - footerHeight, self.navigationController.view.bounds.size.width, footerHeight);
-    self.clockLabel.frame = CGRectMake(22, 8, self.nexaFooterView.bounds.size.width - 44, 28);
-    self.dateLabel.frame = CGRectMake(22, 36, self.nexaFooterView.bounds.size.width - 44, 18);
-    CGFloat buttonWidth = 54;
-    CGFloat buttonGap = 12;
+    CGFloat sidebarWidth = CGRectGetWidth(self.view.bounds);
+    CGFloat footerBottom = CGRectGetHeight(self.view.bounds) - self.view.safeAreaInsets.bottom;
+    self.nexaFooterView.frame = CGRectMake(0, footerBottom - footerHeight, sidebarWidth, footerHeight);
+    self.clockLabel.frame = CGRectMake(22, 8, MAX(0, sidebarWidth - 44), 28);
+    self.dateLabel.frame = CGRectMake(22, 36, MAX(0, sidebarWidth - 44), 18);
+    CGFloat buttonGap = 10;
+    CGFloat buttonWidth = MIN(54, MAX(42, (sidebarWidth - 48 - buttonGap * 2) / 3.0));
     CGFloat totalWidth = buttonWidth * 3 + buttonGap * 2;
-    CGFloat startX = MAX(16, (self.nexaFooterView.bounds.size.width - totalWidth) / 2.0);
+    CGFloat startX = MAX(0, (sidebarWidth - totalWidth) / 2.0);
     self.jitStatusLabel.frame = CGRectMake(startX, 64, totalWidth, 22);
     for (UIView *view in self.nexaFooterView.subviews) {
         if (![view isKindOfClass:UIButton.class]) continue;
         UIButton *button = (UIButton *)view;
         button.frame = CGRectMake(startX + button.tag * (buttonWidth + buttonGap), 96, buttonWidth, 52);
+        button.imageView.contentMode = UIViewContentModeScaleAspectFit;
     }
 }
 
