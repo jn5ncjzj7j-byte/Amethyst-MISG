@@ -582,7 +582,12 @@ static NSString *MRCategorySymbol(NSString *category) {
             self.navigationItem.leftBarButtonItem.enabled = YES;
             self.navigationItem.rightBarButtonItem.enabled = YES;
             [self showImportResult:imported total:urls.count error:lastError];
-            [self refreshInstalled:NO];
+            if ([contentType isEqual:@"mod"] && imported > 0) {
+                self.providerToggle.selectedSegmentIndex = 2;
+                [self providerChanged:self.providerToggle];
+            } else {
+                [self refreshInstalled:NO];
+            }
         });
     });
 }
