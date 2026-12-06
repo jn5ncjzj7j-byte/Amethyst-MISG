@@ -47,12 +47,27 @@
     };
 
     id typePickSegment = ^void(UITableViewCell *cell, NSString *section, NSString *key, NSDictionary *item) {
-        UISegmentedControl *view = [[UISegmentedControl alloc] initWithItems:item[@"pickList"]];
-        [view addTarget:weakSelf action:@selector(segmentChanged:) forControlEvents:UIControlEventValueChanged];
-        if (view.selectedSegmentIndex == UISegmentedControlNoSegment) {
-            view.selectedSegmentIndex = 0;
+        NSArray *titles = item[@"pickList"];
+        UIStackView *selector = [UIStackView new];
+        selector.axis = UILayoutConstraintAxisHorizontal;
+        selector.spacing = 5;
+        selector.distribution = UIStackViewDistributionFillEqually;
+        selector.frame = CGRectMake(0, 0, titles.count * 78 + MAX(0, titles.count - 1) * 5, 36);
+        for (NSUInteger index = 0; index < titles.count; index++) {
+            UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+            button.tag = index;
+            button.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+            button.layer.cornerRadius = 9;
+            button.layer.borderWidth = 1;
+            button.backgroundColor = index == 0 ? [UIColor colorWithRed:83.0/255.0 green:48.0/255.0 blue:139.0/255.0 alpha:1.0] : [UIColor colorWithRed:19.0/255.0 green:17.0/255.0 blue:38.0/255.0 alpha:1.0];
+            button.layer.borderColor = (index == 0 ? [UIColor colorWithRed:174.0/255.0 green:126.0/255.0 blue:255.0/255.0 alpha:1.0] : [UIColor colorWithRed:61.0/255.0 green:49.0/255.0 blue:91.0/255.0 alpha:1.0]).CGColor;
+            [button setTitle:titles[index] forState:UIControlStateNormal];
+            [button setTitleColor:index == 0 ? UIColor.whiteColor : [UIColor colorWithWhite:0.72 alpha:1.0] forState:UIControlStateNormal];
+            objc_setAssociatedObject(button, @"item", item, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [button addTarget:weakSelf action:@selector(segmentChanged:) forControlEvents:UIControlEventTouchUpInside];
+            [selector addArrangedSubview:button];
         }
-        cell.accessoryView = view;
+        cell.accessoryView = selector;
     };
 
     self.versionList = [NSMutableArray new];
@@ -200,14 +215,19 @@
     [self changeTypeToStable:type==0 forList:self.versionList fromMetadata:self.versionMetadata atRow:1 key:@"gameVersion"];
 }
 
-- (void)segmentChanged:(UISegmentedControl *)sender {
+- (void)segmentChanged:(UIButton *)sender {
     NSDictionary *item = objc_getAssociatedObject(sender, @"item");
-    self.localKVO[item[@"key"]] = [sender titleForSegmentAtIndex:sender.selectedSegmentIndex];
-    self.localKVO[[item[@"key"] stringByAppendingString:@"_index"]] = @(sender.selectedSegmentIndex);
-    void(^invokeAction)(int selected) = item[@"action"];
-    if (invokeAction) {
-        invokeAction(sender.selectedSegmentIndex);
+    UIStackView *selector = (UIStackView *)sender.superview;
+    for (UIButton *button in selector.arrangedSubviews) {
+        BOOL selected = button.tag == sender.tag;
+        button.backgroundColor = selected ? [UIColor colorWithRed:83.0/255.0 green:48.0/255.0 blue:139.0/255.0 alpha:1.0] : [UIColor colorWithRed:19.0/255.0 green:17.0/255.0 blue:38.0/255.0 alpha:1.0];
+        button.layer.borderColor = (selected ? [UIColor colorWithRed:174.0/255.0 green:126.0/255.0 blue:255.0/255.0 alpha:1.0] : [UIColor colorWithRed:61.0/255.0 green:49.0/255.0 blue:91.0/255.0 alpha:1.0]).CGColor;
+        [button setTitleColor:selected ? UIColor.whiteColor : [UIColor colorWithWhite:0.72 alpha:1.0] forState:UIControlStateNormal];
     }
+    self.localKVO[item[@"key"]] = sender.currentTitle;
+    self.localKVO[[item[@"key"] stringByAppendingString:@"_index"]] = @(sender.tag);
+    void(^invokeAction)(int selected) = item[@"action"];
+    if (invokeAction) invokeAction((int)sender.tag);
 }
 
 @end
