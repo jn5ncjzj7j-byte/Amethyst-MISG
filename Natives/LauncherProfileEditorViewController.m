@@ -8,6 +8,18 @@
 #import "ios_uikit_bridge.h"
 #import "utils.h"
 
+@interface NEXAVersionTapTextField : PickTextField
+@end
+
+@implementation NEXAVersionTapTextField
+
+- (BOOL)becomeFirstResponder {
+    [self sendActionsForControlEvents:UIControlEventEditingDidBegin];
+    return NO;
+}
+
+@end
+
 @interface NEXAMinecraftVersionPickerController : UIViewController <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate>
 @property(nonatomic) NSArray *allVersions;
 @property(nonatomic) NSArray *visibleVersions;
@@ -269,7 +281,7 @@
         PickTextField *textField = (id)cell.accessoryView;
         weakSelf.versionTextField = textField;
         textField.inputAccessoryView = nil;
-        textField.inputView = [UIView new];
+        textField.inputView = nil;
         [textField addTarget:weakSelf action:@selector(openNEXAVersionPicker:) forControlEvents:UIControlEventEditingDidBegin];
     };
 
@@ -287,7 +299,7 @@
               @"title": @"preference.profile.title.version",
               @"type": typeVersionPicker,
               @"placeholder": self.getPreference(nil, @"lastVersionId"),
-              @"customClass": PickTextField.class
+              @"customClass": NEXAVersionTapTextField.class
             },
             @{@"key": @"gameDir",
               @"icon": @"folder",
