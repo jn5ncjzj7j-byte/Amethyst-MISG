@@ -53,7 +53,7 @@
     self.modrinth = self.curseForgeSelected ? [CurseForgeAPI new] : [ModrinthAPI new];
     self.navigationItem.rightBarButtonItems.lastObject.title = self.curseForgeSelected ? @"CurseForge" : @"Modrinth";
     self.list = nil;
-    self.filters[@"name"] = @"";
+    self.filters[@"name"] = nil;
     [self loadSearchResultsWithPrevList:NO];
 }
 
