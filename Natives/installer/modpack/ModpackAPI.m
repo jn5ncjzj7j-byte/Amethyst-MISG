@@ -26,6 +26,26 @@
     [self doesNotRecognizeSelector:_cmd];
 }
 
+- (NSArray<NSDictionary *> *)categoriesForContentType:(NSString *)type {
+    [self doesNotRecognizeSelector:_cmd];
+    return nil;
+}
+
+- (NSArray<NSDictionary *> *)versionsForProject:(NSString *)projectID filters:(NSDictionary *)filters {
+    [self doesNotRecognizeSelector:_cmd];
+    return nil;
+}
+
+- (NSDictionary *)projectForID:(NSString *)projectID {
+    [self doesNotRecognizeSelector:_cmd];
+    return nil;
+}
+
+- (NSDictionary *)versionForID:(NSString *)versionID projectID:(NSString *)projectID {
+    [self doesNotRecognizeSelector:_cmd];
+    return nil;
+}
+
 - (id)getEndpoint:(NSString *)endpoint params:(NSDictionary *)params {
     return [self requestEndpoint:endpoint params:params post:NO];
 }
