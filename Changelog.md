@@ -1,3 +1,8 @@
+## CI Build #239 Fix (December 6, 2026)
+- Fixed the iOS compile error in `ModrinthModsViewController.m`: Objective-C `UTType` does not expose the Swift-style `UTType.data` property in the Xcode 16.4 / iOS 18.5 SDK.
+- The local content picker now resolves the supported `public.data` identifier directly while keeping multi-file selection and the existing `.jar` / `.zip` validation.
+- A fresh CI build and physical iPad import test are required to verify the correction.
+
 ## CurseForge Provider Availability (December 6, 2026)
 - CurseForge is no longer displayed in the mod, resource-pack, shader, or modpack provider selector until its saved API credential successfully passes a live Minecraft game-endpoint check.
 - Missing, invalid, expired, or unavailable CurseForge credentials cause the provider option to stay hidden; the content browser falls back to Modrinth if a CurseForge request fails.

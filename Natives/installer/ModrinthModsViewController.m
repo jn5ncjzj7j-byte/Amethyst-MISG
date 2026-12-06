@@ -513,7 +513,7 @@ static NSString *MRCategorySymbol(NSString *category) {
 - (NSString *)contentType { return @"mod"; }
 
 - (void)importLocalFile {
-    UTType *fileType = [UTType typeWithIdentifier:@"public.data"] ?: UTType.data;
+    UTType *fileType = [UTType typeWithIdentifier:@"public.data"];
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[fileType] asCopy:NO];
     picker.allowsMultipleSelection = YES;
     picker.delegate = self;

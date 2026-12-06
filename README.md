@@ -1,3 +1,4 @@
+- **Development build #239 fix:** Removed the unsupported Objective-C `UTType.data` property fallback from the local content picker. The picker now uses the `public.data` Uniform Type Identifier directly, which is available in the Xcode 16.4 / iOS 18.5 SDK used by CI. The next workflow run must confirm the fix.
 
 # Amethyst Nexa (iOS)
 [![Development build](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml/badge.svg?branch=main)](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml)
