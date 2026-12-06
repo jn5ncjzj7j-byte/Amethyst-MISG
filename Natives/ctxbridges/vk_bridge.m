@@ -6,6 +6,7 @@
 #import "SurfaceViewController.h"
 #import "ios_uikit_bridge.h"
 #import "renderer_info.h"
+#import "LauncherPreferences.h"
 #import "utils.h"
 
 static _Atomic bool vulkanNative;
@@ -32,8 +33,6 @@ void *AMVulkanSurfaceLayer(void) {
     CALayer *layer = SurfaceViewController.surface.layer;
     if (![layer isKindOfClass:CAMetalLayer.class]) {
         NSLog(@"[VulkanBridge] surface layer is %@, vkCreateMetalSurfaceEXT needs a CAMetalLayer", layer.class);
-    } else if (@available(iOS 10.0, *)) {
-        ((CAMetalLayer *)layer).displaySyncEnabled = getPrefBool(@"video.vsync_enabled");
     }
     if (!atomic_exchange_explicit(&vulkanNative, true, memory_order_acq_rel)) {
         NSLog(@"[VulkanBridge] game renders through Vulkan, syncing drawable size");
