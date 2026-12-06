@@ -733,7 +733,7 @@ static NSString *MRCategorySymbol(NSString *category) {
 - (void)updateSearchPlaceholder { if (self.isInstalledMode) { self.searchBar.placeholder = localize([self.contentType isEqual:@"mod"] ? @"mods.installed.search" : @"content.installed.search", nil); return; } self.searchBar.placeholder = [NSString stringWithFormat:localize(@"content.search_placeholder", nil), ContentProviderTitle(self.provider)]; }
 - (void)providerChanged:(UISegmentedControl *)sender {
     [self.searchBar resignFirstResponder];
-    if (sender.selectedSegmentIndex == 1 && !self.curseForgeAvailable) { sender.selectedSegmentIndex = 0; }
+    if (self.curseForgeAvailable && sender.selectedSegmentIndex == 1) { self.provider = @"curseforge"; }
     if (self.isInstalledMode) { self.requestGeneration++; [self updateSearchPlaceholder]; [self refreshInstalled:NO]; return; }
     self.provider = sender.selectedSegmentIndex == 1 ? @"curseforge" : @"modrinth";
     self.categoryCatalog = nil;
