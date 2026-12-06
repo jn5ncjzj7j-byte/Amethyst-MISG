@@ -25,12 +25,12 @@
 
 static void *ProgressObserverContext = &ProgressObserverContext;
 
-@interface NEXAVersionPickerViewController : UITableViewController <UISearchBarDelegate>
+@interface NEXAVersionPickerViewController : UITableViewController <UITextFieldDelegate>
 @property(nonatomic) NSDictionary<NSString *, NSDictionary *> *profiles;
 @property(nonatomic) NSArray<NSString *> *profileNames;
 @property(nonatomic) NSArray<NSString *> *visibleNames;
 @property(nonatomic) NSString *selectedProfileName;
-@property(nonatomic) UISearchBar *searchBar;
+@property(nonatomic) UITextField *searchField;
 @property(nonatomic) UIView *searchHeader;
 @property(nonatomic, copy) void (^selectionHandler)(NSString *name);
 @end
@@ -47,19 +47,32 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     self.tableView.rowHeight = 82;
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     self.visibleNames = self.profileNames ?: @[];
-    self.searchBar = [UISearchBar new];
-    self.searchBar.delegate = self;
-    self.searchBar.searchBarStyle = UISearchBarStyleProminent;
-    self.searchBar.placeholder = @"Search Minecraft versions";
-    self.searchBar.backgroundImage = [UIImage new];
-    self.searchBar.tintColor = [UIColor colorWithRed:190.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
-    self.searchBar.searchTextField.autocapitalizationType = UITextAutocapitalizationTypeNone;
-    self.searchBar.searchTextField.autocorrectionType = UITextAutocorrectionTypeNo;
-    self.searchBar.searchTextField.returnKeyType = UIReturnKeySearch;
-    self.searchBar.barTintColor = self.view.backgroundColor;
-    self.searchHeader = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.tableView.bounds.size.width, 56)];
-    self.searchBar.frame = self.searchHeader.bounds;
-    [self.searchHeader addSubview:self.searchBar];
+    self.searchHeader = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.tableView.bounds.size.width, 64)];
+    self.searchField = [UITextField new];
+    self.searchField.frame = CGRectMake(16, 8, MAX(0, CGRectGetWidth(self.searchHeader.bounds) - 32), 48);
+    self.searchField.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    self.searchField.delegate = self;
+    self.searchField.placeholder = @"Search profiles or Minecraft versions";
+    self.searchField.textColor = UIColor.whiteColor;
+    self.searchField.tintColor = [UIColor colorWithRed:190.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
+    self.searchField.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    self.searchField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    self.searchField.autocorrectionType = UITextAutocorrectionTypeNo;
+    self.searchField.returnKeyType = UIReturnKeySearch;
+    self.searchField.clearButtonMode = UITextFieldViewModeWhileEditing;
+    self.searchField.backgroundColor = [UIColor colorWithRed:19.0/255.0 green:17.0/255.0 blue:38.0/255.0 alpha:1.0];
+    self.searchField.layer.cornerRadius = 11;
+    self.searchField.layer.borderWidth = 1;
+    self.searchField.layer.borderColor = [UIColor colorWithRed:65.0/255.0 green:51.0/255.0 blue:102.0/255.0 alpha:1.0].CGColor;
+    UIView *searchInset = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 48)];
+    UIImageView *searchIcon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"magnifyingglass"]];
+    searchIcon.tintColor = [UIColor colorWithRed:174.0/255.0 green:137.0/255.0 blue:235.0/255.0 alpha:1.0];
+    searchIcon.frame = CGRectMake(13, 15, 18, 18);
+    [searchInset addSubview:searchIcon];
+    self.searchField.leftView = searchInset;
+    self.searchField.leftViewMode = UITextFieldViewModeAlways;
+    [self.searchField addTarget:self action:@selector(filterProfiles:) forControlEvents:UIControlEventEditingChanged];
+    [self.searchHeader addSubview:self.searchField];
     self.tableView.tableHeaderView = self.searchHeader;
 }
 
@@ -69,7 +82,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     headerFrame.size.width = self.tableView.bounds.size.width;
     if (!CGRectEqualToRect(headerFrame, self.searchHeader.frame)) {
         self.searchHeader.frame = headerFrame;
-        self.searchBar.frame = self.searchHeader.bounds;
+        self.searchField.frame = CGRectMake(16, 8, MAX(0, CGRectGetWidth(self.searchHeader.bounds) - 32), 48);
         self.tableView.tableHeaderView = self.searchHeader;
     }
 }
@@ -147,8 +160,8 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     [self dismissViewControllerAnimated:YES completion:nil];
 }
 
-- (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText {
-    NSString *query = [self normalizedSearchValue:searchText];
+- (void)filterProfiles:(UITextField *)sender {
+    NSString *query = [self normalizedSearchValue:sender.text];
     if (!query.length) {
         self.visibleNames = self.profileNames ?: @[];
     } else {
