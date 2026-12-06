@@ -116,6 +116,7 @@ static CGPoint lastCenterPoint;
             self.menuView.frame = CGRectMake(self.view.frame.size.width, 0, 0, 0);
         } completion:^(BOOL finished) {
             if (fatalExitGroup == nil) {
+                [RendererCrashTracker endGameSessionWithExitCode:0];
                 exit(0);
             } else {
                 dispatch_group_leave(fatalExitGroup);
