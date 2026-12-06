@@ -15,6 +15,21 @@ static NSString * const kFailureCountKey = @"pendingFailureCount";
     return [NSURL fileURLWithPath:path];
 }
 
++ (void)beginGameSessionWithDetails:(NSString *)details {
+    NSURL *url = [self diagnosticReportURL];
+    NSString *contents = url ? [NSString stringWithContentsOfURL:url encoding:NSUTF8StringEncoding error:nil] : nil;
+    NSRange begin = [contents rangeOfString:@"GAME_SESSION_BEGIN" options:NSBackwardsSearch];
+    NSRange end = [contents rangeOfString:@"GAME_SESSION_EXIT" options:NSBackwardsSearch];
+    if (begin.location != NSNotFound && (end.location == NSNotFound || begin.location > end.location)) {
+        [self recordDiagnosticEvent:@"Previous game session ended without a normal Java exit callback. A native crash or forced process termination is possible."];
+    }
+    [self recordDiagnosticEvent:[NSString stringWithFormat:@"GAME_SESSION_BEGIN %@", details ?: @""]];
+}
+
++ (void)endGameSessionWithExitCode:(int)code {
+    [self recordDiagnosticEvent:[NSString stringWithFormat:@"GAME_SESSION_EXIT exitCode=%d", code]];
+}
+
 + (void)recordDiagnosticEvent:(NSString *)event {
     if (event.length == 0) return;
     @synchronized(self) {
