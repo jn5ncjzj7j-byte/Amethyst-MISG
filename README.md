@@ -1,5 +1,8 @@
 ## Recent fixes and improvements
 
+- **NEXA preference UI:** Replaced system option action sheets with a searchable selection panel, applied an opaque dark theme with readable text, and aligned displayed option names with their saved values.
+- **Frame pacing:** Added a VSync preference for OpenGL swap intervals and the Vulkan Metal presentation layer. The frame-rate option is now available on 60 Hz devices; actual refresh remains limited by the device display.
+- **FPS reporting:** Counted completed OpenGL buffer swaps for the FPS control. Vulkan frame-present counting still needs a verified presentation hook and on-device testing.
 The following fixes and improvements have been made in this repository:
 
 - **Minecraft 26.3+ skin profiles:** Updated skin-profile networking so 26.3 and newer versions bypass the Cosmetica DNS injector. Older Minecraft versions keep the existing Cosmetica behavior.
