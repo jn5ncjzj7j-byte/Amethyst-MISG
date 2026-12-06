@@ -7,6 +7,7 @@
 #import "modpack/ModrinthAPI.h"
 #import "modpack/CurseForgeAPI.h"
 #import "config.h"
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "ios_uikit_bridge.h"
 #import "utils.h"
 #include <dlfcn.h>
@@ -15,12 +16,12 @@
 #define kCurseForgeClassIDModpack 4471
 #define kCurseForgeClassIDMod 6
 
-@interface ModpackInstallViewController()<UIContextMenuInteractionDelegate>
+@interface ModpackInstallViewController()<UIContextMenuInteractionDelegate, UIDocumentPickerDelegate>
 @property(nonatomic) UISearchController *searchController;
 @property(nonatomic) UIMenu *currentMenu;
 @property(nonatomic) NSMutableArray *list;
 @property(nonatomic) NSMutableDictionary *filters;
-@property ModrinthAPI *modrinth;
+@property(nonatomic) ModpackAPI *modpackAPI;
 @property(nonatomic) BOOL curseForgeSelected;
 @end
 
@@ -34,7 +35,7 @@
     self.searchController.searchResultsUpdater = self;
     self.searchController.obscuresBackgroundDuringPresentation = NO;
     self.navigationItem.searchController = self.searchController;
-    self.modrinth = [ModrinthAPI new];
+    self.modpackAPI = [ModrinthAPI new];
     self.filters = @{
         @"isModpack": @(YES),
         @"name": @" "
@@ -60,7 +61,7 @@
 }
 
 - (void)importModpack {
-    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.data"] inMode:UIDocumentPickerModeImport];
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTType.data] asCopy:NO];
     picker.delegate = self;
     picker.allowsMultipleSelection = NO;
     [self presentViewController:picker animated:YES completion:nil];
