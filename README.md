@@ -406,3 +406,14 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 - Build and physical iPad verification are pending.
 
 </details>
+
+
+<details>
+<summary>📦 Multi-select mod import and recent-import feedback</summary>
+
+- The local Files picker accepts multiple documents; the importer validates file extensions before copying, accepting `.jar` for mods and `.zip` for resource packs and shaders.
+- Newly imported mods are temporarily promoted to the top of the Installed list and shown with a gold title for five seconds.
+- After five seconds, imported mods return to the normal alphabetical order and standard title color.
+- Physical iPad testing and a successful CI build are still pending.
+
+</details>
