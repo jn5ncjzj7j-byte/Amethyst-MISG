@@ -121,7 +121,7 @@
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Import" style:UIBarButtonItemStylePlain target:self action:@selector(importModpack)];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose target:self action:@selector(actionClose)];
-    self.providerControl = [[UISegmentedControl alloc] initWithItems:@[@"Modrinth", @"CurseForge"]];
+    self.providerControl = [[UISegmentedControl alloc] initWithItems:@[@"Modrinth"]];
     self.providerControl.selectedSegmentIndex = 0;
     [self.providerControl addTarget:self action:@selector(toggleProvider) forControlEvents:UIControlEventValueChanged];
     self.navigationItem.titleView = self.providerControl;
@@ -136,19 +136,29 @@
         // mcVersion
     }.mutableCopy;
     [self updateSearchResults];
+    [self refreshCurseForgeAvailability];
+}
+
+- (void)refreshCurseForgeAvailability {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        BOOL available = [CurseForgeAPI isAvailable];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!self.isViewLoaded) return;
+            if (available && self.providerControl.numberOfSegments == 1) [self.providerControl insertSegmentWithTitle:@"CurseForge" atIndex:1 animated:YES];
+            if (!available && self.providerControl.numberOfSegments > 1) {
+                self.curseForgeSelected = NO;
+                self.providerControl.selectedSegmentIndex = 0;
+                [self.providerControl removeSegmentAtIndex:1 animated:YES];
+                self.modpackAPI = [ModrinthAPI new];
+                self.list = nil;
+                [self loadSearchResultsWithPrevList:NO];
+            }
+        });
+    });
 }
 
 - (void)toggleProvider {
-    self.curseForgeSelected = !self.curseForgeSelected;
-    if (self.curseForgeSelected && ![CurseForgeAPI isConfigured]) {
-        self.curseForgeSelected = NO;
-        self.providerControl.selectedSegmentIndex = 0;
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"CurseForge API key required" message:@"Add your CurseForge API key in Settings before browsing CurseForge modpacks." preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
-        [self presentViewController:alert animated:YES completion:nil];
-        return;
-    }
-    self.modpackAPI = self.curseForgeSelected ? [CurseForgeAPI new] : [ModrinthAPI new];
+    self.curseForgeSelected = self.providerControl.selectedSegmentIndex == 1;
     self.providerControl.selectedSegmentIndex = self.curseForgeSelected ? 1 : 0;
     self.list = nil;
     self.filters[@"name"] = nil;
@@ -197,9 +207,16 @@
             if (self.list) {
                 [self switchToReadyState];
                 [self.tableView reloadData];
+            } else if (self.curseForgeSelected) {
+                self.curseForgeSelected = NO;
+                self.providerControl.selectedSegmentIndex = 0;
+                if (self.providerControl.numberOfSegments > 1) [self.providerControl removeSegmentAtIndex:1 animated:YES];
+                self.modpackAPI = [ModrinthAPI new];
+                self.list = nil;
+                [self loadSearchResultsWithPrevList:NO];
             } else {
                 showDialog(localize(@"Error", nil), self.modpackAPI.lastError.localizedDescription);
-                [self actionClose];
+                [self switchToReadyState];
             }
         });
     });
