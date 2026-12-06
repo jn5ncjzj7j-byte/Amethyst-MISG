@@ -105,6 +105,10 @@ Amethyst makes use of **just-in-time compilation**, or JIT, to provide usable sp
 
 The latest iOS build attempt exposed missing declarations in the modpack provider switcher. The `CurseForgeAPI` header import and the `curseForgeSelected` property declaration have been added; a fresh GitHub Actions build is required to verify the correction.
 
+### Local content import and low-memory handling
+
+The local mod, resource-pack, and shader-pack picker uses security-scoped document URLs and coordinated file access. Selected files are copied directly into the active profile's content folder on a utility queue, one file at a time, rather than being loaded into memory or staged through an extra document-picker copy. This reduces peak memory use for large files and avoids blocking the launcher interface during imports. The change still needs testing on a physical low-memory iPad.
+
 ## Known compatibility issues
 
 ### VSync behavior
