@@ -655,12 +655,15 @@ static void AmethystRefreshLauncherFont(void) {
               @"max": @(150)
             },
             @{@"key": @"max_framerate",
-              @"hasDetail": @YES,
+              @"title": @"Unlock frame rate",
               @"icon": @"timelapse",
+              @"type": self.typeSwitch
+            },
+            @{@"key": @"vsync_enabled",
+              @"title": @"VSync",
+              @"icon": @"display.2",
               @"type": self.typeSwitch,
-              @"enableCondition": ^BOOL(){
-                  return whenNotInGame() && (UIScreen.mainScreen.maximumFramesPerSecond > 60);
-              }
+              @"enableCondition": whenNotInGame
             },
             @{@"key": @"performance_hud",
               @"hasDetail": @YES,
