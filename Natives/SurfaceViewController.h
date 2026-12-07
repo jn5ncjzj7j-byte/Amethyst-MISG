@@ -5,6 +5,9 @@
 #import "GameSurfaceView.h"
 #import "PLLogOutputView.h"
 
+void amethystSignalDisplayRefresh(void);
+void amethystWaitForDisplayRefresh(int interval);
+
 BOOL canAppendToLog;
 dispatch_group_t fatalExitGroup;
 
