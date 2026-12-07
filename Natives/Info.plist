@@ -11,7 +11,7 @@
 	<key>CFBundleDisplayName</key>
 	<string>MISG Amethyst</string>
 	<key>CFBundleExecutable</key>
-	<string>MISGAmethyst</string>
+	<string>AngelAuraAmethyst</string>
 	<key>CFBundleIcons</key>
 	<dict>
 		<key>CFBundleAlternateIcons</key>
@@ -78,7 +78,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>AngelAuraAmethyst</string>
+	<string>MISGAmethyst</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
