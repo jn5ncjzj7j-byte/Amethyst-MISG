@@ -414,15 +414,14 @@ assets: native
 	echo '[Amethyst v$(VERSION)] assets - start'
 	if [ '$(IOS)' = '0' ] && [ '$(DETECTPLAT)' = 'Darwin' ]; then \
 		mkdir -p $(WORKINGDIR)/AngelAuraAmethyst.app/Base.lproj; \
-		ASSET_INFO_PLIST=$(WORKINGDIR)/asset-catalog-info.plist; \
 		xcrun actool $(SOURCEDIR)/Natives/Assets.xcassets \
 			--compile $(SOURCEDIR)/Natives/resources \
 			--platform iphoneos \
 			--minimum-deployment-target 14.0 \
 			--app-icon AppIcon-Light \
-			--output-partial-info-plist "$ASSET_INFO_PLIST" || exit 1; \
-		/usr/libexec/PlistBuddy -c "Merge $ASSET_INFO_PLIST" $(WORKINGDIR)/AngelAuraAmethyst.app/Info.plist || exit 1; \
-		rm -f "$ASSET_INFO_PLIST"; \
+			--output-partial-info-plist "$(WORKINGDIR)/asset-catalog-info.plist" || exit 1; \
+		/usr/libexec/PlistBuddy -c "Merge $(WORKINGDIR)/asset-catalog-info.plist" $(WORKINGDIR)/AngelAuraAmethyst.app/Info.plist || exit 1; \
+		rm -f "$(WORKINGDIR)/asset-catalog-info.plist"; \
 	else \
 		echo 'Due to the required tools not being available, you cannot compile the extras for MISG Amethyst with an iOS device.'; \
 	fi
