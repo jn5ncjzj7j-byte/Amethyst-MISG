@@ -123,7 +123,7 @@
 
     self.searchField = [UITextField new];
     self.searchField.translatesAutoresizingMaskIntoConstraints = NO;
-    self.searchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Search modpack or Minecraft version..." attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.78 alpha:1.0]}];
+    self.searchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Search modpack or Minecraft version..." attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.90 alpha:1.0]}];
     self.searchField.textColor = UIColor.whiteColor;
     self.searchField.tintColor = [self nexaColor:194 green:151 blue:255];
     self.searchField.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
@@ -297,6 +297,10 @@
     self.searchController = [[UISearchController alloc] initWithSearchResultsController:nil];
     self.searchController.searchResultsUpdater = self;
     self.searchController.obscuresBackgroundDuringPresentation = NO;
+    self.searchController.searchBar.searchTextField.textColor = UIColor.whiteColor;
+    self.searchController.searchBar.searchTextField.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
+    self.searchController.searchBar.searchTextField.tintColor = [UIColor colorWithRed:194.0/255.0 green:151.0/255.0 blue:255.0/255.0 alpha:1.0];
+    self.searchController.searchBar.searchTextField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Search modpacks" attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.90 alpha:1.0]}];
     self.navigationItem.searchController = self.searchController;
     self.modpackAPI = [ModrinthAPI new];
     self.filters = @{

@@ -635,6 +635,7 @@ static NSString *MRCategorySymbol(NSString *category) {
     self.searchBar.delegate = self;
     self.searchBar.searchBarStyle = UISearchBarStyleMinimal;
     self.searchBar.searchTextField.textColor = UIColor.whiteColor;
+    self.searchBar.searchTextField.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
     self.searchBar.searchTextField.tintColor = [UIColor colorWithRed:194.0/255.0 green:151.0/255.0 blue:255.0/255.0 alpha:1.0];
     self.searchBar.searchTextField.backgroundColor = [UIColor colorWithRed:19.0/255.0 green:17.0/255.0 blue:38.0/255.0 alpha:1.0];
     self.searchBar.accessibilityIdentifier = @"content-search";
@@ -738,7 +739,7 @@ static NSString *MRCategorySymbol(NSString *category) {
 - (void)updateSearchPlaceholder {
     NSString *placeholder = self.isInstalledMode ? localize([self.contentType isEqual:@"mod"] ? @"mods.installed.search" : @"content.installed.search", nil) : [NSString stringWithFormat:localize(@"content.search_placeholder", nil), ContentProviderTitle(self.provider)];
     self.searchBar.placeholder = placeholder;
-    self.searchBar.searchTextField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:placeholder attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.78 alpha:1.0]}];
+    self.searchBar.searchTextField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:placeholder attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.90 alpha:1.0]}];
 }
 - (void)providerChanged:(UISegmentedControl *)sender {
     [self.searchBar resignFirstResponder];

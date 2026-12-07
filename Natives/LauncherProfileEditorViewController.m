@@ -61,8 +61,9 @@
 
     self.searchField = [UITextField new];
     self.searchField.translatesAutoresizingMaskIntoConstraints = NO;
-    self.searchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Search versions..." attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.78 alpha:1.0]}];
+    self.searchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Search versions..." attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.90 alpha:1.0]}];
     self.searchField.textColor = UIColor.whiteColor;
+    self.searchField.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
     self.searchField.tintColor = [self nexaColor:194 green:151 blue:255];
     self.searchField.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
     self.searchField.autocorrectionType = UITextAutocorrectionTypeNo;

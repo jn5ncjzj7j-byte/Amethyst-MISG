@@ -223,8 +223,9 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
     self.searchController.obscuresBackgroundDuringPresentation = NO;
     self.searchController.searchBar.placeholder = @"Search versions";
     self.searchController.searchBar.searchTextField.textColor = UIColor.whiteColor;
+    self.searchController.searchBar.searchTextField.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
     self.searchController.searchBar.searchTextField.tintColor = [UIColor colorWithRed:194.0/255.0 green:151.0/255.0 blue:255.0/255.0 alpha:1.0];
-    self.searchController.searchBar.searchTextField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Search versions" attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.78 alpha:1.0]}];
+    self.searchController.searchBar.searchTextField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Search versions" attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.90 alpha:1.0]}];
     self.searchController.searchBar.searchTextField.backgroundColor = [UIColor colorWithRed:19.0/255.0 green:17.0/255.0 blue:38.0/255.0 alpha:1.0];
     self.navigationItem.searchController = self.searchController;
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
@@ -263,8 +264,8 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
     NSURLSessionConfiguration *metadataConfiguration = [NSURLSessionConfiguration defaultSessionConfiguration];
     metadataConfiguration.URLCache = [[NSURLCache alloc] initWithMemoryCapacity:8 * 1024 * 1024 diskCapacity:48 * 1024 * 1024 diskPath:@"NEXAForgeMetadata"];
     metadataConfiguration.requestCachePolicy = NSURLRequestReturnCacheDataElseLoad;
-    metadataConfiguration.timeoutIntervalForRequest = 10.0;
-    metadataConfiguration.timeoutIntervalForResource = 14.0;
+    metadataConfiguration.timeoutIntervalForRequest = 35.0;
+    metadataConfiguration.timeoutIntervalForResource = 90.0;
     self.metadataSession = [NSURLSession sessionWithConfiguration:metadataConfiguration];
     
     [self loadMetadataFromVendor:@"Forge"];
@@ -352,7 +353,7 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
 
 - (void)requestMetadataAtURL:(NSURL *)url vendor:(NSString *)vendor generation:(NSUInteger)generation legacy:(BOOL)legacy {
     if (!url || generation != self.metadataGeneration) return;
-    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:10.0];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:35.0];
     [request setValue:@"NEXA-iOS" forHTTPHeaderField:@"User-Agent"];
     NSURLSessionDataTask *task = [self.metadataSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         if (generation != self.metadataGeneration) return;
@@ -904,8 +905,12 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
     NSString *outPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"tmp.jar"];
     NSDebugLog(@"[%@ Installer] Downloading %@", self.currentVendor, jarURL);
 
-    self.afManager = [AFURLSessionManager new];
-    NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:jarURL]];
+    NSURLSessionConfiguration *downloadConfiguration = [NSURLSessionConfiguration defaultSessionConfiguration];
+    downloadConfiguration.timeoutIntervalForRequest = 90.0;
+    downloadConfiguration.timeoutIntervalForResource = 180.0;
+    self.afManager = [[AFURLSessionManager alloc] initWithSessionConfiguration:downloadConfiguration];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:jarURL] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:90.0];
+    [request setValue:@"NEXA-iOS" forHTTPHeaderField:@"User-Agent"];
     NSURLSessionDownloadTask *downloadTask = [self.afManager downloadTaskWithRequest:request progress:^(NSProgress * _Nonnull progress){
         dispatch_async(dispatch_get_main_queue(), ^{
             self.progressView.fractionCompleted = progress.fractionCompleted;
