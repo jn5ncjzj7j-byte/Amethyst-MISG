@@ -126,7 +126,7 @@ void init_loadCustomJvmFlags(int* argc, const char** argv) {
     }
 }
 
-static BOOL versionIsMinecraft263OrNewer(NSString *versionId) {
+static BOOL versionIsMinecraft261OrNewer(NSString *versionId) {
     if (![versionId isKindOfClass:NSString.class]) return NO;
     NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"(?<![\\d.])(\\d{2})\\.(\\d+)" options:0 error:nil];
     __block BOOL found = NO;
@@ -134,7 +134,7 @@ static BOOL versionIsMinecraft263OrNewer(NSString *versionId) {
                       usingBlock:^(NSTextCheckingResult *m, NSMatchingFlags f, BOOL *stop) {
         int major = [versionId substringWithRange:[m rangeAtIndex:1]].intValue;
         int minor = [versionId substringWithRange:[m rangeAtIndex:2]].intValue;
-        if (major > 26 || (major == 26 && minor >= 3)) {
+        if (major > 26 || (major == 26 && minor >= 1)) {
             found = YES;
             *stop = YES;
         }
@@ -230,6 +230,9 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         }
         if (minVersion <= 8) {
             defaultJRETag = @"1_16_5_older";
+        } else if (versionIsMinecraft261OrNewer(launchTarget[@"id"]) ||
+                   versionIsMinecraft261OrNewer(launchTarget[@"inheritsFrom"])) {
+            defaultJRETag = @"26_1_newer";
         } else {
             defaultJRETag = @"1_17_newer";
         }
@@ -397,7 +400,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     }
     int requestedAllocmem = allocmem;
     BOOL hasIncreasedMemoryLimit = getEntitlementValue(@"com.apple.developer.kernel.increased-memory-limit");
-    int safeHeapLimit = (int)roundf((NSProcessInfo.processInfo.physicalMemory >> 20) * 0.30);
+    int safeHeapLimit = (int)roundf((NSProcessInfo.processInfo.physicalMemory >> 20) * 0.45);
     if (!hasIncreasedMemoryLimit && allocmem > safeHeapLimit) {
         allocmem = safeHeapLimit;
         [RendererCrashTracker recordDiagnosticEvent:[NSString stringWithFormat:@"MEMORY_SAFETY_LIMIT requestedHeapMB=%d cappedHeapMB=%d reason=no increased-memory-limit entitlement", requestedAllocmem, allocmem]];
