@@ -1,4 +1,5 @@
 #import "RendererCrashTracker.h"
+#import <UIKit/UIKit.h>
 
 #include <stdlib.h>
 #include <mach/mach.h>

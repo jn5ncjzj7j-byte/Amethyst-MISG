@@ -263,6 +263,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
             renderer = @RENDERER_NAME_MOLTENVK;
         }
         NSLog(@"[JavaLauncher] RENDERER is set to %@\n", renderer);
+        [RendererCrashTracker recordCheckpoint:[NSString stringWithFormat:@"renderer selected: %@", renderer]];
         setenv("AME_RENDERER", renderer.UTF8String, 1);
 
         // Apply Zink-specific environment variables if Zink renderer is selected
