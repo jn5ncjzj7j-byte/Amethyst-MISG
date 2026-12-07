@@ -733,7 +733,11 @@ static NSString *MRCategorySymbol(NSString *category) {
 - (NSString *)sortTitle:(NSString *)value {
     return [self.provider isEqual:@"curseforge"] && [value isEqual:@"relevance"] ? localize(@"content.sort.popularity", nil) : localize([@"mods.sort." stringByAppendingString:value], nil);
 }
-- (void)updateSearchPlaceholder { if (self.isInstalledMode) { self.searchBar.placeholder = localize([self.contentType isEqual:@"mod"] ? @"mods.installed.search" : @"content.installed.search", nil); return; } self.searchBar.placeholder = [NSString stringWithFormat:localize(@"content.search_placeholder", nil), ContentProviderTitle(self.provider)]; }
+- (void)updateSearchPlaceholder {
+    NSString *placeholder = self.isInstalledMode ? localize([self.contentType isEqual:@"mod"] ? @"mods.installed.search" : @"content.installed.search", nil) : [NSString stringWithFormat:localize(@"content.search_placeholder", nil), ContentProviderTitle(self.provider)];
+    self.searchBar.placeholder = placeholder;
+    self.searchBar.searchTextField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:placeholder attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.78 alpha:1.0]}];
+}
 - (void)providerChanged:(UISegmentedControl *)sender {
     [self.searchBar resignFirstResponder];
     if (self.curseForgeAvailable && sender.selectedSegmentIndex == 1) { self.provider = @"curseforge"; }
