@@ -16,6 +16,7 @@ extern void amethystRecordRenderedFrame(void);
 #include "osmesa_internal.h"
 
 static osmesa_library handle;
+static void *osm_renderer_handle;
 static _Atomic bool osm_frame_pending;
 static pthread_mutex_t osm_context_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -31,6 +32,7 @@ static void release_frame_data(void *info, const void *data, size_t size) {
 }
 
 static bool dlsym_OSMesa(void) {
+    if (osm_renderer_handle) return true;
     const char *renderer = getenv("AME_RENDERER");
     NSString *path = [NSString stringWithFormat:@"@rpath/%s", renderer ?: ""];
     void *dl_handle = dlopen(path.UTF8String, RTLD_NOW | RTLD_GLOBAL);
@@ -53,9 +55,12 @@ static bool dlsym_OSMesa(void) {
         !handle.OSMesaDestroyContext || !handle.OSMesaPixelStore ||
         !handle.glFinish) {
         NSLog(@"OSMBridge: renderer %@ is missing required OSMesa entry points", path);
+        dlclose(dl_handle);
+        memset(&handle, 0, sizeof(handle));
         return false;
     }
 
+    osm_renderer_handle = dl_handle;
     return true;
 }
 
@@ -235,11 +240,11 @@ void osm_terminate(void) {
     while (node) {
         osm_context_node *next = node->next;
         osm_render_window_t *window = node->window;
-        if (window->buffer) free(window->buffer);
-        if (window->color_space) CGColorSpaceRelease(window->color_space);
         if (window->context && handle.OSMesaDestroyContext) {
             handle.OSMesaDestroyContext(window->context);
         }
+        if (window->buffer) free(window->buffer);
+        if (window->color_space) CGColorSpaceRelease(window->color_space);
         free(window);
         free(node);
         node = next;
