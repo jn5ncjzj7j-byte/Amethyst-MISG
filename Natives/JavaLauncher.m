@@ -526,8 +526,8 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     BOOL useCosmeticaDNS = getPrefBool(@"general.cosmetica");
     if ([launchTarget isKindOfClass:NSDictionary.class]) {
         useCosmeticaDNS = useCosmeticaDNS
-            && !versionIsMinecraft263OrNewer(launchTarget[@"id"])
-            && !versionIsMinecraft263OrNewer(launchTarget[@"inheritsFrom"]);
+            && !versionIsMinecraft261OrNewer(launchTarget[@"id"])
+            && !versionIsMinecraft261OrNewer(launchTarget[@"inheritsFrom"]);
     }
     if (useCosmeticaDNS) {
         margv[++margc] = [NSString stringWithFormat:@"-javaagent:%@/arc_dns_injector.jar=23.95.137.176", librariesPath].UTF8String;
