@@ -13,6 +13,7 @@
 #import "input/KeyboardInput.h"
 
 #import "JavaLauncher.h"
+#import "RendererCrashTracker.h"
 #import "FrameGenerationSupport.h"
 #import "LauncherPreferences.h"
 #import "MinecraftResourceUtils.h"
@@ -216,6 +217,8 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
 - (void)viewDidLoad
 {
     [super viewDidLoad];
+    [RendererCrashTracker recordCheckpoint:@"SurfaceViewController viewDidLoad"];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(amethystDidReceiveMemoryWarning:) name:UIApplicationDidReceiveMemoryWarningNotification object:nil];
     [FrameGenerationSupport logDeviceSupport];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(mouseCursorAppearanceDidChange:) name:@"AmethystMouseCursorAppearanceDidChange" object:nil];
     isControlModifiable = NO;
@@ -240,9 +243,14 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
         [GyroInput tick];
         [ControllerInput tick];
         static CFTimeInterval lastFPSUpdate = 0;
+        static CFTimeInterval lastDiagnosticMemoryUpdate = 0;
         static NSUInteger accumulatedFrames = 0;
         accumulatedFrames += amethystTakeRenderedFrames();
         CFTimeInterval now = CACurrentMediaTime();
+        if (lastDiagnosticMemoryUpdate == 0 || now - lastDiagnosticMemoryUpdate >= 10.0) {
+            [RendererCrashTracker recordMemorySnapshot];
+            lastDiagnosticMemoryUpdate = now;
+        }
         if (lastFPSUpdate == 0) lastFPSUpdate = now;
         else if (now - lastFPSUpdate >= 1.0) {
             NSInteger fps = (NSInteger)round((double)accumulatedFrames / (now - lastFPSUpdate));
@@ -436,6 +444,15 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
     }
 
     [self launchMinecraft];
+}
+
+- (void)amethystDidReceiveMemoryWarning:(NSNotification *)notification {
+    [RendererCrashTracker recordDiagnosticEvent:@"MEMORY_WARNING UIApplicationDidReceiveMemoryWarningNotification"];
+    [RendererCrashTracker recordMemorySnapshot];
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 - (void)viewDidAppear:(BOOL)animated {

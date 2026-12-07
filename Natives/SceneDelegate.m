@@ -1,6 +1,7 @@
 #import "SceneDelegate.h"
 #import "ios_uikit_bridge.h"
 #import "utils.h"
+#import "RendererCrashTracker.h"
 
 extern UIWindow *mainWindow;
 
@@ -51,6 +52,8 @@ extern UIWindow *mainWindow;
     // Called as the scene transitions from the foreground to the background.
     // Use this method to save data, release shared resources, and store enough scene-specific state information
     // to restore the scene back to its current state.
+    [RendererCrashTracker recordDiagnosticEvent:@"SCENE_DID_ENTER_BACKGROUND"];
+    [RendererCrashTracker recordMemorySnapshot];
     CallbackBridge_pauseGameIfNeed();
 }
 

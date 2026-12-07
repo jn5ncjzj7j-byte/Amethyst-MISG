@@ -160,6 +160,8 @@ static BOOL versionHasVulkanBackend(NSString *versionId) {
 
 int launchJVM(NSString *username, id launchTarget, int width, int height, int minVersion) {
     NSLog(@"[JavaLauncher] Beginning JVM launch");
+    [RendererCrashTracker recordCheckpoint:@"launchJVM entered"];
+    [RendererCrashTracker recordMemorySnapshot];
 
     init_loadDefaultEnv();
     init_loadCustomEnv();
@@ -339,6 +341,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         NSString *rendererName = [NSString stringWithUTF8String:getenv("AME_RENDERER") ?: "unknown"];
         NSString *versionName = [launchTarget isKindOfClass:NSDictionary.class] ? (launchTarget[@"id"] ?: @"unknown") : @"unknown";
         [RendererCrashTracker beginGameSessionWithDetails:[NSString stringWithFormat:@"version=%@; renderer=%@; GGTU_or_ResolutionScaler=%@; gameDir=%@", versionName, rendererName, hasGGTU ? @"yes" : @"no", gameDir]];
+        [RendererCrashTracker recordCheckpoint:@"renderer environment and game directory prepared"];
         if (hasGGTU && ame_renderer_is_vulkan_native(activeRenderer)) {
             NSLog(@"[RendererCompatibility] GGTU/NeoGGTU detected with a native Vulkan renderer. Its current Minecraft 26.3 GPU hooks target OpenGL; frame generation and upscaling will not initialize on this Vulkan session. Select a supported OpenGL renderer to test GGTU. Vulkan remains unchanged.");
         } else if (hasGGTU) {
@@ -392,6 +395,8 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         allocmem = getPrefInt(@"java.allocated_memory");
     }
     NSLog(@"[JavaLauncher] Max RAM allocation is set to %d MB", allocmem);
+    [RendererCrashTracker recordCheckpoint:[NSString stringWithFormat:@"Java memory allocation selected: %d MB", allocmem]];
+    [RendererCrashTracker recordMemorySnapshot];
     if (!validateVirtualMemorySpace(allocmem)) {
         UIKit_returnToSplitView();
         if (getEntitlementValue(@"com.apple.developer.kernel.increased-memory-limit")) {
@@ -646,7 +651,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     }
 
     NSLog(@"[Init] Calling JLI_Launch");
-    [RendererCrashTracker recordDiagnosticEvent:@"JVM launch requested; GGTU settings-screen internals are not instrumented by this checkpoint."];
+    [RendererCrashTracker recordCheckpoint:@"JLI_Launch entered; Java and native renderer initialization follows"];
 
     // Cr4shed known issue: exit after crash dump,
     // reset signal handler so that JVM can catch them
@@ -659,14 +664,14 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     // Free split VC
     tmpRootVC = nil;
 
-    return pJLI_Launch(++margc, margv,
-                   0, NULL, // sizeof(const_jargs) / sizeof(char *), const_jargs,
-                   0, NULL, // sizeof(const_appclasspath) / sizeof(char *), const_appclasspath,
-                   // These values are ignored in Java 17, so keep it anyways
+    int exitCode = pJLI_Launch(++margc, margv,
+                   0, NULL,
+                   0, NULL,
                    "1.8.0-internal",
                    "1.8",
-
                    "java", "openjdk",
-                   /* (const_jargs != NULL) ? JNI_TRUE : */ JNI_FALSE,
+                   JNI_FALSE,
                    JNI_TRUE, JNI_FALSE, JNI_TRUE);
+    [RendererCrashTracker endGameSessionWithExitCode:exitCode];
+    return exitCode;
 }

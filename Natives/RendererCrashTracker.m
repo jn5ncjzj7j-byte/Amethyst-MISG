@@ -1,6 +1,8 @@
 #import "RendererCrashTracker.h"
 
 #include <stdlib.h>
+#include <mach/mach.h>
+#include <mach/task_info.h>
 
 static NSString * const kHealthFileName = @"renderer_health.plist";
 static NSString * const kRendererKey = @"renderer";
@@ -9,10 +11,10 @@ static NSString * const kFailureCountKey = @"pendingFailureCount";
 @implementation RendererCrashTracker
 
 + (nullable NSURL *)diagnosticReportURL {
-    const char *home = getenv("AME_HOME");
-    if (!home || !*home) return nil;
-    NSString *path = [[NSString stringWithUTF8String:home] stringByAppendingPathComponent:@"ggtu_diagnostics.txt"];
-    return [NSURL fileURLWithPath:path];
+    NSArray<NSURL *> *documents = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask];
+    NSURL *directory = documents.firstObject;
+    if (!directory) return nil;
+    return [directory URLByAppendingPathComponent:@"AmethystDiagnostics.txt"];
 }
 
 + (void)beginGameSessionWithDetails:(NSString *)details {
@@ -23,7 +25,34 @@ static NSString * const kFailureCountKey = @"pendingFailureCount";
     if (begin.location != NSNotFound && (end.location == NSNotFound || begin.location > end.location)) {
         [self recordDiagnosticEvent:@"Previous game session ended without a normal Java exit callback. A native crash or forced process termination is possible."];
     }
+    [self recordDiagnosticEvent:[NSString stringWithFormat:@"APP version=%@ build=%@ iOS=%@ device=%@", NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"] ?: @"unknown", NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"] ?: @"unknown", UIDevice.currentDevice.systemVersion, UIDevice.currentDevice.model]];
+    [self recordMemorySnapshot];
     [self recordDiagnosticEvent:[NSString stringWithFormat:@"GAME_SESSION_BEGIN %@", details ?: @""]];
+}
+
++ (void)recordCheckpoint:(NSString *)checkpoint {
+    if (checkpoint.length == 0) return;
+    [self recordDiagnosticEvent:[NSString stringWithFormat:@"CHECKPOINT %@", checkpoint]];
+}
+
++ (void)recordMemorySnapshot {
+    task_vm_info_data_t vmInfo;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    kern_return_t result = task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vmInfo, &count);
+    if (result == KERN_SUCCESS) {
+        unsigned long long footprintMB = vmInfo.phys_footprint / (1024ULL * 1024ULL);
+        [self recordDiagnosticEvent:[NSString stringWithFormat:@"MEMORY physicalFootprintMB=%llu physicalMemoryMB=%llu", footprintMB, (unsigned long long)(NSProcessInfo.processInfo.physicalMemory / (1024ULL * 1024ULL))]];
+        return;
+    }
+    mach_task_basic_info_data_t basicInfo;
+    count = MACH_TASK_BASIC_INFO_COUNT;
+    result = task_info(mach_task_self(), MACH_TASK_BASIC_INFO, (task_info_t)&basicInfo, &count);
+    if (result == KERN_SUCCESS) {
+        unsigned long long residentMB = basicInfo.resident_size / (1024ULL * 1024ULL);
+        [self recordDiagnosticEvent:[NSString stringWithFormat:@"MEMORY residentMB=%llu physicalMemoryMB=%llu", residentMB, (unsigned long long)(NSProcessInfo.processInfo.physicalMemory / (1024ULL * 1024ULL))]];
+    } else {
+        [self recordDiagnosticEvent:[NSString stringWithFormat:@"MEMORY task_info_failed=%d", result]];
+    }
 }
 
 + (void)endGameSessionWithExitCode:(int)code {
