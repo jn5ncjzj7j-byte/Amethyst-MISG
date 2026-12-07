@@ -5,6 +5,7 @@
 #import "ios_uikit_bridge.h"
 #import "utils.h"
 #include <dlfcn.h>
+#import <objc/runtime.h>
 
 @interface ForgeVersionCell : UITableViewCell
 @property (nonatomic, strong) UILabel *versionLabel;
