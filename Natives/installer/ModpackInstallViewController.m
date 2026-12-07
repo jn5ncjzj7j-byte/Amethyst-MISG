@@ -123,7 +123,7 @@
 
     self.searchField = [UITextField new];
     self.searchField.translatesAutoresizingMaskIntoConstraints = NO;
-    self.searchField.placeholder = @"Search modpack or Minecraft version...";
+    self.searchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Search modpack or Minecraft version..." attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.78 alpha:1.0]}];
     self.searchField.textColor = UIColor.whiteColor;
     self.searchField.tintColor = [self nexaColor:194 green:151 blue:255];
     self.searchField.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];

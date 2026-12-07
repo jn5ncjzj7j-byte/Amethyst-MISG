@@ -632,6 +632,9 @@ static NSString *MRCategorySymbol(NSString *category) {
     self.searchBar = [UISearchBar new];
     self.searchBar.delegate = self;
     self.searchBar.searchBarStyle = UISearchBarStyleMinimal;
+    self.searchBar.searchTextField.textColor = UIColor.whiteColor;
+    self.searchBar.searchTextField.tintColor = [UIColor colorWithRed:194.0/255.0 green:151.0/255.0 blue:255.0/255.0 alpha:1.0];
+    self.searchBar.searchTextField.backgroundColor = [UIColor colorWithRed:19.0/255.0 green:17.0/255.0 blue:38.0/255.0 alpha:1.0];
     self.searchBar.accessibilityIdentifier = @"content-search";
     [self updateSearchPlaceholder];
     UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.tableView.bounds.size.width, 110)];

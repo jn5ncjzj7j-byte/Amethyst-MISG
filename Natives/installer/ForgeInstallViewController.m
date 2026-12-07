@@ -156,6 +156,7 @@
 @property(nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *displayNameCache;
 @property(nonatomic, strong) dispatch_queue_t searchQueue;
 @property(atomic, strong) NSURLSessionDataTask *metadataTask;
+@property(nonatomic, strong) NSURLSession *metadataSession;
 @property(atomic, assign) NSUInteger metadataGeneration;
 - (void)finishLoadingVersions;
 - (void)requestMetadataAtURL:(NSURL *)url vendor:(NSString *)vendor generation:(NSUInteger)generation legacy:(BOOL)legacy;
@@ -221,6 +222,10 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
     self.searchController.searchResultsUpdater = (id<UISearchResultsUpdating>)self;
     self.searchController.obscuresBackgroundDuringPresentation = NO;
     self.searchController.searchBar.placeholder = @"Search versions";
+    self.searchController.searchBar.searchTextField.textColor = UIColor.whiteColor;
+    self.searchController.searchBar.searchTextField.tintColor = [UIColor colorWithRed:194.0/255.0 green:151.0/255.0 blue:255.0/255.0 alpha:1.0];
+    self.searchController.searchBar.searchTextField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Search versions" attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.78 alpha:1.0]}];
+    self.searchController.searchBar.searchTextField.backgroundColor = [UIColor colorWithRed:19.0/255.0 green:17.0/255.0 blue:38.0/255.0 alpha:1.0];
     self.navigationItem.searchController = self.searchController;
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
     self.definesPresentationContext = YES;
@@ -255,6 +260,12 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
     
     self.displayNameCache = [NSMutableDictionary new];
     self.searchQueue = dispatch_queue_create("com.amethyst.forge.search", DISPATCH_QUEUE_SERIAL);
+    NSURLSessionConfiguration *metadataConfiguration = [NSURLSessionConfiguration defaultSessionConfiguration];
+    metadataConfiguration.URLCache = [[NSURLCache alloc] initWithMemoryCapacity:8 * 1024 * 1024 diskCapacity:48 * 1024 * 1024 diskPath:@"NEXAForgeMetadata"];
+    metadataConfiguration.requestCachePolicy = NSURLRequestReturnCacheDataElseLoad;
+    metadataConfiguration.timeoutIntervalForRequest = 10.0;
+    metadataConfiguration.timeoutIntervalForResource = 14.0;
+    self.metadataSession = [NSURLSession sessionWithConfiguration:metadataConfiguration];
     
     [self loadMetadataFromVendor:@"Forge"];
 }
@@ -263,6 +274,7 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
     [self.searchDebounceTimer invalidate];
     self.searchDebounceTimer = nil;
     [self.metadataTask cancel];
+    [self.metadataSession invalidateAndCancel];
 }
 
 - (void)actionCancelDownload {
@@ -285,6 +297,9 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
 }
 
 - (void)actionClose {
+    self.metadataGeneration++;
+    [self.metadataTask cancel];
+    self.metadataTask = nil;
     [self.navigationController dismissViewControllerAnimated:YES completion:nil];
 }
 
@@ -337,9 +352,9 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
 
 - (void)requestMetadataAtURL:(NSURL *)url vendor:(NSString *)vendor generation:(NSUInteger)generation legacy:(BOOL)legacy {
     if (!url || generation != self.metadataGeneration) return;
-    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:18.0];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:10.0];
     [request setValue:@"NEXA-iOS" forHTTPHeaderField:@"User-Agent"];
-    NSURLSessionDataTask *task = [NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+    NSURLSessionDataTask *task = [self.metadataSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         if (generation != self.metadataGeneration) return;
         NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
         BOOL validResponse = status >= 200 && status < 300 && data.length > 0 && data.length <= 12 * 1024 * 1024;
@@ -380,14 +395,16 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
 
 - (void)switchToLoadingState {
     UIActivityIndicatorView *indicator = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:indicator];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:indicator];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose target:self action:@selector(actionClose)];
     [indicator startAnimating];
-    self.navigationController.modalInPresentation = YES;
+    self.navigationController.modalInPresentation = NO;
 }
 
 - (void)switchToReadyState {
-    UIActivityIndicatorView *indicator = (id)self.navigationItem.rightBarButtonItem.customView;
+    UIActivityIndicatorView *indicator = (id)self.navigationItem.leftBarButtonItem.customView;
     [indicator stopAnimating];
+    self.navigationItem.leftBarButtonItem = nil;
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose target:self action:@selector(actionClose)];
     self.navigationController.modalInPresentation = NO;
     [self.refreshControl endRefreshing];
@@ -601,6 +618,7 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
         
         if ([self isNumeric:majorComponent] && [self isNumeric:minorComponent]) {
             NSInteger major = majorComponent.integerValue;
+            if (major == 47) return @"1.20.1";
             if (major >= 26) return [NSString stringWithFormat:@"%@.%@", majorComponent, minorComponent];
             return [NSString stringWithFormat:@"1.%@.%@", majorComponent, minorComponent];
         }
@@ -1042,7 +1060,7 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
     if (![self isCurrentMetadataParser:parser]) return;
     NSString *vendor = objc_getAssociatedObject(parser, ForgeMetadataVendorKey);
     BOOL legacy = [objc_getAssociatedObject(parser, ForgeMetadataLegacyKey) boolValue];
-    if ([vendor isEqualToString:@"NeoForge"] && !legacy && !self.didLoadLegacyNeoForgeMetadata) {
+    if ([vendor isEqualToString:@"NeoForge"] && !legacy && !self.didLoadLegacyNeoForgeMetadata && ![self.versionList containsObject:@"1.20.1"]) {
         self.didLoadLegacyNeoForgeMetadata = YES;
         NSURL *legacyURL = [NSURL URLWithString:@"https://maven.neoforged.net/releases/net/neoforged/forge/maven-metadata.xml"];
         [self requestMetadataAtURL:legacyURL vendor:vendor generation:self.metadataGeneration legacy:YES];
