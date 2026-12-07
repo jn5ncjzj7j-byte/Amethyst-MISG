@@ -24,19 +24,19 @@
 ## Persistent Home Label and Responsive Modpack Artwork (December 6, 2026)
 - Kept the Home navigation title visible regardless of whether the sidebar is shown or hidden, and explicitly keeps the Home sidebar row label visible.
 - Replaced variable-size modpack result artwork with a fixed 72 × 72 point image area using aspect-fit scaling, so 720p, 1080p, and 4K source images cannot expand a result row to fill the screen.
-- Rebuilt modpack results as consistent NEXA dark cards with bounded title and description text and a fixed row height.
+- Rebuilt modpack results as consistent MISG dark cards with bounded title and description text and a fixed row height.
 - Build and physical iPad verification are pending.
 
-## NEXA Custom Launcher Selection and Download UI (December 6, 2026)
-- Replaced the profile editor's visible system version wheel with a custom searchable Minecraft version browser using NEXA-styled search, category filters, and selectable version cards.
-- Replaced the home profile selector's native search bar with a custom NEXA search field while retaining searchable profile/version names and selected-profile feedback.
+## MISG Custom Launcher Selection and Download UI (December 6, 2026)
+- Replaced the profile editor's visible system version wheel with a custom searchable Minecraft version browser using MISG-styled search, category filters, and selectable version cards.
+- Replaced the home profile selector's native search bar with a custom MISG search field while retaining searchable profile/version names and selected-profile feedback.
 - Redesigned account browsing with custom search, dark account cards, selected actions, and a custom Microsoft/local account chooser. Microsoft authentication still uses the platform's secure web authentication session.
-- Redesigned download progress with NEXA-styled overall progress and individual file progress cards, retaining the existing download task and progress observers.
+- Redesigned download progress with MISG-styled overall progress and individual file progress cards, retaining the existing download task and progress observers.
 - Build and iPad interaction testing are pending; verify version filtering, profile editing, account sign-in/removal, and live download progress before release.
 
 ## Sidebar Shortcuts and Java 25 Preference (December 6, 2026)
 - Moved the GitHub, Discord-server, and Changelog shortcut buttons slightly right and down to improve visibility in the iPad sidebar.
-- Changed the Discord shortcut to a game-controller-style icon and identified it to accessibility as the NEXA Discord server.
+- Changed the Discord shortcut to a game-controller-style icon and identified it to accessibility as the MISG Discord server.
 - Added `26.1 and newer` to Preferred Java Version, mapped to Java 25, with Java 25 as the default selection for that range.
 - Kept the Manage Runtimes screen organized with preferred-version rows above the installed Java 8, 17, 21, and 25 sections.
 - CI and physical iPad verification are pending.
@@ -100,7 +100,7 @@
 
 ### Version Picker
 - Added a visible search field for filtering Minecraft profiles by profile name or installed version.
-- Redesigned version entries as individual NEXA-styled cards with clearer profile/version labels and selected-profile indication.
+- Redesigned version entries as individual MISG-styled cards with clearer profile/version labels and selected-profile indication.
 
 ### Home Per-Profile Configuration
 - Added a Home shortcut to edit the currently selected Minecraft profile.
@@ -108,7 +108,7 @@
 - Kept these settings attached to the selected profile instead of applying global values.
 
 
-### NEXA Visual Redesign
+### MISG Visual Redesign
 - Rebuilt the Home dashboard around a dark cosmic theme with a glowing ring-free planet, starfield, and purple horizon.
 - Replaced translucent Liquid Glass styling in the launcher navigation and version toolbar with opaque, flat surfaces.
 - Moved Minecraft installation selection into its own control beside Play.
@@ -126,7 +126,7 @@
 - CurseForge browsing and import use the API key stored through the existing Settings control. Forge/NeoForge loader automation still requires implementation and all modpack paths need device testing.
 - Restored the Installed tab for resource packs and shaders with selected-profile file listing, search, refresh, and removal.
 - Restored long-press editing, duplicate/delete actions, FPS text formats, and reverse-scroll settings for custom controls.
-- Restored launcher font import/reset, including font registration and refreshing existing launcher views, while preserving the NEXA settings UI.
+- Restored launcher font import/reset, including font registration and refreshing existing launcher views, while preserving the MISG settings UI.
 - Linked CoreText in the iOS native target so the launcher font registration APIs resolve during linking.
 - Fixed a Modrinth version-details array crash and safely handled incomplete version-file metadata.
 - Restored advanced MobileGL and MoltenVK options and cursor outline roundness.
@@ -156,7 +156,7 @@
 - Added the native MoltenVK and Misg Rendered (Vulkan/Kosmic Krisp) choices to renderer settings.
 
 ### Stability and Layout Fixes
-- Replaced system action-sheet option lists with a searchable NEXA selection panel.
+- Replaced system action-sheet option lists with a searchable MISG selection panel.
 - Forced preference screens and profile editors to use an opaque dark theme with readable text, values, and controls.
 - Displayed friendly option names instead of internal renderer and control keys.
 - Kept the frame-rate option available on 60 Hz devices and added a separate VSync switch.
@@ -172,7 +172,7 @@
 - Corrected the iPad split layout so the sidebar no longer covers the Home dashboard.
 - Prevented repeated account refresh and queued layout work during navigation.
 - Fixed account switcher sizing and text clipping.
-- Restored the NEXA header mark when the sidebar is collapsed.
+- Restored the MISG header mark when the sidebar is collapsed.
 - Standardized touch handling for the redesigned launcher controls.
 ### Build correction — 2026-12-06
 - Fixed the Vulkan bridge compile failure by importing the launcher preference declarations and removing an unavailable `CAMetalLayer.displaySyncEnabled` property access.
@@ -185,8 +185,8 @@
 
 ## 1.1 (Development)
 
-### NEXA Launcher Interface
-- Introduced the first NEXA launcher interface while keeping the existing app identity and Minecraft launch systems.
+### MISG Launcher Interface
+- Introduced the first MISG launcher interface while keeping the existing app identity and Minecraft launch systems.
 - Reorganized the main navigation into Home, Versions, and Settings.
 - Added a Home dashboard with Minecraft branding, profile information, and a prominent Play action.
 - Added separate status cards for the selected Minecraft version, Java runtime, renderer, and allocated RAM.
@@ -244,7 +244,7 @@ You're helping to shape our future while we work to build a release.
 - This first pass does not instrument GGTU's internal settings screen or prove the native crash location; device testing and deeper instrumentation remain required.
 
 
-### NEXA sidebar footer — 2026-12-06
+### MISG sidebar footer — 2026-12-06
 - Adjusted the sidebar footer to respect the bottom safe area and keep all three shortcut buttons inside the sidebar.
 - Centered the GitHub, Discord, and Changelog shortcuts with a more compact layout.
 - Added a `JIT ON` indicator above the shortcuts that remains hidden when JIT is off.
