@@ -129,11 +129,24 @@ void* pojavCreateContext(basic_render_window_t* contextSrc) {
 
     static BOOL inited = NO;
     if (!inited) {
+        if (pojavInitOpenGL() != JNI_FALSE) {
+            NSLog(@"pojavCreateContext: renderer initialization failed for %s",
+                  getenv("AME_RENDERER") ?: "<unset>");
+            return NULL;
+        }
         inited = YES;
-        pojavInitOpenGL();
     }
 
-    return br_init_context(contextSrc);
+    if (!br_init_context) {
+        NSLog(@"pojavCreateContext: renderer context factory is unavailable");
+        return NULL;
+    }
+
+    basic_render_window_t *context = br_init_context(contextSrc);
+    if (!context) {
+        NSLog(@"pojavCreateContext: renderer failed to create a context");
+    }
+    return context;
 }
 
 void pojavSwapInterval(int interval) {
