@@ -24,6 +24,18 @@
 
 static void *ProgressObserverContext = &ProgressObserverContext;
 
+@interface NEXAHomeVersionTextField : PickTextField
+@end
+
+@implementation NEXAHomeVersionTextField
+
+- (BOOL)becomeFirstResponder {
+    [self sendActionsForControlEvents:UIControlEventEditingDidBegin];
+    return NO;
+}
+
+@end
+
 @interface NEXAVersionPickerViewController : UITableViewController <UITextFieldDelegate>
 @property(nonatomic) NSDictionary<NSString *, NSDictionary *> *profiles;
 @property(nonatomic) NSArray<NSString *> *profileNames;
@@ -204,7 +216,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         [self setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
     }
     UIToolbar *targetToolbar = self.toolbar;
-    self.versionTextField = [[PickTextField alloc] initWithFrame:CGRectMake(8, 5, MAX(220, targetToolbar.frame.size.width * 0.72 - 12), targetToolbar.frame.size.height - 10)];
+    self.versionTextField = [[NEXAHomeVersionTextField alloc] initWithFrame:CGRectMake(8, 5, MAX(220, targetToolbar.frame.size.width * 0.72 - 12), targetToolbar.frame.size.height - 10)];
     self.progressViewMain = [[UIProgressView alloc] initWithFrame:CGRectMake(0, 0, targetToolbar.frame.size.width, 0)];
     [self.versionTextField addTarget:self.versionTextField action:@selector(resignFirstResponder) forControlEvents:UIControlEventEditingDidEndOnExit];
     self.versionTextField.autoresizingMask = AUTORESIZE_MASKS;
@@ -224,7 +236,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     self.versionTextField.rightViewMode = UITextFieldViewModeAlways;
     self.versionTextField.textAlignment = NSTextAlignmentCenter;
 
-    self.versionTextField.inputView = [UIView new];
+    self.versionTextField.inputView = nil;
     [self.versionTextField addTarget:self action:@selector(showVersionPicker) forControlEvents:UIControlEventEditingDidBegin];
     [self reloadProfileList];
 
@@ -538,7 +550,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     }
 }
 
-- (void)showHomeVersionPickerFrom:(UIButton *)sender {
+- (void)showHomeVersionPickerFrom:(UIView *)sender {
     if (!NSThread.isMainThread) {
         dispatch_async(dispatch_get_main_queue(), ^{
             [self showHomeVersionPickerFrom:sender];

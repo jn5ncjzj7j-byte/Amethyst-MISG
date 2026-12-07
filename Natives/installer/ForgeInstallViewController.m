@@ -19,17 +19,20 @@
         self.versionLabel = [[UILabel alloc] init];
         self.versionLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
         self.versionLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        self.versionLabel.textColor = UIColor.whiteColor;
         self.versionLabel.lineBreakMode = NSLineBreakByTruncatingTail;
         [self.contentView addSubview:self.versionLabel];
         
         self.subtitleLabel = [[UILabel alloc] init];
         self.subtitleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
-        self.subtitleLabel.textColor = [UIColor secondaryLabelColor];
+        self.subtitleLabel.textColor = [UIColor colorWithWhite:0.68 alpha:1.0];
         self.subtitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
         self.subtitleLabel.numberOfLines = 1;
         self.subtitleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
         [self.contentView addSubview:self.subtitleLabel];
         
+        self.backgroundColor = [UIColor colorWithRed:12.0/255.0 green:12.0/255.0 blue:26.0/255.0 alpha:1.0];
+        self.contentView.backgroundColor = self.backgroundColor;
         self.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         
         [NSLayoutConstraint activateConstraints:@[
@@ -63,13 +66,14 @@
     self = [super initWithReuseIdentifier:reuseIdentifier];
     if (self) {
         UIView *containerView = [[UIView alloc] init];
-        containerView.backgroundColor = [UIColor systemGroupedBackgroundColor];
+        containerView.backgroundColor = [UIColor colorWithRed:20.0/255.0 green:18.0/255.0 blue:38.0/255.0 alpha:1.0];
         containerView.translatesAutoresizingMaskIntoConstraints = NO;
         [self.contentView addSubview:containerView];
         
         self.titleLabel = [[UILabel alloc] init];
         self.titleLabel.font = [UIFont boldSystemFontOfSize:18];
         self.titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        self.titleLabel.textColor = UIColor.whiteColor;
         [containerView addSubview:self.titleLabel];
         
         self.chevronImageView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.right"]];
@@ -150,19 +154,32 @@
 @property(nonatomic, strong) NSTimer *searchDebounceTimer;
 @property(nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *displayNameCache;
 @property(nonatomic, strong) dispatch_queue_t searchQueue;
+@property(atomic, strong) NSURLSessionDataTask *metadataTask;
+@property(atomic, assign) NSUInteger metadataGeneration;
 - (void)finishLoadingVersions;
+- (void)requestMetadataAtURL:(NSURL *)url vendor:(NSString *)vendor generation:(NSUInteger)generation legacy:(BOOL)legacy;
+- (BOOL)isCurrentMetadataParser:(NSXMLParser *)parser;
 @end
 
 @implementation ForgeInstallViewController
 
+static void *ForgeMetadataGenerationKey = &ForgeMetadataGenerationKey;
+static void *ForgeMetadataVendorKey = &ForgeMetadataVendorKey;
+static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
+
 - (void)viewDidLoad {
     [super viewDidLoad];
+    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    self.view.backgroundColor = [UIColor colorWithRed:7.0/255.0 green:8.0/255.0 blue:19.0/255.0 alpha:1.0];
+    self.tableView.backgroundColor = self.view.backgroundColor;
     
     if (self.navigationController) {
         self.navigationController.navigationBar.translucent = NO;
         UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
         [appearance configureWithOpaqueBackground];
-        appearance.backgroundColor = [UIColor systemBackgroundColor];
+        appearance.backgroundColor = [UIColor colorWithRed:7.0/255.0 green:8.0/255.0 blue:19.0/255.0 alpha:1.0];
+        appearance.titleTextAttributes = @{NSForegroundColorAttributeName: UIColor.whiteColor};
+        appearance.largeTitleTextAttributes = @{NSForegroundColorAttributeName: UIColor.whiteColor};
         self.navigationController.navigationBar.standardAppearance = appearance;
         self.navigationController.navigationBar.compactAppearance = appearance;
         self.navigationController.navigationBar.scrollEdgeAppearance = appearance;
@@ -293,12 +310,16 @@
 }
 
 - (void)loadMetadataFromVendor:(NSString *)vendor {
+    NSUInteger generation = self.metadataGeneration + 1;
+    self.metadataGeneration = generation;
+    [self.metadataTask cancel];
+    self.metadataTask = nil;
     [self switchToLoadingState];
-    
     self.isDataLoading = YES;
     self.didLoadLegacyNeoForgeMetadata = NO;
     self.isParsingLegacyNeoForgeMetadata = NO;
-    
+    self.currentVersionValue = [NSMutableString new];
+
     [self.dataLock lock];
     [self.visibilityList removeAllObjects];
     [self.versionList removeAllObjects];
@@ -306,27 +327,53 @@
     [self.filteredForgeList removeAllObjects];
     [self.displayNameCache removeAllObjects];
     [self.dataLock unlock];
-    
-    dispatch_async(dispatch_get_main_queue(), ^{
-        [self.tableView reloadData];
-    });
-    
-    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        NSURL *url = [[NSURL alloc] initWithString:self.endpoints[vendor][@"metadata"]];
-        NSXMLParser *parser = [[NSXMLParser alloc] initWithContentsOfURL:url];
-        parser.delegate = self;
-        
-        self.currentVersionValue = [NSMutableString new];
-        
-        if (![parser parse]) {
+
+    [self.tableView reloadData];
+    NSURL *url = [NSURL URLWithString:self.endpoints[vendor][@"metadata"]];
+    [self requestMetadataAtURL:url vendor:vendor generation:generation legacy:NO];
+}
+
+- (void)requestMetadataAtURL:(NSURL *)url vendor:(NSString *)vendor generation:(NSUInteger)generation legacy:(BOOL)legacy {
+    if (!url || generation != self.metadataGeneration) return;
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:18.0];
+    [request setValue:@"NEXA-iOS" forHTTPHeaderField:@"User-Agent"];
+    NSURLSessionDataTask *task = [NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        if (generation != self.metadataGeneration) return;
+        NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+        BOOL validResponse = status >= 200 && status < 300 && data.length > 0 && data.length <= 12 * 1024 * 1024;
+        if (error || !validResponse) {
+            NSError *requestError = error ?: [NSError errorWithDomain:@"NEXAForgeMetadata" code:status userInfo:@{NSLocalizedDescriptionKey: data.length > 12 * 1024 * 1024 ? @"The version list response was too large." : @"The version server returned an invalid or empty response."}];
+            if (legacy) {
+                self.isParsingLegacyNeoForgeMetadata = NO;
+                [self finishLoadingVersions];
+                return;
+            }
             dispatch_async(dispatch_get_main_queue(), ^{
+                if (generation != self.metadataGeneration) return;
                 self.isDataLoading = NO;
-                [self.refreshControl endRefreshing];
-                showDialog(localize(@"Error", nil), parser.parserError.localizedDescription);
-                [self actionClose];
+                [self switchToReadyState];
+                [self.tableView reloadData];
+                showDialog(@"Unable to Load Versions", requestError.localizedDescription);
             });
+            return;
         }
-    });
+
+        NSXMLParser *parser = [[NSXMLParser alloc] initWithData:data];
+        parser.delegate = self;
+        objc_setAssociatedObject(parser, ForgeMetadataGenerationKey, @(generation), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(parser, ForgeMetadataVendorKey, vendor, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(parser, ForgeMetadataLegacyKey, @(legacy), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        self.currentVersionValue = [NSMutableString new];
+        self.isParsingLegacyNeoForgeMetadata = legacy;
+        [parser parse];
+    }];
+    self.metadataTask = task;
+    [task resume];
+}
+
+- (BOOL)isCurrentMetadataParser:(NSXMLParser *)parser {
+    NSNumber *generation = objc_getAssociatedObject(parser, ForgeMetadataGenerationKey);
+    return generation && generation.unsignedIntegerValue == self.metadataGeneration;
 }
 
 - (void)switchToLoadingState {
@@ -990,19 +1037,13 @@
 #pragma mark - NSXMLParserDelegate
 
 - (void)parserDidEndDocument:(NSXMLParser *)parser {
-    if ([self.currentVendor isEqualToString:@"NeoForge"] && !self.didLoadLegacyNeoForgeMetadata) {
+    if (![self isCurrentMetadataParser:parser]) return;
+    NSString *vendor = objc_getAssociatedObject(parser, ForgeMetadataVendorKey);
+    BOOL legacy = [objc_getAssociatedObject(parser, ForgeMetadataLegacyKey) boolValue];
+    if ([vendor isEqualToString:@"NeoForge"] && !legacy && !self.didLoadLegacyNeoForgeMetadata) {
         self.didLoadLegacyNeoForgeMetadata = YES;
-        self.isParsingLegacyNeoForgeMetadata = YES;
-        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-            self.currentVersionValue = [NSMutableString new];
-            NSURL *legacyURL = [NSURL URLWithString:@"https://maven.neoforged.net/releases/net/neoforged/forge/maven-metadata.xml"];
-            NSXMLParser *legacyParser = [[NSXMLParser alloc] initWithContentsOfURL:legacyURL];
-            legacyParser.delegate = self;
-            if (![legacyParser parse] && self.isParsingLegacyNeoForgeMetadata) {
-                self.isParsingLegacyNeoForgeMetadata = NO;
-                [self finishLoadingVersions];
-            }
-        });
+        NSURL *legacyURL = [NSURL URLWithString:@"https://maven.neoforged.net/releases/net/neoforged/forge/maven-metadata.xml"];
+        [self requestMetadataAtURL:legacyURL vendor:vendor generation:self.metadataGeneration legacy:YES];
         return;
     }
     self.isParsingLegacyNeoForgeMetadata = NO;
@@ -1103,9 +1144,11 @@
         [self.dataLock unlock];
         
         self.isDataLoading = NO;
-
         [self switchToReadyState];
         [self.tableView reloadData];
+        if (self.versionList.count == 0) {
+            showDialog(@"No Versions Found", @"The version server did not provide any installable versions. Pull down to try again.");
+        }
         
         if (self.versionList.count > 0) {
             [self.tableView setContentOffset:CGPointZero animated:YES];
@@ -1114,6 +1157,7 @@
 }
 
 - (void)parser:(NSXMLParser *)parser didStartElement:(NSString *)elementName namespaceURI:(NSString *)namespaceURI qualifiedName:(NSString *)qualifiedName attributes:(NSDictionary *)attributeDict {
+    if (![self isCurrentMetadataParser:parser]) return;
     self.isVersionElement = [elementName isEqualToString:@"version"];
     if (self.isVersionElement) {
         [self.currentVersionValue setString:@""];
@@ -1121,12 +1165,14 @@
 }
 
 - (void)parser:(NSXMLParser *)parser foundCharacters:(NSString *)string {
+    if (![self isCurrentMetadataParser:parser]) return;
     if (self.isVersionElement) {
         [self.currentVersionValue appendString:string];
     }
 }
 
 - (void)parser:(NSXMLParser *)parser didEndElement:(NSString *)elementName namespaceURI:(NSString *)namespaceURI qualifiedName:(NSString *)qName {
+    if (![self isCurrentMetadataParser:parser]) return;
     if ([elementName isEqualToString:@"version"]) {
         NSString *versionString = [self.currentVersionValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if (versionString.length > 0) {
@@ -1137,18 +1183,21 @@
 }
 
 - (void)parser:(NSXMLParser *)parser parseErrorOccurred:(NSError *)parseError {
-    if (self.isParsingLegacyNeoForgeMetadata) {
+    if (![self isCurrentMetadataParser:parser]) return;
+    BOOL legacy = [objc_getAssociatedObject(parser, ForgeMetadataLegacyKey) boolValue];
+    if (legacy) {
         self.isParsingLegacyNeoForgeMetadata = NO;
         NSLog(@"[NeoForge Installer] Legacy metadata unavailable: %@", parseError.localizedDescription);
         [self finishLoadingVersions];
         return;
     }
+    NSUInteger generation = self.metadataGeneration;
     dispatch_async(dispatch_get_main_queue(), ^{
+        if (generation != self.metadataGeneration) return;
         self.isDataLoading = NO;
-        
-        [self.refreshControl endRefreshing];
-        showDialog(@"Error Loading Versions", parseError.localizedDescription);
         [self switchToReadyState];
+        [self.tableView reloadData];
+        showDialog(@"Error Loading Versions", parseError.localizedDescription);
     });
 }
 
