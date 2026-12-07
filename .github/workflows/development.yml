@@ -41,7 +41,7 @@ jobs:
       - name: Upload iOS IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Amethyst-Nexa-iOS-IPA
-          path: artifacts/org.angelauramc.amethyst-*-ios.ipa
+          name: MISG-Amethyst-iOS-IPA
+          path: artifacts/com.misg.amethyst-*-ios.ipa
           if-no-files-found: error
           compression-level: 0
