@@ -610,11 +610,23 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     }
     margv[++margc] = cacio_classpath.UTF8String;
 
-    // FIXME: the JVM arg is deprecated; and it is currently broken for Java 25
-    if (!getenv("JVM_KEEP_UseCompressedClassPointers") || !getEntitlementValue(@"com.apple.developer.kernel.extended-virtual-addressing")) {
-        // In jailed environment, where extended virtual addressing entitlement isn't
-        // present (for free dev account), allocating compressed space fails.
-        // FIXME: does extended VA allow allocating compressed class space?
+    NSString *runtimeReleasePath = [javaHome stringByAppendingPathComponent:@"release"];
+    NSString *runtimeRelease = [NSString stringWithContentsOfFile:runtimeReleasePath encoding:NSUTF8StringEncoding error:nil];
+    NSRegularExpression *runtimeVersionRegex = [NSRegularExpression regularExpressionWithPattern:@"JAVA_VERSION=\"([^\"]+)\"" options:0 error:nil];
+    NSTextCheckingResult *runtimeVersionMatch = [runtimeVersionRegex firstMatchInString:runtimeRelease ?: @"" options:0 range:NSMakeRange(0, (runtimeRelease ?: @"").length)];
+    int runtimeMajorVersion = minVersion;
+    if (runtimeVersionMatch) {
+        NSString *runtimeVersion = [runtimeRelease substringWithRange:[runtimeVersionMatch rangeAtIndex:1]];
+        NSArray<NSString *> *runtimeVersionParts = [runtimeVersion componentsSeparatedByString:@"."];
+        NSUInteger majorIndex = [runtimeVersion hasPrefix:@"1."] ? 1 : 0;
+        if (majorIndex < runtimeVersionParts.count) {
+            runtimeMajorVersion = runtimeVersionParts[majorIndex].intValue;
+        }
+    }
+    [RendererCrashTracker recordCheckpoint:[NSString stringWithFormat:@"Java runtime detected: major=%d path=%@", runtimeMajorVersion, javaHome]];
+    if (runtimeMajorVersion >= 25) {
+        NSLog(@"[JavaLauncher] Skipping -XX:-UseCompressedClassPointers for Java %d because this option is unsupported by the Java 25+ runtime path", runtimeMajorVersion);
+    } else if (!getenv("JVM_KEEP_UseCompressedClassPointers") || !getEntitlementValue(@"com.apple.developer.kernel.extended-virtual-addressing")) {
         margv[++margc] = "-XX:-UseCompressedClassPointers";
     }
 
