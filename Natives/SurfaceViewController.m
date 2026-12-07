@@ -247,7 +247,7 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
         static NSUInteger accumulatedFrames = 0;
         accumulatedFrames += amethystTakeRenderedFrames();
         CFTimeInterval now = CACurrentMediaTime();
-        if (lastDiagnosticMemoryUpdate == 0 || now - lastDiagnosticMemoryUpdate >= 10.0) {
+        if (lastDiagnosticMemoryUpdate == 0 || now - lastDiagnosticMemoryUpdate >= 2.0) {
             [RendererCrashTracker recordMemorySnapshot];
             lastDiagnosticMemoryUpdate = now;
         }

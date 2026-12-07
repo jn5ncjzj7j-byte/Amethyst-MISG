@@ -395,8 +395,15 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     } else {
         allocmem = getPrefInt(@"java.allocated_memory");
     }
+    int requestedAllocmem = allocmem;
+    BOOL hasIncreasedMemoryLimit = getEntitlementValue(@"com.apple.developer.kernel.increased-memory-limit");
+    int safeHeapLimit = (int)roundf((NSProcessInfo.processInfo.physicalMemory >> 20) * 0.30);
+    if (!hasIncreasedMemoryLimit && allocmem > safeHeapLimit) {
+        allocmem = safeHeapLimit;
+        [RendererCrashTracker recordDiagnosticEvent:[NSString stringWithFormat:@"MEMORY_SAFETY_LIMIT requestedHeapMB=%d cappedHeapMB=%d reason=no increased-memory-limit entitlement", requestedAllocmem, allocmem]];
+    }
     NSLog(@"[JavaLauncher] Max RAM allocation is set to %d MB", allocmem);
-    [RendererCrashTracker recordCheckpoint:[NSString stringWithFormat:@"Java memory allocation selected: %d MB", allocmem]];
+    [RendererCrashTracker recordCheckpoint:[NSString stringWithFormat:@"Java memory allocation selected: %d MB (requested %d MB)", allocmem, requestedAllocmem]];
     [RendererCrashTracker recordMemorySnapshot];
     if (!validateVirtualMemorySpace(allocmem)) {
         UIKit_returnToSplitView();
