@@ -1,28 +1,28 @@
 
 <div align="center">
-  <img src="Natives/Assets.xcassets/AppIcon-Light.appiconset/1024x1024.png" alt="Amethyst Nexa Icon" width="120" style="border-radius: 24px;">
+  <img src="Natives/Assets.xcassets/AppIcon-Light.appiconset/1024x1024.png" alt="Amethyst MISG Amethyst Icon" width="120" style="border-radius: 24px;">
 </div>
-<h1 align="center">Nexa</h1>
-<p align="center"><sub>Nexa Launcher a minecaft launcher (unofficial) for ios</sub></p>
+<h1 align="center">MISG Amethyst</h1>
+<p align="center"><sub>MISG Amethyst Launcher a minecaft launcher (unofficial) for ios</sub></p>
 <div align="center">
-  <img alt="Build Status" src="https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml/badge.svg?branch=nexa%2Fmigrate-launcher-redesign-fixes">
-  <img alt="Downloads" src="https://img.shields.io/github/downloads/jn5ncjzj7j-byte/Amethyst-Nexa/total?label=Downloads&style=flat">
-  <img alt="Release" src="https://img.shields.io/github/v/release/jn5ncjzj7j-byte/Amethyst-Nexa?style=flat">
-  <img alt="License" src="https://img.shields.io/github/license/jn5ncjzj7j-byte/Amethyst-Nexa?style=flat">
+  <img alt="Build Status" src="https://github.com/jn5ncjzj7j-byte/Amethyst-MISG/actions/workflows/development.yml/badge.svg?branch=nexa%2Fmigrate-launcher-redesign-fixes">
+  <img alt="Downloads" src="https://img.shields.io/github/downloads/jn5ncjzj7j-byte/Amethyst-MISG/total?label=Downloads&style=flat">
+  <img alt="Release" src="https://img.shields.io/github/v/release/jn5ncjzj7j-byte/Amethyst-MISG?style=flat">
+  <img alt="License" src="https://img.shields.io/github/license/jn5ncjzj7j-byte/Amethyst-MISG?style=flat">
 </div>
 
-## Project Progress — NEXA Development
+## Project Progress — MISG Development
 
 > **Estimated project completion: 66% · Estimated remaining work: 34%**
 >
-> This is a weighted engineering estimate for the currently documented NEXA development scope, not an official release-readiness score. Percentages are based on implemented code and recorded device checks. Features that compile but have not been tested on a physical device are not counted as fully verified. The estimate will change as the scope and test results change.
+> This is a weighted engineering estimate for the currently documented MISG development scope, not an official release-readiness score. Percentages are based on implemented code and recorded device checks. Features that compile but have not been tested on a physical device are not counted as fully verified. The estimate will change as the scope and test results change.
 
 <details>
 <summary>📊 Progress by system</summary>
 
 | System | Estimated completion | Remaining | Current state |
 |---|---:|---:|---|
-| NEXA interface and navigation | 90% | 10% | Main redesign implemented; final layout and accessibility checks remain |
+| MISG interface and navigation | 90% | 10% | Main redesign implemented; final layout and accessibility checks remain |
 | Versions, profiles, and accounts | 85% | 15% | Search, profile-specific settings, account handling; broader regression testing remains |
 | Java runtime and Minecraft launching | 75% | 25% | Core launch path and runtime setup exist; newer-version compatibility gaps remain |
 | Renderer integration and frame pacing | 60% | 40% | OpenGL/Vulkan paths and VSync controls; renderer-specific stability and integration remain |
@@ -42,15 +42,15 @@ The weighted estimate uses the work areas above as the current project scope. It
 <details>
 <summary>✅ Completed and implemented</summary>
 
-#### NEXA interface
-- Rebuilt the launcher Home dashboard with the NEXA dark cosmic visual style and opaque, flat surfaces instead of Liquid Glass.
+#### MISG interface
+- Rebuilt the launcher Home dashboard with the MISG dark cosmic visual style and opaque, flat surfaces instead of Liquid Glass.
 - Reorganized primary navigation into Home, Versions, and Settings.
 - Added the Minecraft banner, selected profile information, Java/runtime/renderer/RAM status, Play action, and Mods/Resource Packs/Shaders/News cards.
 - Added the account/profile switcher in the main content header and sidebar footer shortcuts for GitHub, Discord, and Changelog.
 - Added responsive iPad split-layout handling, sidebar sizing, and content-width adaptation.
-- Added searchable profile/version selection and NEXA-styled version cards.
+- Added searchable profile/version selection and MISG-styled version cards.
 - Added profile-specific Java version, renderer, and memory settings through the Home shortcut.
-- Replaced system action sheets with a searchable NEXA selection panel and improved contrast/readability.
+- Replaced system action sheets with a searchable MISG selection panel and improved contrast/readability.
 
 #### Accounts, profiles, and launching
 - Restored account duplicate detection using Minecraft profile identifiers and safe account-file renaming when usernames change.
@@ -174,7 +174,7 @@ The A14 GPU family information makes this worth testing, but the runtime capabil
 <details>
 <summary>🧪 CI and device verification</summary>
 
-- Latest tracked development workflow: [Build #158](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/runs/47613232513) — **in_progress (no final result yet)**.
+- Latest tracked development workflow: [Build #158](https://github.com/jn5ncjzj7j-byte/Amethyst-MISG/actions/runs/47613232513) — **in_progress (no final result yet)**.
 - The preceding Frame Generation workflow #157 was cancelled when a newer commit triggered another run; it was not a successful build.
 - A CI success only confirms the configured build workflow. It does not prove Minecraft launches, a renderer works, or Frame Generation functions.
 - Device testing should record the complete `latestlog.txt`, Minecraft version, loader/mod list, selected renderer, and the exact action that caused a failure.
@@ -202,7 +202,7 @@ The project should not be marked release-ready until all of these are true:
 <details>
 <summary>🛠️ View recent fixes and improvements</summary>
 
-- **NEXA preference UI:** Replaced system option action sheets with a searchable selection panel, applied an opaque dark theme with readable text, and aligned displayed option names with their saved values.
+- **MISG preference UI:** Replaced system option action sheets with a searchable selection panel, applied an opaque dark theme with readable text, and aligned displayed option names with their saved values.
 - **Frame pacing:** Added a VSync preference for OpenGL swap intervals and the Vulkan Metal presentation layer. The frame-rate option is now available on 60 Hz devices; actual refresh remains limited by the device display.
 - **FPS reporting:** The FPS counter has been confirmed working on-device with both Vulkan and OpenGL.
 The following fixes and improvements have been made in this repository:
@@ -221,7 +221,7 @@ The following fixes and improvements have been made in this repository:
 - **NeoForge compatibility:** Restored legacy 1.20.1 installer handling and metadata fallback while retaining Minecraft 26+ version parsing. Build verification is pending.
 - **A14 Zink stability:** Restored the conservative default that disables Mesa GL threading on A14 and older devices unless the user explicitly overrides the setting.
 - **Account handling:** Restored duplicate-account detection by Minecraft profile ID/XUID and safe account-file renaming when usernames change.
-- **Build failure fixes:** Restored the missing `parentEditor` declaration used by the custom-control editor. The next build then exposed missing launcher-font import state and refresh helpers; restored the font registration, application-wide font refresh, and import-state property from the old implementation while preserving the NEXA settings screen. A new build is required to verify both fixes. The following linker failure was caused by `CoreText` not being linked; added `-framework CoreText` to the native target.
+- **Build failure fixes:** Restored the missing `parentEditor` declaration used by the custom-control editor. The next build then exposed missing launcher-font import state and refresh helpers; restored the font registration, application-wide font refresh, and import-state property from the old implementation while preserving the MISG settings screen. A new build is required to verify both fixes. The following linker failure was caused by `CoreText` not being linked; added `-framework CoreText` to the native target.
 - **iPad interface and Thai localization:** Improved iPad interface-idiom detection and updated Thai localization.
 
 </details>
@@ -270,7 +270,7 @@ If you cannot, [AltStore](https://altstore.io) and [SideStore](https://sidestore
 
 ### Installing Amethyst
 #### Release build (TrollStore)
-1. Download an IPA of Amethyst in [Releases](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/releases).
+1. Download an IPA of Amethyst in [Releases](https://github.com/jn5ncjzj7j-byte/Amethyst-MISG/releases).
 2. Open the package in TrollStore using the share menu.
 
 #### Release build (AltStore/SideStore trusted source)
@@ -278,7 +278,7 @@ These builds will be available soon, stay tuned.
 
 #### Nightly builds
 *These builds can contain game-breaking bugs. Use with caution.*
-1. Download an IPA build of Amethyst in the [Actions tab](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions).
+1. Download an IPA build of Amethyst in the [Actions tab](https://github.com/jn5ncjzj7j-byte/Amethyst-MISG/actions).
 2. Open the downloaded IPA in your sideloading app to install.
 
 #### Nightly builds (AltStore/SideStore trusted sources)
@@ -298,7 +298,7 @@ Amethyst makes use of **just-in-time compilation**, or JIT, to provide usable sp
 
 ### Current development build status
 
-The latest tracked development workflow is [Build #158](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/runs/47613232513) and is currently **in_progress**. Earlier build #157 was cancelled when a newer commit superseded it. The latest source includes fixes for the provider declarations, EGL/Vulkan bridge issues, UIKit availability, Minecraft option handling, and file-picker types. Wait for the current workflow result before treating the branch as build-verified.
+The latest tracked development workflow is [Build #158](https://github.com/jn5ncjzj7j-byte/Amethyst-MISG/actions/runs/47613232513) and is currently **in_progress**. Earlier build #157 was cancelled when a newer commit superseded it. The latest source includes fixes for the provider declarations, EGL/Vulkan bridge issues, UIKit availability, Minecraft option handling, and file-picker types. Wait for the current workflow result before treating the branch as build-verified.
 
 ### Local content import and low-memory handling
 
@@ -366,10 +366,10 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 
 
 <details>
-<summary>🧭 NEXA sidebar footer and JIT indicator</summary>
+<summary>🧭 MISG sidebar footer and JIT indicator</summary>
 
 - Shifted the GitHub, Discord-server, and Changelog shortcut group slightly right and down to keep the buttons comfortably visible.
-- Replaced the generic Discord chat bubble with a game-controller-style Discord server shortcut icon and clarified its accessibility label as `NEXA Discord Server`.
+- Replaced the generic Discord chat bubble with a game-controller-style Discord server shortcut icon and clarified its accessibility label as `MISG Discord Server`.
 - Added the `26.1 and newer` preferred Java mapping, defaulting to Java 25 and requiring an installed Java 25 runtime when selected.
 - The Manage Runtimes screen retains its preferred-version rows followed by separate installed Java runtime sections; iPad visual verification remains pending.
 
@@ -431,11 +431,11 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 
 
 <details>
-<summary>🎮 NEXA custom selectors, accounts, and downloader</summary>
+<summary>🎮 MISG custom selectors, accounts, and downloader</summary>
 
 - Added a custom searchable Minecraft version browser with Installed, Release, Snapshot, Old Beta, and Old Alpha filters.
-- Replaced the profile selector search bar with a NEXA-styled search field and retained search across profile names and Minecraft versions.
-- Added custom searchable account cards and a NEXA Microsoft/local account chooser. Microsoft sign-in continues through Apple's secure authentication session.
+- Replaced the profile selector search bar with a MISG-styled search field and retained search across profile names and Minecraft versions.
+- Added custom searchable account cards and a MISG Microsoft/local account chooser. Microsoft sign-in continues through Apple's secure authentication session.
 - Rebuilt the download progress screen with custom overall and per-file progress cards while keeping the existing download engine.
 - Build and device verification remain pending.
 
@@ -447,7 +447,7 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 
 - The Home navigation title remains visible in both sidebar-visible and sidebar-hidden layouts.
 - Modpack thumbnails use a fixed 72 × 72 point aspect-fit frame. Large source artwork is contained rather than determining the row height.
-- Modpack results use consistent dark NEXA cards with bounded text and fixed-height rows.
+- Modpack results use consistent dark MISG cards with bounded text and fixed-height rows.
 - CI and physical iPad verification are pending.
 
 </details>
