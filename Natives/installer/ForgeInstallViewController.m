@@ -261,6 +261,7 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
 - (void)dealloc {
     [self.searchDebounceTimer invalidate];
     self.searchDebounceTimer = nil;
+    [self.metadataTask cancel];
 }
 
 - (void)actionCancelDownload {
@@ -1051,8 +1052,9 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
 }
 
 - (void)finishLoadingVersions {
-        dispatch_async(dispatch_get_main_queue(), ^{
-
+    NSUInteger generation = self.metadataGeneration;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (generation != self.metadataGeneration) return;
         [self.dataLock lock];
         
         NSString *vendor = self.currentVendor;
