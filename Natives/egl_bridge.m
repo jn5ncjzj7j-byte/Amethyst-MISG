@@ -113,8 +113,7 @@ void pojavSetWindowHint(int hint, int value) {
 }
 
 void pojavSwapBuffers() {
-    br_swap_buffers();
-    amethystRecordRenderedFrame();
+    if (br_swap_buffers) br_swap_buffers();
 }
 
 void pojavMakeCurrent(basic_render_window_t* window) {
