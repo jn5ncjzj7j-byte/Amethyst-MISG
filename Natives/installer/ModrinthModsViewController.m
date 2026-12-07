@@ -506,6 +506,8 @@ static NSString *MRCategorySymbol(NSString *category) {
 @property(nonatomic) NSUInteger installedGeneration;
 @property(nonatomic) ModrinthModInstallation *installedOperation;
 @property(nonatomic) NSMutableSet<NSString *> *recentImportedFilenames;
+@property(nonatomic) NSMutableArray<NSDictionary *> *pendingBatchUpdates;
+@property(nonatomic) NSUInteger batchUpdateIndex;
 
 @end
 
@@ -926,8 +928,53 @@ static NSString *MRCategorySymbol(NSString *category) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (generation != self.installedGeneration || ![context isEqual:self.profileSignature]) return;
             self.installedEntries = entries; self.installedError = error; self.installedLoading = NO; [self.tableView reloadData];
+            if (updates && !error && [self.contentType isEqual:@"mod"]) [self confirmAvailableUpdates:entries];
         });
     });
+}
+
+- (void)confirmAvailableUpdates:(NSArray<NSDictionary *> *)entries {
+    NSMutableArray *updates = [NSMutableArray new];
+    for (NSDictionary *entry in entries) if ([entry[@"enabled"] boolValue] && [entry[@"update"] isKindOfClass:NSDictionary.class]) [updates addObject:entry];
+    if (!updates.count || self.presentedViewController || self.pendingBatchUpdates.count) return;
+    NSString *title = [NSString stringWithFormat:@"Do you want to update %lu %@?", (unsigned long)updates.count, updates.count == 1 ? @"mod" : @"mods"];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:@"Available compatible updates have been found for your installed mods." preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Update All" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        self.pendingBatchUpdates = updates;
+        self.batchUpdateIndex = 0;
+        [self updateNextBatchMod];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)updateNextBatchMod {
+    if (!self.pendingBatchUpdates.count || self.batchUpdateIndex >= self.pendingBatchUpdates.count) {
+        self.pendingBatchUpdates = nil;
+        self.batchUpdateIndex = 0;
+        [self refreshInstalled:NO];
+        return;
+    }
+    NSDictionary *entry = self.pendingBatchUpdates[self.batchUpdateIndex];
+    NSDictionary *version = entry[@"update"];
+    NSString *directory = self.installedDirectory;
+    NSArray *context = self.profileSignature;
+    self.installedOperation = [ModrinthModInstallation installationForDirectory:directory projectID:entry[@"version"][@"project_id"] ?: @"" provider:entry[@"provider"] ?: @"modrinth"];
+    __weak typeof(self) weakSelf = self;
+    __block BOOL wasBusy = NO;
+    self.installedOperation.stateChanged = ^{
+        typeof(self) self = weakSelf;
+        if (!self || ![context isEqual:self.profileSignature]) return;
+        if (self.installedOperation.busy) wasBusy = YES;
+        if (wasBusy && !self.installedOperation.busy && !self.installedOperation.checking) {
+            wasBusy = NO;
+            NSError *error = self.installedOperation.error;
+            self.batchUpdateIndex++;
+            if (error) [self showInstalledError:error];
+            [self updateNextBatchMod];
+        } else if (self.isInstalledMode) [self.tableView reloadData];
+    };
+    [self.installedOperation installVersion:version resolvingDependenciesWithFilters:self.profileDefaults];
 }
 - (UITableViewCell *)installedCell:(UITableView *)tableView indexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
@@ -989,8 +1036,14 @@ static NSString *MRCategorySymbol(NSString *category) {
         if (self.installedOperation.busy) wasBusy = YES;
         if (wasBusy && !self.installedOperation.busy && !self.installedOperation.checking) {
             wasBusy = NO;
-            if (self.installedOperation.error) [self showInstalledError:self.installedOperation.error];
-            [self refreshInstalled:NO];
+            if (self.pendingBatchUpdates.count) {
+                self.batchUpdateIndex++;
+                if (self.installedOperation.error) [self showInstalledError:self.installedOperation.error];
+                [self updateNextBatchMod];
+            } else {
+                if (self.installedOperation.error) [self showInstalledError:self.installedOperation.error];
+                [self refreshInstalled:NO];
+            }
         } else if (self.isInstalledMode) [self.tableView reloadData];
     };
     if (!version) [self.installedOperation resolveDependenciesWithFilters:self.profileDefaults];
