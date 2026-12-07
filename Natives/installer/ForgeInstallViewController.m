@@ -161,11 +161,11 @@
 - (BOOL)isCurrentMetadataParser:(NSXMLParser *)parser;
 @end
 
-@implementation ForgeInstallViewController
-
 static void *ForgeMetadataGenerationKey = &ForgeMetadataGenerationKey;
 static void *ForgeMetadataVendorKey = &ForgeMetadataVendorKey;
 static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
+
+@implementation ForgeInstallViewController
 
 - (void)viewDidLoad {
     [super viewDidLoad];
