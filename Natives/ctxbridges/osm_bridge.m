@@ -5,6 +5,7 @@
 #include <stdatomic.h>
 #include <pthread.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 extern void amethystRecordRenderedFrame(void);
@@ -17,6 +18,7 @@ extern void amethystRecordRenderedFrame(void);
 
 static osmesa_library handle;
 static void *osm_renderer_handle;
+static __thread bool osm_current_bound;
 static _Atomic bool osm_frame_pending;
 static pthread_mutex_t osm_context_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -113,6 +115,15 @@ static bool osm_apply_current_ll(void) {
     if (currentBundle->osm.buffer &&
         currentBundle->osm.width == width &&
         currentBundle->osm.height == height) {
+        if (osm_current_bound) return true;
+        if (!handle.OSMesaMakeCurrent(currentBundle->osm.context, currentBundle->osm.buffer,
+                                      GL_UNSIGNED_BYTE, (GLsizei)width, (GLsizei)height)) {
+            NSLog(@"OSMBridge: failed to bind the OSMesa context");
+            return false;
+        }
+        handle.OSMesaPixelStore(OSMESA_ROW_LENGTH, (GLint)width);
+        handle.OSMesaPixelStore(OSMESA_Y_UP, 0);
+        osm_current_bound = true;
         return true;
     }
 
@@ -136,6 +147,7 @@ static bool osm_apply_current_ll(void) {
     currentBundle->osm.buffer = buffer;
     currentBundle->osm.width = (uint32_t)width;
     currentBundle->osm.height = (uint32_t)height;
+    osm_current_bound = true;
     return true;
 }
 
@@ -144,6 +156,7 @@ void osm_make_current(osm_render_window_t *bundle) {
         if (currentBundle && handle.OSMesaMakeCurrent) {
             handle.OSMesaMakeCurrent(NULL, NULL, 0, 0, 0);
         }
+        osm_current_bound = false;
         currentBundle = NULL;
         return;
     }
@@ -160,9 +173,11 @@ void osm_make_current(osm_render_window_t *bundle) {
                                       GL_UNSIGNED_BYTE, (GLsizei)currentBundle->osm.width,
                                       (GLsizei)currentBundle->osm.height)) {
             NSLog(@"OSMBridge: failed to restore the current OSMesa context");
+            osm_current_bound = false;
         } else {
             handle.OSMesaPixelStore(OSMESA_ROW_LENGTH, (GLint)currentBundle->osm.width);
             handle.OSMesaPixelStore(OSMESA_Y_UP, 0);
+            osm_current_bound = true;
         }
         return;
     }
@@ -232,6 +247,7 @@ void osm_terminate(void) {
     if (currentBundle && handle.OSMesaMakeCurrent) {
         handle.OSMesaMakeCurrent(NULL, NULL, 0, 0, 0);
     }
+    osm_current_bound = false;
     currentBundle = NULL;
 
     pthread_mutex_lock(&osm_context_lock);
