@@ -410,7 +410,7 @@ dep_ame_vulkan:
 		$(SOURCEDIR)/Natives/ctxbridges/vk_loader_shim.c || exit 1
 	echo '[Amethyst v$(VERSION)] dep_ame_vulkan - end'
 
-assets:
+assets: native
 	echo '[Amethyst v$(VERSION)] assets - start'
 	if [ '$(IOS)' = '0' ] && [ '$(DETECTPLAT)' = 'Darwin' ]; then \
 		mkdir -p $(WORKINGDIR)/AngelAuraAmethyst.app/Base.lproj; \
