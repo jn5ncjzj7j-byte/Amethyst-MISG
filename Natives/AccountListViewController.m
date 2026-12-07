@@ -29,7 +29,7 @@
     title.textColor = UIColor.whiteColor;
     UILabel *subtitle = [UILabel new];
     subtitle.translatesAutoresizingMaskIntoConstraints = NO;
-    subtitle.text = @"Choose how you want to sign in to NEXA.";
+    subtitle.text = @"Choose how you want to sign in to MISG Amethyst.";
     subtitle.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
     subtitle.textColor = [self nexaColor:157 green:149 blue:177];
     UIStackView *stack = [UIStackView new];
