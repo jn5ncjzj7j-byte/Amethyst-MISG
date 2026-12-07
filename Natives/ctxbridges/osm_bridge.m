@@ -20,6 +20,7 @@ static osmesa_library handle;
 static void *osm_renderer_handle;
 static __thread bool osm_current_bound;
 static _Atomic bool osm_frame_pending;
+static _Atomic int osm_swap_interval_value;
 static pthread_mutex_t osm_context_lock = PTHREAD_MUTEX_INITIALIZER;
 
 typedef struct osm_context_node {
@@ -188,7 +189,11 @@ void osm_make_current(osm_render_window_t *bundle) {
 void osm_swap_buffers(void) {
     pojavWaitForAppForeground();
     if (!currentBundle || !osm_apply_current_ll()) return;
-    if (atomic_exchange(&osm_frame_pending, true)) return;
+    int interval = atomic_load(&osm_swap_interval_value);
+    if (atomic_exchange(&osm_frame_pending, true)) {
+        amethystWaitForDisplayRefresh(interval);
+        return;
+    }
 
     handle.glFinish();
 
@@ -198,6 +203,7 @@ void osm_swap_buffers(void) {
     void *frameData = malloc(byteCount);
     if (!frameData) {
         atomic_store(&osm_frame_pending, false);
+        amethystWaitForDisplayRefresh(interval);
         return;
     }
 
@@ -208,6 +214,7 @@ void osm_swap_buffers(void) {
     if (!colorSpace) {
         free(frameData);
         atomic_store(&osm_frame_pending, false);
+        amethystWaitForDisplayRefresh(interval);
         return;
     }
 
@@ -238,9 +245,11 @@ void osm_swap_buffers(void) {
         CGDataProviderRelease(provider);
         atomic_store(&osm_frame_pending, false);
     });
+    amethystWaitForDisplayRefresh(interval);
 }
 
 void osm_swap_interval(int swapInterval) {
+    atomic_store(&osm_swap_interval_value, MAX(0, swapInterval));
 }
 
 void osm_terminate(void) {
