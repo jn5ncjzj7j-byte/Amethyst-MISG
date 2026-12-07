@@ -40,6 +40,29 @@ int memorystatus_control(uint32_t command, int32_t pid, uint32_t flags, void *bu
 static int currentHotbarSlot = -1;
 static GameSurfaceView* pojavWindow;
 
+static dispatch_semaphore_t AMDisplayRefreshSemaphore(void) {
+    static dispatch_semaphore_t semaphore;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        semaphore = dispatch_semaphore_create(0);
+    });
+    return semaphore;
+}
+
+void amethystSignalDisplayRefresh(void) {
+    dispatch_semaphore_signal(AMDisplayRefreshSemaphore());
+}
+
+void amethystWaitForDisplayRefresh(int interval) {
+    if (interval <= 0) return;
+    dispatch_semaphore_t semaphore = AMDisplayRefreshSemaphore();
+    while (dispatch_semaphore_wait(semaphore, DISPATCH_TIME_NOW) == 0) {}
+    int count = MIN(interval, 4);
+    for (int i = 0; i < count; i++) {
+        if (dispatch_semaphore_wait(semaphore, dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC)) != 0) break;
+    }
+}
+
 @interface SurfaceViewController ()<UITextFieldDelegate, UIGestureRecognizerDelegate> {
 }
 
@@ -240,6 +263,7 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
 
     // Perform Gamepad joystick ticking, while also controlling frame rate?
     id tickInput = ^{
+        amethystSignalDisplayRefresh();
         [GyroInput tick];
         [ControllerInput tick];
         static CFTimeInterval lastFPSUpdate = 0;
