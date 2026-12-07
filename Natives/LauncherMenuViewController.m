@@ -239,7 +239,7 @@
     ]];
     [hero bringSubviewToFront:horizon];
 
-    UILabel *edition = [self labelWithText:@"NEXA  /  JAVA EDITION" size:12 weight:UIFontWeightBold color:[self nexaColorRed:196 green:171 blue:255]];
+    UILabel *edition = [self labelWithText:@"MISG  /  JAVA EDITION" size:12 weight:UIFontWeightBold color:[self nexaColorRed:196 green:171 blue:255]];
     UILabel *title = [self labelWithText:@"MINECRAFT" size:31 weight:UIFontWeightHeavy color:UIColor.whiteColor];
     UILabel *subtitle = [self labelWithText:@"Your next world starts here." size:14 weight:UIFontWeightMedium color:[self nexaColorRed:197 green:190 blue:222]];
     edition.translatesAutoresizingMaskIntoConstraints = NO;
@@ -489,7 +489,7 @@
     icon.tintColor = [self nexaColorRed:174 green:105 blue:255];
     UILabel *title = [self labelWithText:@"News & Updates" size:18 weight:UIFontWeightBold color:UIColor.whiteColor];
     title.translatesAutoresizingMaskIntoConstraints = NO;
-    UILabel *detail = [self labelWithText:@"Your latest NEXA launcher updates" size:13 weight:UIFontWeightMedium color:[self nexaColorRed:169 green:159 blue:194]];
+    UILabel *detail = [self labelWithText:@"Your latest MISG Amethyst updates" size:13 weight:UIFontWeightMedium color:[self nexaColorRed:169 green:159 blue:194]];
     detail.translatesAutoresizingMaskIntoConstraints = NO;
     UIButton *open = [UIButton buttonWithType:UIButtonTypeSystem];
     open.translatesAutoresizingMaskIntoConstraints = NO;
@@ -639,10 +639,10 @@
     brandOrbGlow.endPoint = CGPointMake(0.7, 1);
     [brandOrb.layer addSublayer:brandOrbGlow];
     UILabel *brandTitle = [[UILabel alloc] initWithFrame:CGRectMake(34, 0, 90, 34)];
-    brandTitle.text = @"NEXA";
+    brandTitle.text = @"MISG";
     brandTitle.textColor = UIColor.whiteColor;
     brandTitle.font = [UIFont systemFontOfSize:18 weight:UIFontWeightBold];
-    brandTitle.attributedText = [[NSAttributedString alloc] initWithString:@"NEXA" attributes:@{NSKernAttributeName: @2}];
+    brandTitle.attributedText = [[NSAttributedString alloc] initWithString:@"MISG" attributes:@{NSKernAttributeName: @2}];
     [brandView addSubview:brandOrb];
     [brandView addSubview:brandTitle];
     self.navigationItem.titleView = brandView;
@@ -744,7 +744,7 @@
         shortcut.layer.borderColor = [UIColor colorWithRed:53.0/255.0 green:43.0/255.0 blue:83.0/255.0 alpha:1.0].CGColor;
         shortcut.tintColor = [UIColor colorWithRed:202.0/255.0 green:174.0/255.0 blue:255.0/255.0 alpha:1.0];
         shortcut.tag = i;
-        shortcut.accessibilityLabel = @[@"GitHub", @"NEXA Discord Server", @"Changelog"][i];
+        shortcut.accessibilityLabel = @[@"GitHub", @"MISG Discord Server", @"Changelog"][i];
         [shortcut addTarget:self action:@selector(nexaShortcutTapped:) forControlEvents:UIControlEventTouchUpInside];
         [self.nexaFooterView addSubview:shortcut];
     }
