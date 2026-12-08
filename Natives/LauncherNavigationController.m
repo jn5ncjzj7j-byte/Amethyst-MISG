@@ -425,6 +425,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 }
 
 - (void)setInteractionEnabled:(BOOL)enabled forDownloading:(BOOL)downloading {
+    self.versionTextField.hidden = downloading && !enabled;
     self.versionTextField.alpha = enabled ? 1 : 0.2;
     self.versionTextField.enabled = enabled;
     self.progressViewMain.hidden = enabled;
