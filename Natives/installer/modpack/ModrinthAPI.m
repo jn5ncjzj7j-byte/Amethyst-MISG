@@ -148,59 +148,91 @@
 - (void)downloader:(MinecraftResourceDownloadTask *)downloader submitDownloadTasksFromPackage:(NSString *)packagePath toPath:(NSString *)destPath {
     NSError *error;
     UZKArchive *archive = [[UZKArchive alloc] initWithPath:packagePath error:&error];
-    if (error) {
-        [downloader finishDownloadWithErrorString:[NSString stringWithFormat:localize(@"content.modpack.error_open", nil), error.localizedDescription]];
+    if (!archive || error) {
+        [downloader finishDownloadWithErrorString:[NSString stringWithFormat:localize(@"content.modpack.error_open", nil), error.localizedDescription ?: @"Invalid archive"]];
         return;
     }
 
-    NSData *indexData = [archive extractDataFromFile:@"modrinth.index.json" error:&error];
-    NSDictionary* indexDict = [NSJSONSerialization JSONObjectWithData:indexData options:kNilOptions error:&error];
-    if (error) {
-        [downloader finishDownloadWithErrorString:[NSString stringWithFormat:localize(@"content.modpack.error_index", nil), error.localizedDescription]];
+    __block NSDictionary *indexDict;
+    __block NSString *archiveRoot = @"";
+    __block NSString *indexError = nil;
+    [archive performOnFilesInArchive:^(UZKFileInfo *fileInfo, BOOL *stop) {
+        NSString *filename = [fileInfo.filename isKindOfClass:NSString.class] ? fileInfo.filename : @"";
+        if (![[filename.lastPathComponent lowercaseString] isEqualToString:@"modrinth.index.json"]) return;
+        NSError *readError;
+        NSData *candidateData = [archive extractData:fileInfo error:&readError];
+        if (!candidateData.length) {
+            indexError = readError.localizedDescription;
+            return;
+        }
+        NSError *jsonError;
+        id candidate = [NSJSONSerialization JSONObjectWithData:candidateData options:kNilOptions error:&jsonError];
+        if (![candidate isKindOfClass:NSDictionary.class] ||
+            ![candidate[@"name"] isKindOfClass:NSString.class] ||
+            ![candidate[@"files"] isKindOfClass:NSArray.class]) {
+            indexError = jsonError.localizedDescription ?: @"The modrinth.index.json file is invalid.";
+            return;
+        }
+        indexDict = candidate;
+        archiveRoot = filename.stringByDeletingLastPathComponent;
+        if ([archiveRoot isEqualToString:@"."]) archiveRoot = @"";
+        *stop = YES;
+    } error:&error];
+
+    if (error || !indexDict) {
+        NSString *reason = error.localizedDescription ?: indexError ?: @"No valid modrinth.index.json was found anywhere in this archive.";
+        [downloader finishDownloadWithErrorString:[NSString stringWithFormat:localize(@"content.modpack.error_index", nil), reason]];
         return;
     }
 
     PLProfiles *profiles = PLProfiles.current;
 
-    for (NSDictionary *indexFile in indexDict[@"files"]) {
-/*
-        if ([indexFile[@"downloads"] count] > 1) {
-            [downloader finishDownloadWithErrorString:[NSString stringWithFormat:@"Unhandled multiple files download %@", indexFile[@"downloads"]]];
-            return;
-        }
-*/
+    for (id value in indexDict[@"files"]) {
+        if (![value isKindOfClass:NSDictionary.class]) continue;
+        NSDictionary *indexFile = value;
         NSArray *downloads = [indexFile[@"downloads"] isKindOfClass:NSArray.class] ? indexFile[@"downloads"] : @[];
-        NSString *url = downloads.firstObject;
+        NSString *url = nil;
+        for (id candidate in downloads) {
+            if (![candidate isKindOfClass:NSString.class]) continue;
+            NSURL *candidateURL = [NSURL URLWithString:candidate];
+            if ([candidateURL.scheme.lowercaseString isEqualToString:@"https"] && candidateURL.host.length) {
+                url = candidate;
+                break;
+            }
+        }
         NSString *relativePath = [indexFile[@"path"] isKindOfClass:NSString.class] ? indexFile[@"path"] : @"";
         NSArray *components = relativePath.pathComponents;
         if (!relativePath.length || relativePath.isAbsolutePath || [components containsObject:@".."] || [components containsObject:@"."]) {
             [downloader finishDownloadWithErrorString:@"The modpack contains an unsafe file path."];
             return;
         }
+        if (!url.length) continue;
         NSString *path = [[destPath stringByAppendingPathComponent:relativePath] stringByStandardizingPath];
         NSString *rootPath = [destPath stringByStandardizingPath];
         if (![path hasPrefix:[rootPath stringByAppendingString:@"/"]]) {
             [downloader finishDownloadWithErrorString:@"The modpack contains a file outside its instance directory."];
             return;
         }
-        NSString *sha = indexFile[@"hashes"][@"sha1"];
-        NSUInteger size = [indexFile[@"fileSize"] unsignedLongLongValue];
+        NSString *sha = [indexFile[@"hashes"] isKindOfClass:NSDictionary.class] && [indexFile[@"hashes"][@"sha1"] isKindOfClass:NSString.class] ? indexFile[@"hashes"][@"sha1"] : nil;
+        NSUInteger size = [indexFile[@"fileSize"] respondsToSelector:@selector(unsignedLongLongValue)] ? [indexFile[@"fileSize"] unsignedLongLongValue] : 0;
         NSURLSessionDownloadTask *task = [downloader createDownloadTask:url size:size sha:sha altName:nil toPath:path];
         if (task) {
-            [downloader.fileList addObject:indexFile[@"path"]];
+            [downloader.fileList addObject:relativePath];
             [task resume];
         } else if (downloader.progress.cancelled) {
             return;
         }
     }
 
-    [ModpackUtils archive:archive extractDirectory:@"overrides" toPath:destPath error:&error];
+    NSString *overridesPath = [archiveRoot stringByAppendingPathComponent:@"overrides"];
+    NSString *clientOverridesPath = [archiveRoot stringByAppendingPathComponent:@"client-overrides"];
+    [ModpackUtils archive:archive extractDirectory:overridesPath fromRoot:archiveRoot toPath:destPath error:&error];
     if (error) {
         [downloader finishDownloadWithErrorString:[NSString stringWithFormat:localize(@"content.modpack.error_overrides", nil), error.localizedDescription]];
         return;
     }
 
-    [ModpackUtils archive:archive extractDirectory:@"client-overrides" toPath:destPath error:&error];
+    [ModpackUtils archive:archive extractDirectory:clientOverridesPath fromRoot:archiveRoot toPath:destPath error:&error];
     if (error) {
         [downloader finishDownloadWithErrorString:[NSString stringWithFormat:localize(@"content.modpack.error_client_overrides", nil), error.localizedDescription]];
         return;
@@ -216,29 +248,24 @@
         downloader.textProgress.completedUnitCount = 1;
     }
 
-    // Delete package cache
     [NSFileManager.defaultManager removeItemAtPath:packagePath error:nil];
 
-    // Download dependency client json (if available)
-    NSDictionary<NSString *, NSString *> *depInfo = [ModpackUtils infoForDependencies:indexDict[@"dependencies"]];
+    NSDictionary<NSString *, NSString *> *depInfo = [ModpackUtils infoForDependencies:[indexDict[@"dependencies"] isKindOfClass:NSDictionary.class] ? indexDict[@"dependencies"] : @{}];
     if (depInfo[@"json"]) {
         NSString *jsonPath = [NSString stringWithFormat:@"%1$s/versions/%2$@/%2$@.json", getenv("GAME_DIR"), depInfo[@"id"]];
         NSURLSessionDownloadTask *task = [downloader createDownloadTask:depInfo[@"json"] size:0 sha:nil altName:nil toPath:jsonPath];
         [task resume];
     }
-    // TODO: automation for Forge
 
-    // Create profile
+    NSString *profileName = [indexDict[@"name"] isKindOfClass:NSString.class] ? indexDict[@"name"] : @"Imported Modpack";
     NSString *tmpIconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
-    profiles.profiles[indexDict[@"name"]] = @{
+    profiles.profiles[profileName] = @{
         @"gameDir": [NSString stringWithFormat:@"modpack/%@", destPath.lastPathComponent],
-        @"name": indexDict[@"name"],
-        @"lastVersionId": depInfo[@"id"],
-        @"icon": [NSString stringWithFormat:@"data:image/png;base64,%@",
-            [[NSData dataWithContentsOfFile:tmpIconPath]
-            base64EncodedStringWithOptions:0]]
+        @"name": profileName,
+        @"lastVersionId": depInfo[@"id"] ?: @""
     }.mutableCopy;
-    profiles.selectedProfileName = indexDict[@"name"];
+    NSData *iconData = [NSData dataWithContentsOfFile:tmpIconPath];
+    if (iconData.length) profiles.profiles[profileName][@"icon"] = [NSString stringWithFormat:@"data:image/png;base64,%@", [iconData base64EncodedStringWithOptions:0]];
+    profiles.selectedProfileName = profileName;
 }
-
 @end
