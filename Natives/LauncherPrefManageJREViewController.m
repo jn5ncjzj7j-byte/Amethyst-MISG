@@ -91,17 +91,15 @@ static WFWorkflowProgressView* currentProgressView;
         }
         NSString *root = [NSString stringWithFormat:@"%s/java_runtimes", getenv("AME_HOME")];
         for (NSNumber *installedVersion in manager.sortedJavaVersions) {
-            if (installedVersion.integerValue == version && manager.javaRuntimes[installedVersion].count) {
+            if (installedVersion.integerValue >= version && installedVersion.integerValue != DEFAULT_JRE && manager.javaRuntimes[installedVersion].count) {
                 if (completion) completion(YES);
                 return;
             }
         }
         NSDictionary *match = nil;
         for (NSDictionary *runtime in manager.catalogRuntimes) {
-            if ([runtime[@"java_version"] integerValue] == version) {
-                match = runtime;
-                break;
-            }
+            NSInteger candidate = [runtime[@"java_version"] integerValue];
+            if (candidate >= version && (!match || candidate < [match[@"java_version"] integerValue])) match = runtime;
         }
         if (!match) {
             if (completion) completion(NO);
@@ -396,9 +394,27 @@ static WFWorkflowProgressView* currentProgressView;
     NSURL *url = [NSURL URLWithString:downloadURL];
     if (![url.scheme.lowercaseString isEqualToString:@"https"] || !url.host.length) { if (completion) completion(NO); return; }
 
+    static NSMutableDictionary<NSString *, NSMutableArray *> *runtimeWaiters;
+    static dispatch_once_t waitersOnce;
+    dispatch_once(&waitersOnce, ^{
+        runtimeWaiters = [NSMutableDictionary new];
+    });
+    @synchronized (runtimeWaiters) {
+        if (runtimeWaiters[identifier]) {
+            if (completion) [runtimeWaiters[identifier] addObject:[completion copy]];
+            return;
+        }
+        runtimeWaiters[identifier] = [NSMutableArray new];
+        if (completion) [runtimeWaiters[identifier] addObject:[completion copy]];
+    }
     NSString *runtimeDirectory = [NSString stringWithFormat:@"%s/java_runtimes/%@", getenv("AME_HOME"), identifier];
     if ([NSFileManager.defaultManager fileExistsAtPath:runtimeDirectory]) {
-        if (completion) completion(YES);
+        NSArray *callbacks;
+        @synchronized (runtimeWaiters) {
+            callbacks = [runtimeWaiters[identifier] copy];
+            [runtimeWaiters removeObjectForKey:identifier];
+        }
+        for (void (^callback)(BOOL) in callbacks) callback(YES);
         return;
     }
     LauncherNavigationController *nav = (id)self.navigationController;
@@ -507,7 +523,12 @@ static WFWorkflowProgressView* currentProgressView;
             setPrefObject(@"java.java_homes", self.selectedRuntimes);
             if (message) [NSFileManager.defaultManager removeItemAtPath:runtimeDirectory error:nil];
             [self.tableView reloadData];
-            if (completion) completion(message == nil);
+            NSArray *callbacks;
+            @synchronized (runtimeWaiters) {
+                callbacks = [runtimeWaiters[identifier] copy];
+                [runtimeWaiters removeObjectForKey:identifier];
+            }
+            for (void (^callback)(BOOL) in callbacks) callback(message == nil);
         });
     }];
     if (nav) nav.progressViewMain.observedProgress = task.progress;
