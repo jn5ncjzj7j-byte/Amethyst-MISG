@@ -1,3 +1,10 @@
+## Move Java 17 out of the app bundle (December 9, 2026)
+- Removed the bundled Java 17 download and copy steps from the app's Makefile.
+- Keep Java 8 bundled while Java 17, Java 21, and Java 25 are delivered through MISG-Resources.
+- Java 17 remains the default compatibility runtime for Minecraft 1.17 and newer and is installed from the runtime catalog when required.
+- Updated the runtime catalog's Java 17 asset URL to the published MISG-Resources release.
+- Java 8 is the next iOS ARM64 runtime build in java-ios-Runtime; it will be added to the catalog only after the build and package validation pass.
+
 ## Java 17 external runtime candidate (December 8, 2026)
 - Set default Java compatibility mappings to Java 8 for Minecraft 1.16.5 and older and Execute .jar, Java 17 for 1.17 and newer, and Java 25 for 26.1 and newer. Existing user selections are preserved.
 - Added the Java 17 iOS ARM64 runtime package to the MISG-Resources catalog.
