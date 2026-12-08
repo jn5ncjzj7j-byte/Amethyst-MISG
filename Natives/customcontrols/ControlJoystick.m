@@ -123,11 +123,10 @@ NSMutableDictionary* createButton(NSString* name, int* keycodes, NSString* dynam
 }
 
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-    if (isControlModifiable) return;
+    if (isControlModifiable || ![touches containsObject:self.activeTouch]) return;
     [self finishActiveTouch:touches];
     self.thumb.center = self.mCenter;
     self.fwdLockView.hidden = YES;
-    [self callbackMoveX:0 Y:0];
 }
 
 - (void)callbackMoveX:(CGFloat)xValue Y:(CGFloat)yValue {
