@@ -91,16 +91,25 @@ static NSDictionary *MIIdentity(NSDictionary *version, NSString *projectID) {
     return [self fileForVersion:version extension:@"jar"];
 }
 + (NSDictionary *)fileForVersion:(NSDictionary *)version extension:(NSString *)extension {
+    NSDictionary *firstValid;
     NSDictionary *first;
     id files = version[@"files"];
     if (![files isKindOfClass:NSArray.class]) return nil;
     for (id file in files) {
         if (![file isKindOfClass:NSDictionary.class] || !MIFileName(file[@"filename"], extension)) continue;
         if ([@[@"sources-jar", @"javadoc-jar", @"dev-jar"] containsObject:file[@"file_type"] ?: NSNull.null]) continue;
-        if ([file[@"primary"] isKindOfClass:NSNumber.class] && [file[@"primary"] boolValue]) return file;
         if (!first) first = file;
+        NSString *urlString = [file[@"url"] isKindOfClass:NSString.class] ? file[@"url"] : @"";
+        NSURL *url = [NSURL URLWithString:urlString];
+        NSDictionary *hashes = [file[@"hashes"] isKindOfClass:NSDictionary.class] ? file[@"hashes"] : @{};
+        NSString *sha1 = [hashes[@"sha1"] isKindOfClass:NSString.class] ? hashes[@"sha1"] : @"";
+        NSCharacterSet *hex = [NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF"];
+        BOOL valid = [url.scheme.lowercaseString isEqual:@"https"] && url.host.length && sha1.length == 40 && [sha1 rangeOfCharacterFromSet:hex.invertedSet].location == NSNotFound && [file[@"size"] isKindOfClass:NSNumber.class] && [file[@"size"] longLongValue] > 0;
+        if (!valid) continue;
+        if ([file[@"primary"] isKindOfClass:NSNumber.class] && [file[@"primary"] boolValue]) return file;
+        if (!firstValid) firstValid = file;
     }
-    return first;
+    return firstValid ?: first;
 }
 + (NSString *)sha1ForFile:(NSString *)path error:(NSError **)error {
     NSData *data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:error];
