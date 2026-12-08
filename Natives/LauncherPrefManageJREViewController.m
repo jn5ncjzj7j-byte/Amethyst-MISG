@@ -737,6 +737,7 @@ static WFWorkflowProgressView* currentProgressView;
     }
 
     self.currentMenu = [UIMenu menuWithTitle:cell.textLabel.text children:menuItems];
+    versionButton.interactions = @[];
     UIContextMenuInteraction *interaction = [[UIContextMenuInteraction alloc] initWithDelegate:self];
     [versionButton addInteraction:interaction];
     [interaction _presentMenuAtLocation:CGPointZero];
