@@ -722,17 +722,19 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
 
 + (NSString *)validateRuntimeInfo:(NSString *)path {
     NSDictionary *dict = [self parseRuntimeInfo:path];
+    NSString *javaVersion = dict[@"JAVA_VERSION"];
+    NSInteger javaMajorVersion = [javaVersion hasPrefix:@"1.8.0"] ? 8 : [javaVersion componentsSeparatedByString:@"."].firstObject.integerValue;
 
     if (dict[@"Error"]) {
         return dict[@"Error"];
-    } else if (![dict[@"JAVA_VERSION"] isKindOfClass:NSString.class] || ![dict[@"JAVA_VERSION"] length]) {
+    } else if (![javaVersion isKindOfClass:NSString.class] || !javaVersion.length) {
         return @"Runtime release file is missing JAVA_VERSION";
     } else if (![dict[@"OS_ARCH"] isEqualToString:@"aarch64"]) {
         return [NSString stringWithFormat:@"Wrong runtime architecture: %@ (need aarch64)", dict[@"OS_ARCH"]];
     } else if (![dict[@"OS_NAME"] isEqualToString:@"Darwin"]) {
         return [NSString stringWithFormat:@"Wrong runtime platform: %@ (need Darwin)", dict[@"OS_NAME"]];
-    } else if ([self majorVersionForFullVersion:dict[@"JAVA_VERSION"]].integerValue < 8) {
-        return [NSString stringWithFormat:@"Unsupported Java version: %@", dict[@"JAVA_VERSION"]];
+    } else if (javaMajorVersion < 8) {
+        return [NSString stringWithFormat:@"Unsupported Java version: %@", javaVersion];
     }
 
     dispatch_async(dispatch_get_main_queue(), ^{
