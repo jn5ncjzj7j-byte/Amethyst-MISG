@@ -308,7 +308,9 @@ The local mod, resource-pack, and shader-pack picker uses security-scoped docume
 
 ### VSync behavior
 
-The VSync preference controls the OpenGL swap interval. On iOS, `CAMetalLayer` does not expose the macOS `displaySyncEnabled` property, so native Vulkan presentation remains synchronized by the iOS/Metal display pipeline; the launcher cannot reliably disable that synchronization through this layer. The Vulkan bridge intentionally avoids using the unavailable property.
+The VSync preference controls OpenGL through the EGL swap interval and Vulkan through the swapchain's supported presentation modes. Vulkan VSync ON selects `VK_PRESENT_MODE_FIFO_KHR`. VSync OFF prefers `VK_PRESENT_MODE_IMMEDIATE_KHR`, then `VK_PRESENT_MODE_MAILBOX_KHR`; if neither is reported by the driver, the shim keeps synchronized presentation and logs the fallback. If a selected mode fails to create a swapchain, the original requested mode is retried.
+
+MoltenVK maps `VK_PRESENT_MODE_IMMEDIATE_KHR` to its Metal-layer display-sync control, so the launcher does not directly access Apple's macOS-only public `CAMetalLayer.displaySyncEnabled` property. The selected and supported modes are recorded in the game log. Physical iPad testing is still required to confirm the actual presentation behavior and whether tearing is visible.
 
 ### MobileGlues and Sodium
 

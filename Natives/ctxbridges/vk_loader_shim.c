@@ -1,40 +1,34 @@
 #define _GNU_SOURCE
+#define VK_NO_PROTOTYPES
+#include "../external/mesa/vulkan/vulkan.h"
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define VK_EXPORT __attribute__((visibility("default")))
-#define VK_SUCCESS 0
-#define VK_ERROR_INITIALIZATION_FAILED (-3)
-#define VK_SUBOPTIMAL_KHR 1000001003
-
-typedef int32_t VkResult;
-typedef void (*PFN_voidFunction)(void);
-typedef VkResult (*PFN_createInstance)(const void *, const void *, void **);
-typedef VkResult (*PFN_enumerateVersion)(uint32_t *);
-typedef VkResult (*PFN_enumerateExtensions)(const char *, uint32_t *, void *);
-typedef PFN_voidFunction (*PFN_getInstanceProcAddr)(void *, const char *);
-typedef PFN_voidFunction (*PFN_getDeviceProcAddr)(void *, const char *);
-typedef VkResult (*PFN_queuePresent)(void *, const void *);
 
 static pthread_once_t driverOnce = PTHREAD_ONCE_INIT;
 static void *driverLib;
-static PFN_createInstance realCreateInstance;
-static PFN_enumerateVersion realEnumerateVersion;
-static PFN_enumerateExtensions realEnumerateExtensions;
-static PFN_getInstanceProcAddr realGetInstanceProcAddr;
-static PFN_getDeviceProcAddr realGetDeviceProcAddr;
-static PFN_queuePresent realQueuePresent;
+static PFN_vkCreateInstance realCreateInstance;
+static PFN_vkEnumerateInstanceVersion realEnumerateVersion;
+static PFN_vkEnumerateInstanceExtensionProperties realEnumerateExtensions;
+static PFN_vkGetInstanceProcAddr realGetInstanceProcAddr;
+static PFN_vkGetDeviceProcAddr realGetDeviceProcAddr;
+static PFN_vkQueuePresentKHR realQueuePresent;
+static PFN_vkCreateSwapchainKHR realCreateSwapchain;
+static PFN_vkGetPhysicalDeviceSurfacePresentModesKHR realGetPresentModes;
+static uint32_t supportedPresentModes;
+static int presentResultLogs;
 
 typedef void (*PFN_recordRenderedFrame)(void);
 
-static void ensureDriver(void);
-
 static pthread_once_t frameCounterOnce = PTHREAD_ONCE_INIT;
 static PFN_recordRenderedFrame recordRenderedFrame;
+
+static void ensureDriver(void);
 
 static void resolveFrameCounter(void) {
     void *symbol = NULL;
@@ -47,10 +41,14 @@ static void resolveFrameCounter(void) {
     recordRenderedFrame = (PFN_recordRenderedFrame)(uintptr_t)symbol;
 }
 
-static VkResult wrappedQueuePresent(void *queue, const void *presentInfo) {
-    PFN_queuePresent present = __atomic_load_n(&realQueuePresent, __ATOMIC_ACQUIRE);
+static VkResult VKAPI_CALL wrappedQueuePresent(VkQueue queue, const VkPresentInfoKHR *presentInfo) {
+    PFN_vkQueuePresentKHR present = __atomic_load_n(&realQueuePresent, __ATOMIC_ACQUIRE);
     if (!present) return VK_ERROR_INITIALIZATION_FAILED;
     VkResult result = present(queue, presentInfo);
+    int logIndex = __atomic_add_fetch(&presentResultLogs, 1, __ATOMIC_RELAXED);
+    if (logIndex <= 5) {
+        fprintf(stderr, "[AmethystVulkan] vkQueuePresentKHR result=%d\n", result);
+    }
     if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR) {
         static int logged;
         if (!__atomic_exchange_n(&logged, 1, __ATOMIC_RELAXED)) {
@@ -70,19 +68,92 @@ static VkResult wrappedQueuePresent(void *queue, const void *presentInfo) {
     return result;
 }
 
-static PFN_voidFunction wrapQueuePresent(PFN_voidFunction fn, const char *name) {
-    if (fn && name && !strcmp(name, "vkQueuePresentKHR")) {
-        __atomic_store_n(&realQueuePresent, (PFN_queuePresent)(uintptr_t)fn, __ATOMIC_RELEASE);
-        return (PFN_voidFunction)wrappedQueuePresent;
+static VkResult VKAPI_CALL wrappedGetPresentModes(VkPhysicalDevice physicalDevice, VkSurfaceKHR surface, uint32_t *count, VkPresentModeKHR *modes) {
+    PFN_vkGetPhysicalDeviceSurfacePresentModesKHR query = __atomic_load_n(&realGetPresentModes, __ATOMIC_ACQUIRE);
+    if (!query) return VK_ERROR_INITIALIZATION_FAILED;
+    VkResult result = query(physicalDevice, surface, count, modes);
+    if ((result == VK_SUCCESS || result == VK_INCOMPLETE) && count && modes) {
+        uint32_t mask = 0;
+        for (uint32_t i = 0; i < *count; i++) {
+            uint32_t mode = (uint32_t)modes[i];
+            if (mode < 32) mask |= 1u << mode;
+        }
+        __atomic_store_n(&supportedPresentModes, mask, __ATOMIC_RELEASE);
+        fprintf(stderr, "[AmethystVulkan] Surface present modes:");
+        if (mask & (1u << VK_PRESENT_MODE_FIFO_KHR)) fputs(" FIFO", stderr);
+        if (mask & (1u << VK_PRESENT_MODE_IMMEDIATE_KHR)) fputs(" IMMEDIATE", stderr);
+        if (mask & (1u << VK_PRESENT_MODE_MAILBOX_KHR)) fputs(" MAILBOX", stderr);
+        fputc('\n', stderr);
+    }
+    return result;
+}
+
+static VkPresentModeKHR choosePresentMode(VkPresentModeKHR requested, int vsyncEnabled) {
+    uint32_t modes = __atomic_load_n(&supportedPresentModes, __ATOMIC_ACQUIRE);
+    if (vsyncEnabled) {
+        if (modes & (1u << VK_PRESENT_MODE_FIFO_KHR)) return VK_PRESENT_MODE_FIFO_KHR;
+        fprintf(stderr, "[AmethystVulkan] FIFO is unavailable; keeping requested present mode %d\n", requested);
+        return requested;
+    }
+    if (modes & (1u << VK_PRESENT_MODE_IMMEDIATE_KHR)) return VK_PRESENT_MODE_IMMEDIATE_KHR;
+    if (modes & (1u << VK_PRESENT_MODE_MAILBOX_KHR)) return VK_PRESENT_MODE_MAILBOX_KHR;
+    if (modes & (1u << VK_PRESENT_MODE_FIFO_KHR)) {
+        fputs("[AmethystVulkan] VSync is off, but the driver exposes no unsynchronized present mode; using FIFO\n", stderr);
+        return VK_PRESENT_MODE_FIFO_KHR;
+    }
+    fprintf(stderr, "[AmethystVulkan] Present modes were not available to the shim; keeping requested mode %d\n", requested);
+    return requested;
+}
+
+static VkResult VKAPI_CALL wrappedCreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR *createInfo, const VkAllocationCallbacks *allocator, VkSwapchainKHR *swapchain) {
+    PFN_vkCreateSwapchainKHR create = __atomic_load_n(&realCreateSwapchain, __ATOMIC_ACQUIRE);
+    if (!create) return VK_ERROR_INITIALIZATION_FAILED;
+    if (!createInfo) return create(device, createInfo, allocator, swapchain);
+    const char *vsyncValue = getenv("AME_VSYNC");
+    if (!vsyncValue || !*vsyncValue) return create(device, createInfo, allocator, swapchain);
+    int vsyncEnabled = strcmp(vsyncValue, "0") != 0 && strcmp(vsyncValue, "false") != 0;
+    VkPresentModeKHR selected = choosePresentMode(createInfo->presentMode, vsyncEnabled);
+    VkSwapchainCreateInfoKHR adjusted;
+    const VkSwapchainCreateInfoKHR *effectiveInfo = createInfo;
+    if (selected != createInfo->presentMode) {
+        adjusted = *createInfo;
+        adjusted.presentMode = selected;
+        effectiveInfo = &adjusted;
+    }
+    VkResult result = create(device, effectiveInfo, allocator, swapchain);
+    if (result != VK_SUCCESS && selected != createInfo->presentMode) {
+        fprintf(stderr, "[AmethystVulkan] Swapchain mode %d failed with %d; retrying requested mode %d\n", selected, result, createInfo->presentMode);
+        result = create(device, createInfo, allocator, swapchain);
+    }
+    fprintf(stderr, "[AmethystVulkan] Swapchain VSync=%s requested=%d selected=%d result=%d\n", vsyncEnabled ? "on" : "off", createInfo->presentMode, selected, result);
+    return result;
+}
+
+static PFN_vkVoidFunction wrapDeviceProc(PFN_vkVoidFunction fn, const char *name) {
+    if (!fn || !name) return fn;
+    if (!strcmp(name, "vkQueuePresentKHR")) {
+        __atomic_store_n(&realQueuePresent, (PFN_vkQueuePresentKHR)(uintptr_t)fn, __ATOMIC_RELEASE);
+        return (PFN_vkVoidFunction)wrappedQueuePresent;
+    }
+    if (!strcmp(name, "vkCreateSwapchainKHR")) {
+        __atomic_store_n(&realCreateSwapchain, (PFN_vkCreateSwapchainKHR)(uintptr_t)fn, __ATOMIC_RELEASE);
+        return (PFN_vkVoidFunction)wrappedCreateSwapchain;
     }
     return fn;
 }
 
-VK_EXPORT PFN_voidFunction vkGetDeviceProcAddr(void *device, const char *name) {
+static PFN_vkVoidFunction wrapInstanceProc(PFN_vkVoidFunction fn, const char *name) {
+    if (fn && name && !strcmp(name, "vkGetPhysicalDeviceSurfacePresentModesKHR")) {
+        __atomic_store_n(&realGetPresentModes, (PFN_vkGetPhysicalDeviceSurfacePresentModesKHR)(uintptr_t)fn, __ATOMIC_RELEASE);
+        return (PFN_vkVoidFunction)wrappedGetPresentModes;
+    }
+    return wrapDeviceProc(fn, name);
+}
+
+VK_EXPORT PFN_vkVoidFunction VKAPI_CALL vkGetDeviceProcAddr(VkDevice device, const char *name) {
     ensureDriver();
     if (!realGetDeviceProcAddr) return NULL;
-    PFN_voidFunction fn = realGetDeviceProcAddr(device, name);
-    return wrapQueuePresent(fn, name);
+    return wrapDeviceProc(realGetDeviceProcAddr(device, name), name);
 }
 
 static void *driverSymbol(const char *name) {
@@ -110,47 +181,46 @@ static void loadDriver(void) {
     driverLib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (!driverLib) return;
 
-    realCreateInstance = (PFN_createInstance)(uintptr_t)driverSymbol("vkCreateInstance");
-    realEnumerateVersion = (PFN_enumerateVersion)(uintptr_t)driverSymbol("vkEnumerateInstanceVersion");
-    realEnumerateExtensions = (PFN_enumerateExtensions)(uintptr_t)driverSymbol("vkEnumerateInstanceExtensionProperties");
-    realGetInstanceProcAddr = (PFN_getInstanceProcAddr)(uintptr_t)driverSymbol("vkGetInstanceProcAddr");
+    realCreateInstance = (PFN_vkCreateInstance)(uintptr_t)driverSymbol("vkCreateInstance");
+    realEnumerateVersion = (PFN_vkEnumerateInstanceVersion)(uintptr_t)driverSymbol("vkEnumerateInstanceVersion");
+    realEnumerateExtensions = (PFN_vkEnumerateInstanceExtensionProperties)(uintptr_t)driverSymbol("vkEnumerateInstanceExtensionProperties");
+    realGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)(uintptr_t)driverSymbol("vkGetInstanceProcAddr");
 }
 
 static void ensureDriver(void) {
     pthread_once(&driverOnce, loadDriver);
 }
 
-VK_EXPORT VkResult vkCreateInstance(const void *createInfo, const void *allocator, void **instance) {
+VK_EXPORT VkResult VKAPI_CALL vkCreateInstance(const VkInstanceCreateInfo *createInfo, const VkAllocationCallbacks *allocator, VkInstance *instance) {
     ensureDriver();
     if (!realCreateInstance) return VK_ERROR_INITIALIZATION_FAILED;
     VkResult result = realCreateInstance(createInfo, allocator, instance);
     if (result == VK_SUCCESS && instance && *instance && realGetInstanceProcAddr) {
-        realGetDeviceProcAddr = (PFN_getDeviceProcAddr)(uintptr_t)realGetInstanceProcAddr(*instance, "vkGetDeviceProcAddr");
+        realGetDeviceProcAddr = (PFN_vkGetDeviceProcAddr)(uintptr_t)realGetInstanceProcAddr(*instance, "vkGetDeviceProcAddr");
     }
     return result;
 }
 
-VK_EXPORT VkResult vkEnumerateInstanceVersion(uint32_t *apiVersion) {
+VK_EXPORT VkResult VKAPI_CALL vkEnumerateInstanceVersion(uint32_t *apiVersion) {
     ensureDriver();
     if (!realEnumerateVersion) return VK_ERROR_INITIALIZATION_FAILED;
     return realEnumerateVersion(apiVersion);
 }
 
-VK_EXPORT VkResult vkEnumerateInstanceExtensionProperties(const char *layerName, uint32_t *count, void *properties) {
+VK_EXPORT VkResult VKAPI_CALL vkEnumerateInstanceExtensionProperties(const char *layerName, uint32_t *count, VkExtensionProperties *properties) {
     ensureDriver();
     if (!realEnumerateExtensions) return VK_ERROR_INITIALIZATION_FAILED;
     return realEnumerateExtensions(layerName, count, properties);
 }
 
-// No layers exist on iOS. Reporting zero is what a loader with no layer manifests does.
-VK_EXPORT VkResult vkEnumerateInstanceLayerProperties(uint32_t *count, void *properties) {
+VK_EXPORT VkResult VKAPI_CALL vkEnumerateInstanceLayerProperties(uint32_t *count, VkLayerProperties *properties) {
     (void)properties;
     if (!count) return VK_ERROR_INITIALIZATION_FAILED;
     *count = 0;
     return VK_SUCCESS;
 }
 
-VK_EXPORT VkResult vkEnumerateDeviceLayerProperties(void *physicalDevice, uint32_t *count, void *properties) {
+VK_EXPORT VkResult VKAPI_CALL vkEnumerateDeviceLayerProperties(VkPhysicalDevice physicalDevice, uint32_t *count, VkLayerProperties *properties) {
     (void)physicalDevice;
     (void)properties;
     if (!count) return VK_ERROR_INITIALIZATION_FAILED;
@@ -158,20 +228,19 @@ VK_EXPORT VkResult vkEnumerateDeviceLayerProperties(void *physicalDevice, uint32
     return VK_SUCCESS;
 }
 
-VK_EXPORT PFN_voidFunction vkGetInstanceProcAddr(void *instance, const char *name) {
+VK_EXPORT PFN_vkVoidFunction VKAPI_CALL vkGetInstanceProcAddr(VkInstance instance, const char *name) {
     ensureDriver();
     if (!name) return NULL;
     if (!strcmp(name, "vkGetDeviceProcAddr")) {
         if (realGetInstanceProcAddr) {
-            realGetDeviceProcAddr = (PFN_getDeviceProcAddr)(uintptr_t)realGetInstanceProcAddr(instance, name);
+            realGetDeviceProcAddr = (PFN_vkGetDeviceProcAddr)(uintptr_t)realGetInstanceProcAddr(instance, name);
         }
-        return (PFN_voidFunction)vkGetDeviceProcAddr;
+        return (PFN_vkVoidFunction)vkGetDeviceProcAddr;
     }
     if (!strcmp(name, "vkEnumerateInstanceLayerProperties"))
-        return (PFN_voidFunction)vkEnumerateInstanceLayerProperties;
+        return (PFN_vkVoidFunction)vkEnumerateInstanceLayerProperties;
     if (!strcmp(name, "vkEnumerateDeviceLayerProperties"))
-        return (PFN_voidFunction)vkEnumerateDeviceLayerProperties;
+        return (PFN_vkVoidFunction)vkEnumerateDeviceLayerProperties;
     if (!realGetInstanceProcAddr) return NULL;
-    PFN_voidFunction fn = realGetInstanceProcAddr(instance, name);
-    return wrapQueuePresent(fn, name);
+    return wrapInstanceProc(realGetInstanceProcAddr(instance, name), name);
 }

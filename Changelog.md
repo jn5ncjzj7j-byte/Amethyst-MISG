@@ -1,3 +1,11 @@
+## Vulkan Swapchain VSync Selection (December 8, 2026)
+- Added Vulkan present-mode inspection to the iOS Vulkan loader shim.
+- VSync ON now requests FIFO; VSync OFF prefers IMMEDIATE, then MAILBOX when the driver reports support.
+- If the driver has no unsynchronized mode, the shim retains synchronized presentation and records the fallback. If the selected mode fails swapchain creation, it retries the game's original requested mode.
+- Added logs for supported modes, swapchain mode selection, swapchain creation results, and the first five queue-present results.
+- The existing OpenGL EGL swap-interval path and FPS limiter remain unchanged.
+- CI and physical iPad testing are required to verify the mode list, actual VSync behavior, tearing, and stability.
+
 ## SDL3 Window Recreation and Shutdown Watchdog (December 8, 2026)
 - Fixed a stale SDL3 shutdown watchdog that could remain armed after a window was recreated or SDL was initialized again.
 - The watchdog is now cancelled when SDL initialization succeeds or a window is created/reused, so a delayed forced exit only remains active when shutdown is still underway.
