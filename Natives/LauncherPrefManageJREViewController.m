@@ -82,7 +82,7 @@ static WFWorkflowProgressView* currentProgressView;
     [self listJREInPath:internalPath markInternal:YES];
     [self listJREInPath:externalPath markInternal:NO];
     self.catalogRuntimes = @[];
-    [self refreshRuntimeCatalog];
+    [self refreshRuntimeCatalog:nil];
 
     // Load WFWorkflowProgressView
     dlopen("/System/Library/PrivateFrameworks/WorkflowUIServices.framework/WorkflowUIServices", RTLD_GLOBAL);
@@ -155,69 +155,88 @@ static WFWorkflowProgressView* currentProgressView;
 }
 
 
-- (void)refreshRuntimeCatalog {
+- (void)refreshRuntimeCatalog:(void (^)(NSError *error))completion {
     NSURL *url = [NSURL URLWithString:@"https://raw.githubusercontent.com/jn5ncjzj7j-byte/MISG-Resources/main/manifest.json"];
-    if (!url || ![url.scheme.lowercaseString isEqualToString:@"https"]) return;
+    if (!url || ![url.scheme.lowercaseString isEqualToString:@"https"]) {
+        if (completion) completion([NSError errorWithDomain:@"MISGRuntimeCatalog" code:1 userInfo:@{NSLocalizedDescriptionKey: @"The runtime catalog URL is invalid."}]);
+        return;
+    }
 
     [[[NSURLSession sharedSession] dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        if (error || ![response isKindOfClass:NSHTTPURLResponse.class] || ((NSHTTPURLResponse *)response).statusCode != 200 || !data) return;
+        NSError *catalogError = error;
+        if (!catalogError && (![response isKindOfClass:NSHTTPURLResponse.class] || ((NSHTTPURLResponse *)response).statusCode != 200 || !data)) {
+            catalogError = [NSError errorWithDomain:@"MISGRuntimeCatalog" code:2 userInfo:@{NSLocalizedDescriptionKey: @"The runtime catalog server returned an unsuccessful response."}];
+        }
 
-        id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-        if (![json isKindOfClass:NSDictionary.class] || [json[@"schema_version"] integerValue] != 1 || ![json[@"runtimes"] isKindOfClass:NSArray.class]) return;
+        id json = nil;
+        if (!catalogError) {
+            json = [NSJSONSerialization JSONObjectWithData:data options:0 error:&catalogError];
+        }
+        if (!catalogError && (![json isKindOfClass:NSDictionary.class] || [json[@"schema_version"] integerValue] != 1 || ![json[@"runtimes"] isKindOfClass:NSArray.class])) {
+            catalogError = [NSError errorWithDomain:@"MISGRuntimeCatalog" code:3 userInfo:@{NSLocalizedDescriptionKey: @"The runtime catalog has an unsupported or invalid format."}];
+        }
 
         NSMutableArray *available = [NSMutableArray new];
+        NSMutableSet *identifiers = [NSMutableSet new];
         NSRegularExpression *identifierPattern = [NSRegularExpression regularExpressionWithPattern:@"^[A-Za-z0-9._-]+$" options:0 error:nil];
-        for (id item in json[@"runtimes"]) {
-            if (![item isKindOfClass:NSDictionary.class]) continue;
-            NSDictionary *runtime = item;
-            NSString *identifier = runtime[@"id"];
-            NSString *name = runtime[@"name"];
-            NSString *downloadURL = runtime[@"download_url"];
-            NSString *checksum = runtime[@"sha256"];
-            NSNumber *javaVersion = runtime[@"java_version"];
-            NSNumber *size = runtime[@"size_bytes"];
-            NSString *platform = runtime[@"platform"];
-            NSString *architecture = runtime[@"architecture"];
-            NSString *status = runtime[@"status"];
-            NSURL *packageURL = [NSURL URLWithString:downloadURL ?: @""];
-            if (![identifier isKindOfClass:NSString.class] || !identifier.length ||
-                [identifierPattern numberOfMatchesInString:identifier options:0 range:NSMakeRange(0, identifier.length)] != 1 ||
-                ![name isKindOfClass:NSString.class] || !name.length ||
-                ![javaVersion isKindOfClass:NSNumber.class] || javaVersion.integerValue < 8 ||
-                ![size isKindOfClass:NSNumber.class] || size.longLongValue <= 0 ||
-                ![checksum isKindOfClass:NSString.class] || checksum.length != 64 ||
-                [checksum rangeOfCharacterFromSet:[[NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF"] invertedSet]].location != NSNotFound ||
-                ![platform isEqualToString:@"ios"] || ![architecture isEqualToString:@"arm64"] ||
-                ![status isEqualToString:@"available"] ||
-                ![packageURL.scheme.lowercaseString isEqualToString:@"https"] || !packageURL.host.length) continue;
-            [available addObject:runtime];
+        if (!catalogError) {
+            for (id item in json[@"runtimes"]) {
+                if (![item isKindOfClass:NSDictionary.class]) continue;
+                NSDictionary *runtime = item;
+                NSString *identifier = runtime[@"id"];
+                NSString *name = runtime[@"name"];
+                NSString *downloadURL = runtime[@"download_url"];
+                NSString *checksum = runtime[@"sha256"];
+                NSNumber *javaVersion = runtime[@"java_version"];
+                NSNumber *size = runtime[@"size_bytes"];
+                NSString *platform = runtime[@"platform"];
+                NSString *architecture = runtime[@"architecture"];
+                NSString *status = runtime[@"status"];
+                NSURL *packageURL = [NSURL URLWithString:downloadURL ?: @""];
+                if (![identifier isKindOfClass:NSString.class] || !identifier.length ||
+                    [identifierPattern numberOfMatchesInString:identifier options:0 range:NSMakeRange(0, identifier.length)] != 1 ||
+                    [identifiers containsObject:identifier] ||
+                    ![name isKindOfClass:NSString.class] || !name.length ||
+                    ![javaVersion isKindOfClass:NSNumber.class] || javaVersion.integerValue < 8 ||
+                    ![size isKindOfClass:NSNumber.class] || size.longLongValue <= 0 ||
+                    ![checksum isKindOfClass:NSString.class] || checksum.length != 64 ||
+                    [checksum rangeOfCharacterFromSet:[[NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF"] invertedSet]].location != NSNotFound ||
+                    ![platform isEqualToString:@"ios"] || ![architecture isEqualToString:@"arm64"] ||
+                    ![status isEqualToString:@"available"] ||
+                    ![packageURL.scheme.lowercaseString isEqualToString:@"https"] || !packageURL.host.length) continue;
+                [identifiers addObject:identifier];
+                [available addObject:runtime];
+            }
         }
 
         dispatch_async(dispatch_get_main_queue(), ^{
-            self.catalogRuntimes = available.copy;
+            if (!catalogError) self.catalogRuntimes = available.copy;
+            if (completion) completion(catalogError);
         });
     }] resume];
 }
 
 - (void)actionDownloadRuntimeCatalog {
-    [self refreshRuntimeCatalog];
-    if (self.catalogRuntimes.count == 0) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Catalog" message:@"No verified iOS runtime packages are currently available in the catalog." preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
-        [self presentViewController:alert animated:YES completion:nil];
-        return;
-    }
+    [self refreshRuntimeCatalog:^(NSError *error) {
+        if (error || self.catalogRuntimes.count == 0) {
+            NSString *message = error.localizedDescription ?: @"No verified iOS runtime packages are currently available in the catalog.";
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Catalog" message:message preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
+            [self presentViewController:alert animated:YES completion:nil];
+            return;
+        }
 
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Download Java Runtime" message:@"Choose a verified iOS runtime package." preferredStyle:UIAlertControllerStyleActionSheet];
-    for (NSDictionary *runtime in self.catalogRuntimes) {
-        NSString *title = [NSString stringWithFormat:@"%@ · Java %@", runtime[@"name"], runtime[@"java_version"]];
-        [alert addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-            [self downloadCatalogRuntime:runtime];
-        }]];
-    }
-    [alert addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
-    alert.popoverPresentationController.barButtonItem = self.navigationItem.rightBarButtonItems.lastObject;
-    [self presentViewController:alert animated:YES completion:nil];
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Download Java Runtime" message:@"Choose a verified iOS runtime package." preferredStyle:UIAlertControllerStyleActionSheet];
+        for (NSDictionary *runtime in self.catalogRuntimes) {
+            NSString *title = [NSString stringWithFormat:@"%@ · Java %@", runtime[@"name"], runtime[@"java_version"]];
+            [alert addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+                [self downloadCatalogRuntime:runtime];
+            }]];
+        }
+        [alert addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+        alert.popoverPresentationController.barButtonItem = self.navigationItem.rightBarButtonItems.lastObject;
+        [self presentViewController:alert animated:YES completion:nil];
+    }];
 }
 
 - (NSString *)sha256ForFileAtPath:(NSString *)path {
