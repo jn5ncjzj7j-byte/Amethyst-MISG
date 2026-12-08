@@ -1,3 +1,6 @@
+### Forge and NeoForge version loading
+Forge and NeoForge version lists are cached locally after a successful metadata load. On later opens, the cached list appears immediately while the launcher checks for updates in the background. NeoForge's current metadata list is displayed before its older compatibility metadata is fetched; older entries are merged in when available.
+
 
 <div align="center">
   <img src="Natives/Assets.xcassets/AppIcon-Light.appiconset/1024x1024.png" alt="MISG LAUNCHER app icon" width="120" style="border-radius: 24px;">
