@@ -8,6 +8,7 @@
 #import "LauncherMenuViewController.h"
 #import "LauncherNavigationController.h"
 #import "LauncherPreferences.h"
+#import "LauncherPrefManageJREViewController.h"
 #import "MinecraftResourceDownloadTask.h"
 #import "MinecraftResourceUtils.h"
 #import "PickTextField.h"
@@ -270,6 +271,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     [targetToolbar addSubview:self.progressText];
 
     [self fetchRemoteVersionList];
+    [LauncherPrefManageJREViewController prefetchMissingRuntimes];
     [NSNotificationCenter.defaultCenter addObserver:self
         selector:@selector(receiveNotification:) 
         name:@"InstallModpack"
@@ -651,7 +653,17 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         if (self.task.metadata) {
             __block NSDictionary *metadata = self.task.metadata;
             [self invokeAfterJITEnabled:^{
-                UIKit_launchMinecraftSurfaceVC(self.view.window, metadata);
+                NSInteger requiredJava = [metadata[@"javaVersion"][@"majorVersion"] integerValue];
+                if (requiredJava == 0) requiredJava = [metadata[@"javaVersion"][@"version"] integerValue];
+                if (requiredJava < 8) requiredJava = 17;
+                [LauncherPrefManageJREViewController ensureRuntimeForJavaVersion:requiredJava completion:^(BOOL success) {
+                    if (success) {
+                        UIKit_launchMinecraftSurfaceVC(self.view.window, metadata);
+                    } else {
+                        [self setInteractionEnabled:YES forDownloading:YES];
+                        showDialog(localize(@"Error", nil), [NSString stringWithFormat:@"Java %ld is not installed and no verified runtime is available to download.", (long)requiredJava]);
+                    }
+                }];
             }];
         } else {
             [self reloadProfileList];
