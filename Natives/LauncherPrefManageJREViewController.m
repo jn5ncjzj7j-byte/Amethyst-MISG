@@ -147,11 +147,11 @@ static WFWorkflowProgressView* currentProgressView;
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
 
     self.javaRuntimes = @{
-        @(DEFAULT_JRE): @[@"preference.manage_runtime.default.1165", @"preference.manage_runtime.default.117", @"launcher.menu.execute_jar", @"26.1 and newer"]
+        @(DEFAULT_JRE): @[@"preference.manage_runtime.default.1165", @"preference.manage_runtime.default.117", @"26.1 and newer", @"launcher.menu.execute_jar"]
     }.mutableCopy;
     self.sortedJavaVersions = @[@(DEFAULT_JRE)].mutableCopy;
 
-    self.selectedRTTags = @[@"1_16_5_older", @"1_17_newer", @"execute_jar", @"26_1_newer"];
+    self.selectedRTTags = @[@"1_16_5_older", @"1_17_newer", @"26_1_newer", @"execute_jar"];
     self.selectedRuntimes = getPrefObject(@"java.java_homes");
     NSMutableDictionary *defaultJavaHomes = [self.selectedRuntimes[@"0"] mutableCopy] ?: [NSMutableDictionary new];
     if (!defaultJavaHomes[@"26_1_newer"]) defaultJavaHomes[@"26_1_newer"] = @"25";
@@ -704,7 +704,7 @@ static WFWorkflowProgressView* currentProgressView;
 
 - (void)preferredJavaButtonTapped:(UIButton *)sender {
     NSIndexPath *indexPath = [NSIndexPath indexPathForRow:sender.tag inSection:0];
-    [self tableView:self.tableView openPickerAtIndexPath:indexPath minVersion:(sender.tag == 1 ? 17 : (sender.tag == 3 ? 25 : 8))];
+    [self tableView:self.tableView openPickerAtIndexPath:indexPath minVersion:(sender.tag == 1 ? 17 : (sender.tag == 2 ? 25 : 8))];
 }
 
 - (void)tableView:(UITableView *)tableView openPickerAtIndexPath:(NSIndexPath *)indexPath minVersion:(NSInteger)minVer {
