@@ -207,6 +207,14 @@ The project should not be marked release-ready until all of these are true:
 - Renderer identification logging now uses the `[MISG RENDERER]` prefix for the selected backend. The log should distinguish backend selection from successful initialization.
 - Branding work in this revision changes the displayed app name to **MISG LAUNCHER**. The bundle identifier and internal executable name are intentionally unchanged to preserve installation identity.
 
+### Input and installer work — December 8, 2026
+
+- Reworked the touch joystick to track one active touch rather than dropping movement when additional fingers are present.
+- Added coalesced-touch sampling, per-joystick direction state, correct eight-way/cardinal direction mapping, and touch-cancellation recovery to prevent stuck movement.
+- These joystick changes are source-level work only and still require an iPad build and gameplay test.
+- Modrinth dependency resolution and download failures remain under investigation. The current resolver performs provider/API lookups and filters dependency versions against the selected Minecraft version and loader; a reproducible failure log is still needed before changing its resolution rules safely.
+- Forge/NeoForge metadata loading remains under investigation. The current implementation loads metadata asynchronously, but real-device timing and request/parse logs are needed to isolate the slow cases.
+
 ## Recent fixes and improvements
 
 <details>
