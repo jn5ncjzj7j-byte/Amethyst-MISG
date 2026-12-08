@@ -9,6 +9,7 @@
 #import "utils.h"
 
 #include <dlfcn.h>
+#include <CommonCrypto/CommonDigest.h>
 #include <lzma.h>
 #include <objc/runtime.h>
 
@@ -38,6 +39,7 @@ static WFWorkflowProgressView* currentProgressView;
 @property(nonatomic) NSMutableDictionary<NSString *, NSString *> *selectedRuntimes;
 @property(nonatomic) UIMenu* currentMenu;
 @property(nonatomic, weak) NSIndexPath* installingIndexPath;
+@property(nonatomic) NSArray<NSDictionary *> *catalogRuntimes;
 @end
 
 @implementation LauncherPrefManageJREViewController
@@ -56,7 +58,9 @@ static WFWorkflowProgressView* currentProgressView;
     [super viewDidLoad];
     [self setTitle:localize(@"preference.title.manage_runtime", nil)];
 
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] style:UIBarButtonItemStylePlain target:self action:@selector(actionImportRuntime)];
+    UIBarButtonItem *importButton = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] style:UIBarButtonItemStylePlain target:self action:@selector(actionImportRuntime)];
+    UIBarButtonItem *downloadButton = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"icloud.and.arrow.down"] style:UIBarButtonItemStylePlain target:self action:@selector(actionDownloadRuntimeCatalog)];
+    self.navigationItem.rightBarButtonItems = @[importButton, downloadButton];
 
     self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
@@ -77,6 +81,8 @@ static WFWorkflowProgressView* currentProgressView;
     NSString *externalPath = [NSString stringWithFormat:@"%s/java_runtimes", getenv("AME_HOME")];
     [self listJREInPath:internalPath markInternal:YES];
     [self listJREInPath:externalPath markInternal:NO];
+    self.catalogRuntimes = @[];
+    [self refreshRuntimeCatalog];
 
     // Load WFWorkflowProgressView
     dlopen("/System/Library/PrivateFrameworks/WorkflowUIServices.framework/WorkflowUIServices", RTLD_GLOBAL);
@@ -147,6 +153,168 @@ static WFWorkflowProgressView* currentProgressView;
         });
     });
 }
+
+
+- (void)refreshRuntimeCatalog {
+    NSURL *url = [NSURL URLWithString:@"https://raw.githubusercontent.com/jn5ncjzj7j-byte/MISG-Resources/main/manifest.json"];
+    if (!url || ![url.scheme.lowercaseString isEqualToString:@"https"]) return;
+
+    [[[NSURLSession sharedSession] dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        if (error || ![response isKindOfClass:NSHTTPURLResponse.class] || ((NSHTTPURLResponse *)response).statusCode != 200 || !data) return;
+
+        id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        if (![json isKindOfClass:NSDictionary.class] || [json[@"schema_version"] integerValue] != 1 || ![json[@"runtimes"] isKindOfClass:NSArray.class]) return;
+
+        NSMutableArray *available = [NSMutableArray new];
+        NSRegularExpression *identifierPattern = [NSRegularExpression regularExpressionWithPattern:@"^[A-Za-z0-9._-]+$" options:0 error:nil];
+        for (id item in json[@"runtimes"]) {
+            if (![item isKindOfClass:NSDictionary.class]) continue;
+            NSDictionary *runtime = item;
+            NSString *identifier = runtime[@"id"];
+            NSString *name = runtime[@"name"];
+            NSString *downloadURL = runtime[@"download_url"];
+            NSString *checksum = runtime[@"sha256"];
+            NSNumber *javaVersion = runtime[@"java_version"];
+            NSNumber *size = runtime[@"size_bytes"];
+            NSString *platform = runtime[@"platform"];
+            NSString *architecture = runtime[@"architecture"];
+            NSString *status = runtime[@"status"];
+            NSURL *packageURL = [NSURL URLWithString:downloadURL ?: @""];
+            if (![identifier isKindOfClass:NSString.class] || !identifier.length ||
+                [identifierPattern numberOfMatchesInString:identifier options:0 range:NSMakeRange(0, identifier.length)] != 1 ||
+                ![name isKindOfClass:NSString.class] || !name.length ||
+                ![javaVersion isKindOfClass:NSNumber.class] || javaVersion.integerValue < 8 ||
+                ![size isKindOfClass:NSNumber.class] || size.longLongValue <= 0 ||
+                ![checksum isKindOfClass:NSString.class] || checksum.length != 64 ||
+                [checksum rangeOfCharacterFromSet:[[NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF"] invertedSet]].location != NSNotFound ||
+                ![platform isEqualToString:@"ios"] || ![architecture isEqualToString:@"arm64"] ||
+                ![status isEqualToString:@"available"] ||
+                ![packageURL.scheme.lowercaseString isEqualToString:@"https"] || !packageURL.host.length) continue;
+            [available addObject:runtime];
+        }
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.catalogRuntimes = available.copy;
+        });
+    }] resume];
+}
+
+- (void)actionDownloadRuntimeCatalog {
+    [self refreshRuntimeCatalog];
+    if (self.catalogRuntimes.count == 0) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Catalog" message:@"No verified iOS runtime packages are currently available in the catalog." preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+        return;
+    }
+
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Download Java Runtime" message:@"Choose a verified iOS runtime package." preferredStyle:UIAlertControllerStyleActionSheet];
+    for (NSDictionary *runtime in self.catalogRuntimes) {
+        NSString *title = [NSString stringWithFormat:@"%@ · Java %@", runtime[@"name"], runtime[@"java_version"]];
+        [alert addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            [self downloadCatalogRuntime:runtime];
+        }]];
+    }
+    [alert addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    alert.popoverPresentationController.barButtonItem = self.navigationItem.rightBarButtonItems.lastObject;
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (NSString *)sha256ForFileAtPath:(NSString *)path {
+    NSInputStream *stream = [NSInputStream inputStreamWithFileAtPath:path];
+    [stream open];
+    if (stream.streamStatus == NSStreamStatusError) {
+        [stream close];
+        return nil;
+    }
+
+    CC_SHA256_CTX context;
+    CC_SHA256_Init(&context);
+    uint8_t buffer[65536];
+    NSInteger count;
+    while ((count = [stream read:buffer maxLength:sizeof(buffer)]) > 0) {
+        CC_SHA256_Update(&context, buffer, (CC_LONG)count);
+    }
+    BOOL failed = stream.streamError != nil;
+    [stream close];
+    if (failed || count < 0) return nil;
+
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256_Final(digest, &context);
+    NSMutableString *result = [NSMutableString stringWithCapacity:CC_SHA256_DIGEST_LENGTH * 2];
+    for (NSUInteger i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) {
+        [result appendFormat:@"%02x", digest[i]];
+    }
+    return result;
+}
+
+- (void)downloadCatalogRuntime:(NSDictionary *)runtime {
+    NSString *identifier = runtime[@"id"];
+    NSString *downloadURL = runtime[@"download_url"];
+    NSURL *url = [NSURL URLWithString:downloadURL];
+    if (![url.scheme.lowercaseString isEqualToString:@"https"] || !url.host.length) return;
+
+    NSString *runtimeDirectory = [NSString stringWithFormat:@"%s/java_runtimes/%@", getenv("AME_HOME"), identifier];
+    if ([NSFileManager.defaultManager fileExistsAtPath:runtimeDirectory]) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Already Installed" message:@"A runtime with this catalog ID already exists." preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+        return;
+    }
+
+    LauncherNavigationController *nav = (id)self.navigationController;
+    [nav setInteractionEnabled:NO forDownloading:NO];
+    NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:url completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
+        NSString *message = nil;
+        NSString *temporaryArchive = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.tar.xz", identifier]];
+        if (!error && [response isKindOfClass:NSHTTPURLResponse.class] && ((NSHTTPURLResponse *)response).statusCode == 200 && location) {
+            NSError *moveError = nil;
+            [NSFileManager.defaultManager removeItemAtPath:temporaryArchive error:nil];
+            [NSFileManager.defaultManager moveItemAtURL:location toURL:[NSURL fileURLWithPath:temporaryArchive] error:&moveError];
+            if (moveError) {
+                message = moveError.localizedDescription;
+            } else {
+                unsigned long long actualSize = [NSFileManager.defaultManager attributesOfItemAtPath:temporaryArchive error:nil].fileSize;
+                NSString *actualChecksum = [self sha256ForFileAtPath:temporaryArchive];
+                if (actualSize != [runtime[@"size_bytes"] unsignedLongLongValue]) {
+                    message = @"The downloaded archive size does not match the catalog.";
+                } else if (![actualChecksum.lowercaseString isEqualToString:[runtime[@"sha256"] lowercaseString]]) {
+                    message = @"The downloaded archive failed SHA-256 verification.";
+                } else {
+                    NSProgress *extractProgress = [NSProgress progressWithTotalUnitCount:actualSize];
+                    NSProgress *fileProgress = [NSProgress progressWithTotalUnitCount:0];
+                    nav.progressViewMain.observedProgress = extractProgress;
+                    nav.progressViewSub.observedProgress = fileProgress;
+                    NSString *outputPath = runtimeDirectory;
+                    message = [LauncherPrefManageJREViewController extractTarXZ:temporaryArchive to:outputPath progress:extractProgress fileProgress:fileProgress fileCallback:^(NSString *fileName) {
+                        NSString *completed = [NSByteCountFormatter stringFromByteCount:fileProgress.completedUnitCount countStyle:NSByteCountFormatterCountStyleMemory];
+                        NSString *total = [NSByteCountFormatter stringFromByteCount:fileProgress.totalUnitCount countStyle:NSByteCountFormatterCountStyleMemory];
+                        nav.progressText.text = [NSString stringWithFormat:@"(%@ / %@) %@", completed, total, fileName];
+                    }];
+                }
+            }
+        } else {
+            message = error.localizedDescription ?: @"The runtime server returned an unsuccessful response.";
+        }
+
+        [NSFileManager.defaultManager removeItemAtPath:temporaryArchive error:nil];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            nav.progressViewMain.observedProgress = nil;
+            nav.progressViewSub.observedProgress = nil;
+            nav.progressText.text = @"";
+            [nav setInteractionEnabled:YES forDownloading:NO];
+            [self.tableView reloadData];
+            if (message) {
+                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Download Failed" message:message preferredStyle:UIAlertControllerStyleAlert];
+                [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
+                [self presentViewController:alert animated:YES completion:nil];
+            }
+        });
+    }];
+    nav.progressViewMain.observedProgress = task.progress;
+    [task resume];
+}
+
 
 #pragma mark Table view
 
@@ -497,8 +665,11 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
     });
 
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self.currentInstance.tableView scrollToRowAtIndexPath:self.currentInstance.installingIndexPath
-            atScrollPosition:UITableViewScrollPositionBottom animated:YES];
+        LauncherPrefManageJREViewController *controller = self.currentInstance;
+        if (controller.installingIndexPath) {
+            [controller.tableView scrollToRowAtIndexPath:controller.installingIndexPath
+                atScrollPosition:UITableViewScrollPositionBottom animated:YES];
+        }
     });
     return nil;
 }
