@@ -41,12 +41,90 @@ static WFWorkflowProgressView* currentProgressView;
 @property(nonatomic, weak) NSIndexPath* installingIndexPath;
 @property(nonatomic) NSArray<NSDictionary *> *catalogRuntimes;
 - (void)actionCheckAndInstallMissingRuntimes;
++ (LauncherPrefManageJREViewController *)sharedRuntimeManager;
+- (void)installMissingCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index;
+
 - (void)installCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index successes:(NSUInteger)successes failures:(NSUInteger)failures;
 - (void)downloadCatalogRuntime:(NSDictionary *)runtime completion:(void (^)(BOOL success))completion;
 + (NSDictionary *)parseRuntimeInfo:(NSString *)path;
 @end
 
 @implementation LauncherPrefManageJREViewController
+
++ (LauncherPrefManageJREViewController *)sharedRuntimeManager {
+    static LauncherPrefManageJREViewController *manager;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        manager = [[LauncherPrefManageJREViewController alloc] initWithStyle:UITableViewStyleInsetGrouped];
+        [manager loadViewIfNeeded];
+    });
+    return manager;
+}
+
++ (void)prefetchMissingRuntimes {
+    LauncherPrefManageJREViewController *manager = self.sharedRuntimeManager;
+    [manager refreshRuntimeCatalog:^(NSError *error) {
+        if (error) {
+            NSLog(@"[JavaRuntime] Automatic catalog check failed: %@", error.localizedDescription);
+            return;
+        }
+        NSMutableArray *missing = [NSMutableArray new];
+        NSString *root = [NSString stringWithFormat:@"%s/java_runtimes", getenv("AME_HOME")];
+        for (NSDictionary *runtime in manager.catalogRuntimes) {
+            NSString *path = [root stringByAppendingPathComponent:runtime[@"id"]];
+            if (![NSFileManager.defaultManager fileExistsAtPath:path]) [missing addObject:runtime];
+        }
+        if (missing.count) [manager installMissingCatalogRuntimes:missing index:0];
+    }];
+}
+
++ (void)ensureRuntimeForJavaVersion:(NSInteger)version completion:(void (^)(BOOL success))completion {
+    if (version < 8) {
+        if (completion) completion(NO);
+        return;
+    }
+    LauncherPrefManageJREViewController *manager = self.sharedRuntimeManager;
+    [manager refreshRuntimeCatalog:^(NSError *error) {
+        if (error) {
+            if (completion) completion(NO);
+            return;
+        }
+        NSString *root = [NSString stringWithFormat:@"%s/java_runtimes", getenv("AME_HOME")];
+        for (NSNumber *installedVersion in manager.sortedJavaVersions) {
+            if (installedVersion.integerValue == version && manager.javaRuntimes[installedVersion].count) {
+                if (completion) completion(YES);
+                return;
+            }
+        }
+        NSDictionary *match = nil;
+        for (NSDictionary *runtime in manager.catalogRuntimes) {
+            if ([runtime[@"java_version"] integerValue] == version) {
+                match = runtime;
+                break;
+            }
+        }
+        if (!match) {
+            if (completion) completion(NO);
+            return;
+        }
+        NSString *path = [root stringByAppendingPathComponent:match[@"id"]];
+        if ([NSFileManager.defaultManager fileExistsAtPath:path]) {
+            [manager addRuntimePath:path markInternal:NO];
+            if (completion) completion(YES);
+            return;
+        }
+        [manager downloadCatalogRuntime:match completion:completion];
+    }];
+}
+
+- (void)installMissingCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index {
+    if (index >= runtimes.count) return;
+    NSDictionary *runtime = runtimes[index];
+    [self downloadCatalogRuntime:runtime completion:^(BOOL success) {
+        if (!success) NSLog(@"[JavaRuntime] Automatic installation failed for Java %@ (%@)", runtime[@"java_version"], runtime[@"id"]);
+        [self installMissingCatalogRuntimes:runtimes index:index + 1];
+    }];
+}
 
 + (LauncherPrefManageJREViewController *)currentInstance {
     UISplitViewController *splitVC = (id)currentVC();
@@ -265,9 +343,13 @@ static WFWorkflowProgressView* currentProgressView;
 - (void)installCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index successes:(NSUInteger)successes failures:(NSUInteger)failures {
     if (index >= runtimes.count) {
         NSString *message = [NSString stringWithFormat:@"Installed: %lu\nFailed: %lu\n\nOpen Manage Java Runtimes to review the installed versions.", (unsigned long)successes, (unsigned long)failures];
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Sync Finished" message:message preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
-        [self presentViewController:alert animated:YES completion:nil];
+        if (self.viewIfLoaded.window) {
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Sync Finished" message:message preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
+            [self presentViewController:alert animated:YES completion:nil];
+        } else {
+            NSLog(@"[JavaRuntime] %@", message);
+        }
         [self.tableView reloadData];
         return;
     }
@@ -320,7 +402,11 @@ static WFWorkflowProgressView* currentProgressView;
         return;
     }
     LauncherNavigationController *nav = (id)self.navigationController;
-    [nav setInteractionEnabled:NO forDownloading:NO];
+    if (!nav) {
+        UISplitViewController *split = (id)currentVC();
+        if ([split isKindOfClass:UISplitViewController.class] && split.viewControllers.count > 1) nav = (id)split.viewControllers[1];
+    }
+    if (nav && self.navigationController) [nav setInteractionEnabled:NO forDownloading:NO];
     NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:url completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
         __block NSString *message = nil;
         NSString *temporaryArchive = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.tar.xz", identifier]];
@@ -341,14 +427,16 @@ static WFWorkflowProgressView* currentProgressView;
                     NSProgress *extractProgress = [NSProgress progressWithTotalUnitCount:actualSize];
                     NSProgress *fileProgress = [NSProgress progressWithTotalUnitCount:0];
                     dispatch_async(dispatch_get_main_queue(), ^{
-                        nav.progressViewMain.observedProgress = extractProgress;
-                        nav.progressViewSub.observedProgress = fileProgress;
+                        if (nav) {
+                            nav.progressViewMain.observedProgress = extractProgress;
+                            nav.progressViewSub.observedProgress = fileProgress;
+                        }
                     });
                     NSString *outputPath = runtimeDirectory;
                     message = [LauncherPrefManageJREViewController extractTarXZ:temporaryArchive to:outputPath progress:extractProgress fileProgress:fileProgress fileCallback:^(NSString *fileName) {
                         NSString *completed = [NSByteCountFormatter stringFromByteCount:fileProgress.completedUnitCount countStyle:NSByteCountFormatterCountStyleMemory];
                         NSString *total = [NSByteCountFormatter stringFromByteCount:fileProgress.totalUnitCount countStyle:NSByteCountFormatterCountStyleMemory];
-                        nav.progressText.text = [NSString stringWithFormat:@"(%@ / %@) %@", completed, total, fileName];
+                        if (nav) nav.progressText.text = [NSString stringWithFormat:@"(%@ / %@) %@", completed, total, fileName];
                     }];
                 }
             }
@@ -368,11 +456,13 @@ static WFWorkflowProgressView* currentProgressView;
             }
         }
         dispatch_async(dispatch_get_main_queue(), ^{
-            nav.progressViewMain.observedProgress = nil;
-            nav.progressViewSub.observedProgress = nil;
-            nav.progressText.text = @"";
+            if (nav) {
+                nav.progressViewMain.observedProgress = nil;
+                nav.progressViewSub.observedProgress = nil;
+                nav.progressText.text = @"";
+                if (self.navigationController) [nav setInteractionEnabled:YES forDownloading:NO];
+            }
             currentProgressView = nil;
-            [nav setInteractionEnabled:YES forDownloading:NO];
 
             NSNumber *runtimeVersion = nil;
             NSUInteger runtimeIndex = NSNotFound;
@@ -420,7 +510,7 @@ static WFWorkflowProgressView* currentProgressView;
             if (completion) completion(message == nil);
         });
     }];
-    nav.progressViewMain.observedProgress = task.progress;
+    if (nav) nav.progressViewMain.observedProgress = task.progress;
     [task resume];
 }
 
@@ -699,7 +789,7 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
         objc_setAssociatedObject(file, @"installing", @(markInstalling), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
-    [self.javaRuntimes[majorVer] addObject:file];
+    if (![self.javaRuntimes[majorVer] containsObject:file]) [self.javaRuntimes[majorVer] addObject:file];
 }
 
 - (void)removeRuntimeAtIndexPath:(NSIndexPath *)indexPath {
@@ -775,8 +865,14 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
     }
 
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self.currentInstance addRuntimePath:path markInternal:NO];
-        [self.currentInstance.tableView reloadData];
+        LauncherPrefManageJREViewController *shared = self.sharedRuntimeManager;
+        [shared addRuntimePath:path markInternal:NO];
+        [shared.tableView reloadData];
+        LauncherPrefManageJREViewController *visible = self.currentInstance;
+        if (visible && visible != shared) {
+            [visible addRuntimePath:path markInternal:NO];
+            [visible.tableView reloadData];
+        }
     });
 
     dispatch_async(dispatch_get_main_queue(), ^{
