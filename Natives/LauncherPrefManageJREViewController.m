@@ -40,6 +40,7 @@ static WFWorkflowProgressView* currentProgressView;
 @property(nonatomic) UIMenu* currentMenu;
 @property(nonatomic, weak) NSIndexPath* installingIndexPath;
 @property(nonatomic) NSArray<NSDictionary *> *catalogRuntimes;
++ (NSDictionary *)parseRuntimeInfo:(NSString *)path;
 @end
 
 @implementation LauncherPrefManageJREViewController
@@ -624,16 +625,12 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
 #pragma mark Version parser
 
 - (NSString *)javaVersionForPath:(NSString *)path {
-    path = [path stringByAppendingPathComponent:@"release"];
-    NSError *error;
-    NSString *content = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:&error];
-    if (error) {
-        return [NSString stringWithFormat:@"Error: %@", error.localizedDescription];
+    NSDictionary *runtimeInfo = [LauncherPrefManageJREViewController parseRuntimeInfo:path];
+    NSString *version = runtimeInfo[@"JAVA_VERSION"];
+    if (![version isKindOfClass:NSString.class] || !version.length) {
+        return [NSString stringWithFormat:@"Error: %@", runtimeInfo[@"Error"] ?: @"Runtime release file is missing JAVA_VERSION"];
     }
-
-    content = [content componentsSeparatedByString:@"JAVA_VERSION=\""][1];
-    content = [content componentsSeparatedByString:@"\""][0];
-    return content;
+    return version;
 }
 
 - (NSNumber *)majorVersionForFullVersion:(NSString *)version {
