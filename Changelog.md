@@ -1,5 +1,11 @@
 # MISG LAUNCHER — Changelog
 
+## In-app Java runtime catalog (December 8, 2026)
+- Connect the runtime manager to the MISG Resources manifest for downloadable iOS arm64 runtime packages.
+- Verify downloaded archive size and SHA-256 before extraction, then validate the Darwin/arm64 runtime metadata.
+- Automatically select a newly installed Java runtime only when no runtime has already been selected for that Java major version.
+- No runtime package is published yet; real-device validation is required before packages can be offered.
+
 ## Touch joystick input improvements (December 8, 2026)
 - Track the active joystick touch so extra fingers do not interrupt the controlling finger.
 - Process coalesced touch samples for smoother movement updates.
