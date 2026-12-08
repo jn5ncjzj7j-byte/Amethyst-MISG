@@ -1,4 +1,13 @@
-## MISG Renderer Log Label (December 8, 2026)
+# MISG LAUNCHER — Changelog
+
+## Branding and confirmed device-log milestone (December 8, 2026)
+- Renamed the displayed iOS/iPadOS app name from MISG Amethyst to MISG LAUNCHER.
+- Updated README branding and the current project progress notes.
+- Recorded the user-supplied Minecraft 26.3 log milestone: Fabric Loader 0.20.1, 113 mods, Java 25, Apple A14/MoltenVK Vulkan, and successful entry into a single-player world.
+- Recorded the Vulkan presentation-mode limitation: the iPad log reports FIFO only; VSync OFF is not confirmed to provide unsynchronized presentation.
+- Documented outstanding Modrinth dependency/download errors, slow Forge loading, and intermittent touch joystick freezing.
+- The app bundle identifier and internal executable name remain unchanged.
+
 - Renamed the renderer-selection diagnostic to `[MISG RENDERER]` so logs clearly identify when the MISG renderer option is selected and show the backend chosen for that Minecraft version.
 - This changes diagnostic labeling only; it does not alter renderer selection or claim that renderer initialization succeeded.
 
