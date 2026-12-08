@@ -1,5 +1,13 @@
 # MISG LAUNCHER — Changelog
 
+## Preferred Java selector alignment (December 8, 2026)
+- Order profile Java choices consistently: default, Java 8, Java 17, Java 21, and Java 25 when installed.
+- Replace uneven trailing text values with equal-width Java selection buttons aligned at the right edge of each Preferred Java row.
+- Keep the Minecraft compatibility groups in their intended order: 1.16.5 and older, 1.17 and newer, Execute .jar, and 26.1 and newer.
+- Capture the chosen Java major version in each menu action so later runtime-list changes cannot redirect a selection.
+- Remove stale context-menu interactions before attaching a new one.
+- CI and iPad layout verification are pending.
+
 ## Automatic Java runtime setup (December 8, 2026)
 - Added a shared runtime manager that works without opening Manage Runtimes.
 - Check the MISG-Resources catalog automatically when the launcher opens and download missing catalog runtimes sequentially.
