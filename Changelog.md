@@ -4,7 +4,8 @@
 - Connect the runtime manager to the MISG Resources manifest for downloadable iOS arm64 runtime packages.
 - Verify downloaded archive size and SHA-256 before extraction, then validate the Darwin/arm64 runtime metadata.
 - Automatically select a newly installed Java runtime only when no runtime has already been selected for that Java major version.
-- No runtime package is published yet; real-device validation is required before packages can be offered.
+- Published Java 25 iOS arm64 as a clearly labelled test candidate in MISG-Resources, with the exact release URL, archive size, and SHA-256 recorded in the manifest.
+- Automated packaging and catalog validation passed. Physical iPad installation and a Minecraft launch test are still required before general verification.
 
 ## Touch joystick input improvements (December 8, 2026)
 - Track the active joystick touch so extra fingers do not interrupt the controlling finger.
