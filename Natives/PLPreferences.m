@@ -18,7 +18,7 @@
             @"debug_logging": @(!CONFIG_RELEASE),
         }.mutableCopy,
         @"video": @{ // Video & Audio
-            @"renderer": @"auto",
+            @"renderer": @"misg-rendered",
             @"resolution": @(100),
             @"max_framerate": @YES,
             @"vsync_enabled": @YES,
@@ -193,6 +193,12 @@
             pref[section][key] = value;
         }
     }
+
+    NSMutableDictionary *videoPreferences = [pref[@"video"] isKindOfClass:NSMutableDictionary.class] ? pref[@"video"] : nil;
+    if ([videoPreferences[@"renderer"] isEqualToString:@"auto"]) {
+        videoPreferences[@"renderer"] = @"misg-rendered";
+    }
+
     return pref;
 }
 
