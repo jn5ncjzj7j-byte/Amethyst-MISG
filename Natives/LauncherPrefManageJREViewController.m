@@ -423,6 +423,10 @@ static WFWorkflowProgressView* currentProgressView;
         if ([split isKindOfClass:UISplitViewController.class] && split.viewControllers.count > 1) nav = (id)split.viewControllers[1];
     }
     if (nav && self.navigationController) [nav setInteractionEnabled:NO forDownloading:NO];
+    if (nav) {
+        nav.progressViewMain.hidden = NO;
+        nav.progressText.text = [NSString stringWithFormat:@"Downloading Java %@", runtime[@"java_version"]];
+    }
     NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:url completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
         __block NSString *message = nil;
         NSString *temporaryArchive = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.tar.xz", identifier]];
@@ -477,6 +481,7 @@ static WFWorkflowProgressView* currentProgressView;
                 nav.progressViewSub.observedProgress = nil;
                 nav.progressText.text = @"";
                 if (self.navigationController) [nav setInteractionEnabled:YES forDownloading:NO];
+                else nav.progressViewMain.hidden = YES;
             }
             currentProgressView = nil;
 
