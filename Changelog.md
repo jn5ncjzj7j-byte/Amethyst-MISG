@@ -1,5 +1,14 @@
 # MISG LAUNCHER — Changelog
 
+## Automatic Java runtime setup (December 8, 2026)
+- Added a shared runtime manager that works without opening Manage Runtimes.
+- Check the MISG-Resources catalog automatically when the launcher opens and download missing catalog runtimes sequentially.
+- Keep navigation available during automatic downloads and show progress in the launcher toolbar.
+- Verify the selected profile's Java requirement before launching Minecraft; wait for a compatible installed runtime or download one from the catalog.
+- Deduplicate concurrent requests so startup prefetch and the Play flow do not download the same runtime twice.
+- Preserve archive-size, SHA-256, Darwin/arm64, and Java-major-version validation.
+- Java 8 and Java 17 remain bundled. Java 21 and Java 25 remain catalog test candidates; physical iPad installation and launch testing are still required.
+
 ## Split bundled and downloadable Java runtimes (December 8, 2026)
 - Keep Java 8 and Java 17 bundled in the app while their external resource builds remain unfinished.
 - Move Java 21 and Java 25 to the MISG-Resources runtime catalog for on-demand installation.
