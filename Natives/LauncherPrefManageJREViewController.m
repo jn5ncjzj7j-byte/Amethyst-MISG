@@ -60,7 +60,7 @@ static WFWorkflowProgressView* currentProgressView;
     [self setTitle:localize(@"preference.title.manage_runtime", nil)];
 
     UIBarButtonItem *importButton = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] style:UIBarButtonItemStylePlain target:self action:@selector(actionImportRuntime)];
-    UIBarButtonItem *downloadButton = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"icloud.and.arrow.down"] style:UIBarButtonItemStylePlain target:self action:@selector(actionDownloadRuntimeCatalog)];
+    UIBarButtonItem *downloadButton = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"icloud.and.arrow.down"] style:UIBarButtonItemStylePlain target:self action:@selector(actionCheckAndInstallMissingRuntimes)];
     self.navigationItem.rightBarButtonItems = @[importButton, downloadButton];
 
     self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
@@ -217,26 +217,63 @@ static WFWorkflowProgressView* currentProgressView;
     }] resume];
 }
 
-- (void)actionDownloadRuntimeCatalog {
+- (void)actionCheckAndInstallMissingRuntimes {
     [self refreshRuntimeCatalog:^(NSError *error) {
         if (error || self.catalogRuntimes.count == 0) {
             NSString *message = error.localizedDescription ?: @"No verified iOS runtime packages are currently available in the catalog.";
-            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Catalog" message:message preferredStyle:UIAlertControllerStyleAlert];
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Check Failed" message:message preferredStyle:UIAlertControllerStyleAlert];
             [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
             [self presentViewController:alert animated:YES completion:nil];
             return;
         }
 
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Download Java Runtime" message:@"Choose a verified iOS runtime package." preferredStyle:UIAlertControllerStyleActionSheet];
+        NSMutableArray<NSDictionary *> *missing = [NSMutableArray new];
         for (NSDictionary *runtime in self.catalogRuntimes) {
-            NSString *title = [NSString stringWithFormat:@"%@ · Java %@", runtime[@"name"], runtime[@"java_version"]];
-            [alert addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-                [self downloadCatalogRuntime:runtime];
-            }]];
+            NSString *identifier = runtime[@"id"];
+            NSString *directory = [NSString stringWithFormat:@"%s/java_runtimes/%@", getenv("AME_HOME"), identifier];
+            if (![NSFileManager.defaultManager fileExistsAtPath:directory]) {
+                [missing addObject:runtime];
+            }
         }
+
+        if (missing.count == 0) {
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Java Runtimes Up to Date" message:@"Every runtime in the MISG catalog is already installed." preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
+            [self presentViewController:alert animated:YES completion:nil];
+            return;
+        }
+
+        NSMutableArray<NSString *> *names = [NSMutableArray new];
+        unsigned long long totalSize = 0;
+        for (NSDictionary *runtime in missing) {
+            [names addObject:[NSString stringWithFormat:@"Java %@ · %@", runtime[@"java_version"], runtime[@"name"]]];
+            totalSize += [runtime[@"size_bytes"] unsignedLongLongValue];
+        }
+        NSString *message = [NSString stringWithFormat:@"%@\n\n%lu missing runtime package(s) · %@ total", [names componentsJoinedByString:@"\n"], (unsigned long)missing.count, [NSByteCountFormatter stringFromByteCount:(long long)totalSize countStyle:NSByteCountFormatterCountStyleFile]];
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Missing Java Runtimes" message:message preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
-        alert.popoverPresentationController.barButtonItem = self.navigationItem.rightBarButtonItems.lastObject;
+        [alert addAction:[UIAlertAction actionWithTitle:@"Install Missing" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            [self installCatalogRuntimes:missing index:0 successes:0 failures:0];
+        }]];
         [self presentViewController:alert animated:YES completion:nil];
+    }];
+}
+
+- (void)installCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index successes:(NSUInteger)successes failures:(NSUInteger)failures {
+    if (index >= runtimes.count) {
+        NSString *message = [NSString stringWithFormat:@"Installed: %lu\nFailed: %lu\n\nOpen Manage Java Runtimes to review the installed versions.", (unsigned long)successes, (unsigned long)failures];
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Sync Finished" message:message preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+        [self.tableView reloadData];
+        return;
+    }
+
+    NSDictionary *runtime = runtimes[index];
+    LauncherNavigationController *nav = (id)self.navigationController;
+    nav.progressText.text = [NSString stringWithFormat:@"Installing Java %@ (%lu of %lu)", runtime[@"java_version"], (unsigned long)(index + 1), (unsigned long)runtimes.count];
+    [self downloadCatalogRuntime:runtime completion:^(BOOL success) {
+        [self installCatalogRuntimes:runtimes index:index + 1 successes:successes + (success ? 1 : 0) failures:failures + (success ? 0 : 1)];
     }];
 }
 
@@ -268,20 +305,17 @@ static WFWorkflowProgressView* currentProgressView;
     return result;
 }
 
-- (void)downloadCatalogRuntime:(NSDictionary *)runtime {
+- (void)downloadCatalogRuntime:(NSDictionary *)runtime completion:(void (^)(BOOL success))completion {
     NSString *identifier = runtime[@"id"];
     NSString *downloadURL = runtime[@"download_url"];
     NSURL *url = [NSURL URLWithString:downloadURL];
-    if (![url.scheme.lowercaseString isEqualToString:@"https"] || !url.host.length) return;
+    if (![url.scheme.lowercaseString isEqualToString:@"https"] || !url.host.length) { if (completion) completion(NO); return; }
 
     NSString *runtimeDirectory = [NSString stringWithFormat:@"%s/java_runtimes/%@", getenv("AME_HOME"), identifier];
     if ([NSFileManager.defaultManager fileExistsAtPath:runtimeDirectory]) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Already Installed" message:@"A runtime with this catalog ID already exists." preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
-        [self presentViewController:alert animated:YES completion:nil];
+        if (completion) completion(YES);
         return;
     }
-
     LauncherNavigationController *nav = (id)self.navigationController;
     [nav setInteractionEnabled:NO forDownloading:NO];
     NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:url completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
@@ -380,11 +414,7 @@ static WFWorkflowProgressView* currentProgressView;
             setPrefObject(@"java.java_homes", self.selectedRuntimes);
             if (message) [NSFileManager.defaultManager removeItemAtPath:runtimeDirectory error:nil];
             [self.tableView reloadData];
-            if (message) {
-                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Download Failed" message:message preferredStyle:UIAlertControllerStyleAlert];
-                [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
-                [self presentViewController:alert animated:YES completion:nil];
-            }
+            if (completion) completion(message == nil);
         });
     }];
     nav.progressViewMain.observedProgress = task.progress;
