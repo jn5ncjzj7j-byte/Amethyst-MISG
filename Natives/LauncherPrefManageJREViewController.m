@@ -43,6 +43,7 @@ static WFWorkflowProgressView* currentProgressView;
 - (void)actionCheckAndInstallMissingRuntimes;
 + (LauncherPrefManageJREViewController *)sharedRuntimeManager;
 - (void)installMissingCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index;
+- (void)preferredJavaButtonTapped:(UIButton *)sender;
 
 - (void)installCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index successes:(NSUInteger)successes failures:(NSUInteger)failures;
 - (void)downloadCatalogRuntime:(NSDictionary *)runtime completion:(void (^)(BOOL success))completion;
@@ -585,8 +586,27 @@ static WFWorkflowProgressView* currentProgressView;
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     }
     cell.textLabel.text = localize(self.javaRuntimes[@DEFAULT_JRE][indexPath.row], nil);
-    cell.detailTextLabel.text = [NSString stringWithFormat:@"Java %@",
-        ((NSDictionary *)self.selectedRuntimes[@"0"])[self.selectedRTTags[indexPath.row]]];
+    cell.textLabel.numberOfLines = 1;
+    cell.textLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    cell.detailTextLabel.text = nil;
+    UIButton *versionButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    versionButton.frame = CGRectMake(0, 0, 104, 34);
+    versionButton.tag = indexPath.row;
+    versionButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    versionButton.titleLabel.adjustsFontSizeToFitWidth = YES;
+    versionButton.titleLabel.minimumScaleFactor = 0.8;
+    versionButton.layer.cornerRadius = 9;
+    versionButton.layer.borderWidth = 1;
+    versionButton.layer.borderColor = self.view.tintColor.CGColor;
+    versionButton.backgroundColor = [self.view.tintColor colorWithAlphaComponent:0.12];
+    NSDictionary *defaults = self.selectedRuntimes[@"0"];
+    NSString *selectedVersion = defaults[self.selectedRTTags[indexPath.row]];
+    [versionButton setTitle:selectedVersion.length ? [NSString stringWithFormat:@"Java %@", selectedVersion] : @"Auto" forState:UIControlStateNormal];
+    [versionButton setTitleColor:self.view.tintColor forState:UIControlStateNormal];
+    [versionButton addTarget:self action:@selector(preferredJavaButtonTapped:) forControlEvents:UIControlEventTouchUpInside];
+    versionButton.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", cell.textLabel.text, versionButton.currentTitle];
+    cell.accessoryView = versionButton;
+    cell.accessoryType = UITableViewCellAccessoryNone;
     return cell;
 }
 
@@ -682,29 +702,31 @@ static WFWorkflowProgressView* currentProgressView;
 
 #pragma mark Context Menu configuration
 
+- (void)preferredJavaButtonTapped:(UIButton *)sender {
+    NSIndexPath *indexPath = [NSIndexPath indexPathForRow:sender.tag inSection:0];
+    [self tableView:self.tableView openPickerAtIndexPath:indexPath minVersion:(sender.tag == 1 ? 17 : (sender.tag == 3 ? 25 : 8))];
+}
+
 - (void)tableView:(UITableView *)tableView openPickerAtIndexPath:(NSIndexPath *)indexPath minVersion:(NSInteger)minVer {
     UITableViewCell *cell = [tableView cellForRowAtIndexPath:indexPath];
-    //NSDictionary *item = self.prefContents[indexPath.section][indexPath.row];
-
+    UIButton *versionButton = [cell.accessoryView isKindOfClass:UIButton.class] ? (UIButton *)cell.accessoryView : nil;
     NSMutableArray *menuItems = [NSMutableArray new];
-    for (int i = 1; i < self.sortedJavaVersions.count; i++) {
-        if (self.sortedJavaVersions[i].intValue < minVer ||
-            self.sortedJavaVersions[i].intValue == INVALID_JRE) {
-            continue;
-        }
-        NSString *version = [self tableView:tableView titleForHeaderInSection:i];
+    for (NSNumber *runtimeMajor in self.sortedJavaVersions) {
+        NSInteger major = runtimeMajor.integerValue;
+        if (major < minVer || major == DEFAULT_JRE || major == INVALID_JRE) continue;
+        NSString *versionTitle = [NSString stringWithFormat:@"Java %@", runtimeMajor];
+        NSString *selectedMajor = runtimeMajor.stringValue;
         [menuItems addObject:[UIAction
-            actionWithTitle:version
+            actionWithTitle:versionTitle
             image:nil
             identifier:nil
             handler:^(UIAction *action) {
-                cell.detailTextLabel.text = version;
-                ((NSMutableDictionary *)self.selectedRuntimes[@"0"])[self.selectedRTTags[indexPath.row]] = self.sortedJavaVersions[i].stringValue;
+                ((NSMutableDictionary *)self.selectedRuntimes[@"0"])[self.selectedRTTags[indexPath.row]] = selectedMajor;
                 setPrefObject(@"java.java_homes", self.selectedRuntimes);
+                [versionButton setTitle:versionTitle forState:UIControlStateNormal];
+                versionButton.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", cell.textLabel.text, versionTitle];
             }]];
     }
-
-    cell.detailTextLabel.interactions = [NSArray new];
 
     if (menuItems.count == 0) {
         [menuItems addObject:[UIAction
@@ -716,7 +738,7 @@ static WFWorkflowProgressView* currentProgressView;
 
     self.currentMenu = [UIMenu menuWithTitle:cell.textLabel.text children:menuItems];
     UIContextMenuInteraction *interaction = [[UIContextMenuInteraction alloc] initWithDelegate:self];
-    [cell.detailTextLabel addInteraction:interaction];
+    [versionButton addInteraction:interaction];
     [interaction _presentMenuAtLocation:CGPointZero];
 }
 
