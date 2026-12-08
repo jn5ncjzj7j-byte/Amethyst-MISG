@@ -655,8 +655,12 @@ static void *ProgressObserverContext = &ProgressObserverContext;
             [self invokeAfterJITEnabled:^{
                 NSInteger requiredJava = [metadata[@"javaVersion"][@"majorVersion"] integerValue];
                 if (requiredJava == 0) requiredJava = [metadata[@"javaVersion"][@"version"] integerValue];
+                NSInteger preferredJava = [PLProfiles resolveKeyForCurrentProfile:@"javaVersion"].integerValue;
+                if (preferredJava >= requiredJava) requiredJava = preferredJava;
                 if (requiredJava < 8) requiredJava = 17;
+                self.buttonInstall.enabled = NO;
                 [LauncherPrefManageJREViewController ensureRuntimeForJavaVersion:requiredJava completion:^(BOOL success) {
+                    self.buttonInstall.enabled = YES;
                     if (success) {
                         UIKit_launchMinecraftSurfaceVC(self.view.window, metadata);
                     } else {
