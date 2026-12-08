@@ -1,3 +1,9 @@
+## Java 21 default for installer JARs (December 9, 2026)
+- Changed the default Java runtime for Execute .jar from Java 8 to Java 21.
+- Updated the preferred Java picker so Execute .jar only offers Java 21 and newer.
+- Updated the label and help text to mention Forge, NeoForge, Fabric, and Quilt installers and to follow each installer's stated Java requirement.
+- Existing Java 8 Execute .jar defaults are migrated to Java 21 once; other saved selections are preserved.
+
 ## Move Java 17 out of the app bundle (December 9, 2026)
 - Removed the bundled Java 17 download and copy steps from the app's Makefile.
 - Keep Java 8 bundled while Java 17, Java 21, and Java 25 are delivered through MISG-Resources.
