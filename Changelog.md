@@ -298,3 +298,15 @@ You're helping to shape our future while we work to build a release.
 - Added a separate switch for double-tapping the selected hotbar slot to swap the held item with the offhand.
 - Turning the switch off disables only the offhand double-tap action; the existing hotbar gesture controls remain separate.
 - Existing profiles default to enabled to preserve the previous behavior.
+
+
+## MISG Resource Catalog Integration — 2026-12-08
+
+- Added the first in-app connection to the separate MISG-Resources manifest.
+- Added a runtime catalog action alongside the existing local runtime import action.
+- Catalog entries are accepted only when they declare iOS, arm64, an available status, a valid Java version, an HTTPS package URL, a positive archive size, and a 64-character SHA-256 checksum.
+- Runtime archives are checked against their declared size and SHA-256 before extraction.
+- Reused the launcher's existing runtime extraction and Darwin/arm64 validation path.
+- Kept local `.tar.xz` runtime importing available.
+- No runtime archives are published in the catalog yet. A compatible package still needs to be built and tested on the target iOS environment.
+- CI and physical iPad verification are pending.
