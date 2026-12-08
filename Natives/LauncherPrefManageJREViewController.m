@@ -323,7 +323,43 @@ static WFWorkflowProgressView* currentProgressView;
             nav.progressViewMain.observedProgress = nil;
             nav.progressViewSub.observedProgress = nil;
             nav.progressText.text = @"";
+            currentProgressView = nil;
             [nav setInteractionEnabled:YES forDownloading:NO];
+
+            NSNumber *runtimeVersion = nil;
+            NSUInteger runtimeIndex = NSNotFound;
+            for (NSNumber *version in self.sortedJavaVersions.copy) {
+                NSUInteger index = [self.javaRuntimes[version] indexOfObject:identifier];
+                if (index != NSNotFound) {
+                    runtimeVersion = version;
+                    runtimeIndex = index;
+                    break;
+                }
+            }
+
+            if (runtimeVersion && runtimeIndex != NSNotFound) {
+                NSMutableArray *runtimes = self.javaRuntimes[runtimeVersion];
+                if (message) {
+                    [runtimes removeObjectAtIndex:runtimeIndex];
+                    if ([self.selectedRuntimes[runtimeVersion.stringValue] isEqualToString:identifier]) {
+                        if (runtimes.count > 0) {
+                            self.selectedRuntimes[runtimeVersion.stringValue] = runtimes.firstObject;
+                        } else {
+                            [self.selectedRuntimes removeObjectForKey:runtimeVersion.stringValue];
+                        }
+                    }
+                    if (runtimes.count == 0) {
+                        [self.javaRuntimes removeObjectForKey:runtimeVersion];
+                        [self.sortedJavaVersions removeObject:runtimeVersion];
+                    }
+                } else {
+                    objc_setAssociatedObject(runtimes[runtimeIndex], @"installing", @(NO), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                }
+            }
+
+            self.installingIndexPath = nil;
+            setPrefObject(@"java.java_homes", self.selectedRuntimes);
+            if (message) [NSFileManager.defaultManager removeItemAtPath:runtimeDirectory error:nil];
             [self.tableView reloadData];
             if (message) {
                 UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Download Failed" message:message preferredStyle:UIAlertControllerStyleAlert];
