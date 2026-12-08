@@ -40,6 +40,9 @@ static WFWorkflowProgressView* currentProgressView;
 @property(nonatomic) UIMenu* currentMenu;
 @property(nonatomic, weak) NSIndexPath* installingIndexPath;
 @property(nonatomic) NSArray<NSDictionary *> *catalogRuntimes;
+- (void)actionCheckAndInstallMissingRuntimes;
+- (void)installCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index successes:(NSUInteger)successes failures:(NSUInteger)failures;
+- (void)downloadCatalogRuntime:(NSDictionary *)runtime completion:(void (^)(BOOL success))completion;
 + (NSDictionary *)parseRuntimeInfo:(NSString *)path;
 @end
 
