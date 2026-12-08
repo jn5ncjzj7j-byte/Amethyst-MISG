@@ -1,3 +1,7 @@
+## MISG Renderer Log Label (December 8, 2026)
+- Renamed the renderer-selection diagnostic to `[MISG RENDERER]` so logs clearly identify when the MISG renderer option is selected and show the backend chosen for that Minecraft version.
+- This changes diagnostic labeling only; it does not alter renderer selection or claim that renderer initialization succeeded.
+
 ## Vulkan Swapchain VSync Selection (December 8, 2026)
 - Added Vulkan present-mode inspection to the iOS Vulkan loader shim.
 - VSync ON now requests FIFO; VSync OFF prefers IMMEDIATE, then MAILBOX when the driver reports support.
