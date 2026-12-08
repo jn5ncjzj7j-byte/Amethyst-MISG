@@ -314,3 +314,6 @@ You're helping to shape our future while we work to build a release.
 - Fixed runtime catalog loading so the download list waits for the manifest response instead of incorrectly reporting an empty catalog while it is still loading.
 - Reject catalog and runtime download redirects that leave HTTPS.
 - Clear the runtime manager's installing state after successful downloads and remove incomplete runtime entries after failures.
+
+- Hardened runtime release metadata parsing and reject archives with missing or unsupported Java version information.
+- Verify that the installed archive's Java major version matches the version declared in the resource catalog before keeping it installed.
