@@ -164,7 +164,7 @@ static WFWorkflowProgressView* currentProgressView;
 
     [[[NSURLSession sharedSession] dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSError *catalogError = error;
-        if (!catalogError && (![response isKindOfClass:NSHTTPURLResponse.class] || ((NSHTTPURLResponse *)response).statusCode != 200 || !data)) {
+        if (!catalogError && (![response isKindOfClass:NSHTTPURLResponse.class] || ((NSHTTPURLResponse *)response).statusCode != 200 || ![response.URL.scheme.lowercaseString isEqualToString:@"https"] || !data)) {
             catalogError = [NSError errorWithDomain:@"MISGRuntimeCatalog" code:2 userInfo:@{NSLocalizedDescriptionKey: @"The runtime catalog server returned an unsuccessful response."}];
         }
 
@@ -286,7 +286,7 @@ static WFWorkflowProgressView* currentProgressView;
     NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:url completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
         NSString *message = nil;
         NSString *temporaryArchive = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.tar.xz", identifier]];
-        if (!error && [response isKindOfClass:NSHTTPURLResponse.class] && ((NSHTTPURLResponse *)response).statusCode == 200 && location) {
+        if (!error && [response isKindOfClass:NSHTTPURLResponse.class] && ((NSHTTPURLResponse *)response).statusCode == 200 && [response.URL.scheme.lowercaseString isEqualToString:@"https"] && location) {
             NSError *moveError = nil;
             [NSFileManager.defaultManager removeItemAtPath:temporaryArchive error:nil];
             [NSFileManager.defaultManager moveItemAtURL:location toURL:[NSURL fileURLWithPath:temporaryArchive] error:&moveError];
