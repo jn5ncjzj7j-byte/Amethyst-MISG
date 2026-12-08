@@ -255,7 +255,13 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     self.buttonInstall.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
     self.buttonInstall.enabled = NO;
     [self.buttonInstall addTarget:self action:@selector(performInstallOrShowDetails:) forControlEvents:UIControlEventTouchUpInside];
-    [targetToolbar addSubview:self.progressViewMain];
+    self.progressViewMain.frame = CGRectMake(10, CGRectGetHeight(self.buttonInstall.bounds) - 5, MAX(0, CGRectGetWidth(self.buttonInstall.bounds) - 20), 3);
+    self.progressViewMain.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
+    self.progressViewMain.progressTintColor = UIColor.whiteColor;
+    self.progressViewMain.trackTintColor = [UIColor colorWithWhite:1 alpha:0.22];
+    self.progressViewMain.layer.cornerRadius = 1.5;
+    self.progressViewMain.clipsToBounds = YES;
+    [self.buttonInstall addSubview:self.progressViewMain];
     [targetToolbar addSubview:self.versionTextField];
     [targetToolbar addSubview:self.buttonInstall];
 
