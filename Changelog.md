@@ -310,3 +310,7 @@ You're helping to shape our future while we work to build a release.
 - Kept local `.tar.xz` runtime importing available.
 - No runtime archives are published in the catalog yet. A compatible package still needs to be built and tested on the target iOS environment.
 - CI and physical iPad verification are pending.
+
+- Fixed runtime catalog loading so the download list waits for the manifest response instead of incorrectly reporting an empty catalog while it is still loading.
+- Reject catalog and runtime download redirects that leave HTTPS.
+- Clear the runtime manager's installing state after successful downloads and remove incomplete runtime entries after failures.
