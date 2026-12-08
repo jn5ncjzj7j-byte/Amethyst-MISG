@@ -241,7 +241,10 @@ static WFWorkflowProgressView* currentProgressView;
     self.selectedRTTags = @[@"1_16_5_older", @"1_17_newer", @"26_1_newer", @"execute_jar"];
     self.selectedRuntimes = getPrefObject(@"java.java_homes");
     NSMutableDictionary *defaultJavaHomes = [self.selectedRuntimes[@"0"] mutableCopy] ?: [NSMutableDictionary new];
+    if (!defaultJavaHomes[@"1_16_5_older"]) defaultJavaHomes[@"1_16_5_older"] = @"8";
+    if (!defaultJavaHomes[@"1_17_newer"]) defaultJavaHomes[@"1_17_newer"] = @"17";
     if (!defaultJavaHomes[@"26_1_newer"]) defaultJavaHomes[@"26_1_newer"] = @"25";
+    if (!defaultJavaHomes[@"execute_jar"]) defaultJavaHomes[@"execute_jar"] = @"8";
     self.selectedRuntimes[@"0"] = defaultJavaHomes;
     setPrefObject(@"java.java_homes", self.selectedRuntimes);
 
