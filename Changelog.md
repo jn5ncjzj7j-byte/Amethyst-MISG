@@ -1,3 +1,9 @@
+## Faster Forge and NeoForge version lists (December 9, 2026)
+- Cache parsed Forge and NeoForge version lists locally and display cached entries immediately while checking for updates.
+- Show the current NeoForge version list before requesting the legacy Forge-coordinate metadata feed.
+- Merge legacy NeoForge entries when that secondary metadata request finishes.
+- Keep Fabric and Quilt metadata loading unchanged.
+
 ## Java 21 default for installer JARs (December 9, 2026)
 - Changed the default Java runtime for Execute .jar from Java 8 to Java 21.
 - Updated the preferred Java picker so Execute .jar only offers Java 21 and newer.
