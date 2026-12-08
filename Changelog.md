@@ -1,3 +1,8 @@
+## More reliable individual mod downloads (December 9, 2026)
+- Prefer a valid HTTPS file with a valid SHA-1 and file size when selecting a Modrinth JAR or ZIP.
+- If the primary file entry is incomplete, fall back to another valid downloadable file for that version instead of failing immediately.
+- Keep checksum verification and safe filename checks before installing the file.
+
 ## Faster Forge and NeoForge version lists (December 9, 2026)
 - Cache parsed Forge and NeoForge version lists locally and display cached entries immediately while checking for updates.
 - Show the current NeoForge version list before requesting the legacy Forge-coordinate metadata feed.
