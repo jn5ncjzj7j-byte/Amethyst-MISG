@@ -1,5 +1,16 @@
 # MISG LAUNCHER — Changelog
 
+## Touch joystick input improvements (December 8, 2026)
+- Track the active joystick touch so extra fingers do not interrupt the controlling finger.
+- Process coalesced touch samples for smoother movement updates.
+- Correct eight-way direction mapping, including straight north, south, east, and west movement.
+- Keep direction state per joystick instance instead of sharing one static state.
+- Release movement reliably when the active touch is cancelled.
+- Device testing is still required; no 4000 Hz touchscreen sampling claim is made.
+
+## Mod downloader and Forge investigation
+- Modrinth dependency/download failures and slow Forge/NeoForge metadata loading remain open issues pending reproducible device logs.
+
 ## Branding and confirmed device-log milestone (December 8, 2026)
 - Renamed the displayed iOS/iPadOS app name from MISG Amethyst to MISG LAUNCHER.
 - Updated README branding and the current project progress notes.
