@@ -1,7 +1,7 @@
 ## More flexible Modrinth modpack imports (December 9, 2026)
 - Find `modrinth.index.json` inside nested folders instead of requiring it at the archive root.
 - Detect the matching archive root and import `overrides` and `client-overrides` from that location.
-- Try every listed HTTPS download URL for each modpack file rather than only the first mirror.
+- Select a usable HTTPS download URL from the file's listed mirrors instead of blindly trusting the first entry.
 - Skip entries without a usable download URL and preserve path-traversal protection when writing files.
 - Validate the modpack index before creating the profile and handle missing optional icons safely.
 
