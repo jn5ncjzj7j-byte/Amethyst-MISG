@@ -508,6 +508,7 @@ public class SDLVideo {
       flags = SDL3GLContext.windowFlags(flags);
       long existing = SDL3Windows.reuse(flags);
       if (existing != 0L) {
+         SDL3Bridge.cancelExitWatchdog("SDL_CreateWindow reused an existing window");
          SDL3Bridge.warn("SDL_CreateWindow " + w + "x" + h + ": ios allows one window, reusing 0x" + Long.toHexString(existing));
          if ((flags & SDL_WINDOW_HIDDEN) == 0L) {
             SDL_ShowWindow(existing);
@@ -518,6 +519,7 @@ public class SDLVideo {
       long window = SDL3Bridge.nativeCreateWindow(__functionAddress, title, w, h, flags);
       SDL3Bridge.trace("[SDL3 TRACE] SDL_CreateWindow END window=" + window);
       if (window != 0L) {
+         SDL3Bridge.cancelExitWatchdog("SDL window created");
          SDL3Windows.created(window);
          SDL3Bridge.attachWindow(window);
       } else {
@@ -568,6 +570,7 @@ public class SDLVideo {
       long existing = SDL3Windows.reuse(SDLProperties.SDL_GetNumberProperty(props, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, 0L)
          | (SDLProperties.SDL_GetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_VULKAN_BOOLEAN, false) ? SDL_WINDOW_VULKAN : 0L));
       if (existing != 0L) {
+         SDL3Bridge.cancelExitWatchdog("SDL_CreateWindowWithProperties reused an existing window");
          SDL3Bridge.warn("SDL_CreateWindowWithProperties: ios allows one window, reusing 0x" + Long.toHexString(existing));
          return existing;
       }
@@ -576,6 +579,7 @@ public class SDLVideo {
       long window = SDL3Bridge.nativeCreateWindowWithProperties(__functionAddress, props);
       SDL3Bridge.trace("[SDL3 TRACE] SDL_CreateWindowWithProperties END window=" + window);
       if (window != 0L) {
+         SDL3Bridge.cancelExitWatchdog("SDL window created");
          SDL3Windows.created(window);
          SDL3Bridge.attachWindow(window);
       } else {

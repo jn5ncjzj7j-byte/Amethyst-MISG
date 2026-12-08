@@ -1,3 +1,9 @@
+## SDL3 Window Recreation and Shutdown Watchdog (December 8, 2026)
+- Fixed a stale SDL3 shutdown watchdog that could remain armed after a window was recreated or SDL was initialized again.
+- The watchdog is now cancelled when SDL initialization succeeds or a window is created/reused, so a delayed forced exit only remains active when shutdown is still underway.
+- Added direct diagnostic messages when the watchdog is armed, cancelled, or reaches its forced-exit timeout.
+- CI and physical iPad verification are required.
+
 ## Automatic per-profile game directories (December 6, 2026)
 - Added loader-aware default directories: `vanilla/<profile-name>`, `fabric/<profile-name>`, `quilt/<profile-name>`, `forge/<profile-name>`, and `neoforge/<profile-name>`.
 - The Game Directory field remains editable. If a profile still uses its generated default, renaming the profile or changing its Minecraft/loader version updates the generated folder; manually customized paths are preserved.

@@ -584,15 +584,24 @@ final class SDL3Bridge {
     }
 
     private static boolean exitArmed;
+    private static long exitGeneration;
 
-    // after the window is destroyed there is nothing left to wait for. if the normal shutdown
-    // path hangs (it does on ios), force the jvm out so amethyst gets its exit() and goes home
+    static synchronized void cancelExitWatchdog(String why) {
+        if (!exitArmed) {
+            return;
+        }
+        exitArmed = false;
+        exitGeneration++;
+        raw("[SDL3] shutdown watchdog cancelled: " + why);
+    }
+
     static synchronized void armExitWatchdog(String why) {
         if (exitArmed) {
             return;
         }
         exitArmed = true;
-        trace("[SDL3 TRACE] shutdown: " + why + ", exit watchdog armed");
+        final long generation = ++exitGeneration;
+        raw("[SDL3] shutdown watchdog armed: " + why);
         Thread watchdog = new Thread(new Runnable() {
             public void run() {
                 try {
@@ -600,7 +609,12 @@ final class SDL3Bridge {
                 } catch (InterruptedException e) {
                     return;
                 }
-                trace("[SDL3 TRACE] shutdown still not finished after 5s, calling System.exit(0)");
+                synchronized (SDL3Bridge.class) {
+                    if (!exitArmed || exitGeneration != generation) {
+                        return;
+                    }
+                }
+                raw("[SDL3] shutdown did not finish after 5s, calling System.exit(0)");
                 Thread hard = new Thread(new Runnable() {
                     public void run() {
                         try {
@@ -608,7 +622,7 @@ final class SDL3Bridge {
                         } catch (InterruptedException e) {
                             return;
                         }
-                        trace("[SDL3 TRACE] System.exit(0) did not finish either, halting");
+                        raw("[SDL3] System.exit(0) did not finish either, halting");
                         Runtime.getRuntime().halt(0);
                     }
                 }, "SDL3 halt watchdog");

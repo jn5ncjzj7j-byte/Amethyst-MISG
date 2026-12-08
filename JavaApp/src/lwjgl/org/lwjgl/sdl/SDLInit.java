@@ -37,6 +37,9 @@ public class SDLInit {
       long __functionAddress = SDLInit.Functions.Init;
       SDL3Bridge.trace("[SDL3 TRACE] SDL_Init BEGIN flags=" + flags);
       boolean result = SDL3Bridge.nativeInit(__functionAddress, flags);
+      if (result) {
+         SDL3Bridge.cancelExitWatchdog("SDL_Init");
+      }
       SDL3Bridge.trace("[SDL3 TRACE] SDL_Init END result=" + result);
       if (!result) {
          SDL3Bridge.warn("SDL_Init(" + flags + ") failed: " + SDL3Bridge.mainThreadError());
@@ -49,6 +52,9 @@ public class SDLInit {
       long __functionAddress = SDLInit.Functions.InitSubSystem;
       SDL3Bridge.trace("[SDL3 TRACE] SDL_InitSubSystem BEGIN flags=" + flags);
       boolean result = SDL3Bridge.nativeInitSubSystem(__functionAddress, flags);
+      if (result) {
+         SDL3Bridge.cancelExitWatchdog("SDL_InitSubSystem");
+      }
       SDL3Bridge.trace("[SDL3 TRACE] SDL_InitSubSystem END result=" + result);
       if (!result) {
          SDL3Bridge.warn("SDL_InitSubSystem(" + flags + ") failed: " + SDL3Bridge.mainThreadError());
