@@ -1,4 +1,5 @@
 ## Java 17 external runtime candidate (December 8, 2026)
+- Set default Java compatibility mappings to Java 8 for Minecraft 1.16.5 and older and Execute .jar, Java 17 for 1.17 and newer, and Java 25 for 26.1 and newer. Existing user selections are preserved.
 - Added the Java 17 iOS ARM64 runtime package to the MISG-Resources catalog.
 - The launcher can discover Java 17 from the same live catalog used for Java 21 and Java 25, verify its archive size and SHA-256, and install it on demand.
 - Java 17 passed the build's Darwin/arm64 release metadata and Mach-O ARM64 checks.
