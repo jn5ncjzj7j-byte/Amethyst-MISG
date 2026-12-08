@@ -425,24 +425,25 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 }
 
 - (void)setInteractionEnabled:(BOOL)enabled forDownloading:(BOOL)downloading {
-    self.versionTextField.hidden = downloading && !enabled;
-    self.versionTextField.alpha = enabled ? 1 : 0.2;
-    self.versionTextField.enabled = enabled;
+    self.versionTextField.hidden = NO;
+    self.versionTextField.alpha = 1.0;
+    self.versionTextField.enabled = enabled || downloading;
     self.progressViewMain.hidden = enabled;
-    self.progressText.text = nil;
+    if (!downloading) self.progressText.text = nil;
     if (downloading) {
-        if(self.buttonInstall) {
-            [self.buttonInstall setTitle:localize(enabled ? @"Play" : @"Details", nil) forState:UIControlStateNormal];
+        NSString *title = enabled ? localize(@"Play", nil) : @"Downloading";
+        if (self.buttonInstall) {
+            [self.buttonInstall setTitle:title forState:UIControlStateNormal];
             self.buttonInstall.enabled = YES;
         } else {
-            self.buttonInstallItem.title = localize(enabled ? @"Play" : @"Details", nil);
+            self.buttonInstallItem.title = title;
             self.buttonInstallItem.enabled = YES;
         }
     } else {
         self.buttonInstall.enabled = enabled;
         self.buttonInstallItem.enabled = enabled;
     }
-    UIApplication.sharedApplication.idleTimerDisabled = !enabled;
+    UIApplication.sharedApplication.idleTimerDisabled = !enabled && !downloading;
 }
 
 - (void)launchMinecraft:(UIButton *)sender {
