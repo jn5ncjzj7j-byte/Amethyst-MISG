@@ -322,7 +322,7 @@ static WFWorkflowProgressView* currentProgressView;
     LauncherNavigationController *nav = (id)self.navigationController;
     [nav setInteractionEnabled:NO forDownloading:NO];
     NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:url completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
-        NSString *message = nil;
+        __block NSString *message = nil;
         NSString *temporaryArchive = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.tar.xz", identifier]];
         if (!error && [response isKindOfClass:NSHTTPURLResponse.class] && ((NSHTTPURLResponse *)response).statusCode == 200 && [response.URL.scheme.lowercaseString isEqualToString:@"https"] && location) {
             NSError *moveError = nil;
