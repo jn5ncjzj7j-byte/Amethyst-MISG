@@ -1,5 +1,13 @@
 # MISG LAUNCHER — Changelog
 
+## Split bundled and downloadable Java runtimes (December 8, 2026)
+- Keep Java 8 and Java 17 bundled in the app while their external resource builds remain unfinished.
+- Move Java 21 and Java 25 to the MISG-Resources runtime catalog for on-demand installation.
+- Add the Java 21 iOS arm64 release URL, archive size, and SHA-256 to the catalog alongside Java 25.
+- Stop downloading and copying Java 21 and Java 25 during the app build, reducing runtime packaging work and the installed IPA size.
+- Keep the existing runtime manager's HTTPS, archive-size, SHA-256, and Darwin/arm64 validation checks.
+- Physical iPad installation and Minecraft launch tests are still required for both downloadable runtimes.
+
 ## In-app Java runtime catalog (December 8, 2026)
 - Connect the runtime manager to the MISG Resources manifest for downloadable iOS arm64 runtime packages.
 - Replace the one-at-a-time catalog picker with a missing-runtime check and sequential Install Missing flow.
