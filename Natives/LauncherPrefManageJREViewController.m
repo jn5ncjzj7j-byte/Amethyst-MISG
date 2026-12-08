@@ -319,6 +319,16 @@ static WFWorkflowProgressView* currentProgressView;
         }
 
         [NSFileManager.defaultManager removeItemAtPath:temporaryArchive error:nil];
+        if (!message) {
+            NSDictionary *runtimeInfo = [LauncherPrefManageJREViewController parseRuntimeInfo:runtimeDirectory];
+            NSString *installedVersion = runtimeInfo[@"JAVA_VERSION"];
+            NSInteger installedMajor = [self majorVersionForFullVersion:installedVersion ?: @""].integerValue;
+            if (runtimeInfo[@"Error"] || !installedVersion.length) {
+                message = runtimeInfo[@"Error"] ?: @"The runtime archive does not contain a valid release file.";
+            } else if (installedMajor != [runtime[@"java_version"] integerValue]) {
+                message = [NSString stringWithFormat:@"The archive contains Java %@, but the catalog declares Java %@.", installedVersion, runtime[@"java_version"]];
+            }
+        }
         dispatch_async(dispatch_get_main_queue(), ^{
             nav.progressViewMain.observedProgress = nil;
             nav.progressViewSub.observedProgress = nil;
@@ -335,6 +345,10 @@ static WFWorkflowProgressView* currentProgressView;
                     runtimeIndex = index;
                     break;
                 }
+            }
+
+            if (!message && !runtimeVersion) {
+                message = @"The runtime archive did not register a valid Darwin ARM64 Java runtime.";
             }
 
             if (runtimeVersion && runtimeIndex != NSNotFound) {
@@ -688,7 +702,6 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
 
 + (NSDictionary *)parseRuntimeInfo:(NSString *)path {
     NSError *error;
-
     NSString *releaseFile = [path stringByAppendingPathComponent:@"release"];
     NSString *content = [NSString stringWithContentsOfFile:releaseFile encoding:NSUTF8StringEncoding error:&error];
     if (error) {
@@ -697,10 +710,15 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
 
     NSMutableDictionary *dict = [NSMutableDictionary new];
     for (NSString *line in [content componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {
-        if (line.length > 0) {
-            NSArray *keyValue = [[line substringToIndex:line.length-1] componentsSeparatedByString:@"=\""];
-            dict[keyValue[0]] = keyValue[1];
+        if (!line.length) continue;
+        NSRange separator = [line rangeOfString:@"="];
+        if (separator.location == NSNotFound || separator.location == 0) continue;
+        NSString *key = [[line substringToIndex:separator.location] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        NSString *value = [[line substringFromIndex:separator.location + 1] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        if (value.length >= 2 && [value hasPrefix:@"\""] && [value hasSuffix:@"\""]) {
+            value = [value substringWithRange:NSMakeRange(1, value.length - 2)];
         }
+        if (key.length) dict[key] = value;
     }
     return dict;
 }
@@ -710,10 +728,14 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
 
     if (dict[@"Error"]) {
         return dict[@"Error"];
+    } else if (![dict[@"JAVA_VERSION"] isKindOfClass:NSString.class] || ![dict[@"JAVA_VERSION"] length]) {
+        return @"Runtime release file is missing JAVA_VERSION";
     } else if (![dict[@"OS_ARCH"] isEqualToString:@"aarch64"]) {
         return [NSString stringWithFormat:@"Wrong runtime architecture: %@ (need aarch64)", dict[@"OS_ARCH"]];
     } else if (![dict[@"OS_NAME"] isEqualToString:@"Darwin"]) {
         return [NSString stringWithFormat:@"Wrong runtime platform: %@ (need Darwin)", dict[@"OS_NAME"]];
+    } else if ([self majorVersionForFullVersion:dict[@"JAVA_VERSION"]].integerValue < 8) {
+        return [NSString stringWithFormat:@"Unsupported Java version: %@", dict[@"JAVA_VERSION"]];
     }
 
     dispatch_async(dispatch_get_main_queue(), ^{
