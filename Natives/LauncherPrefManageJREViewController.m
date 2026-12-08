@@ -249,6 +249,29 @@ static WFWorkflowProgressView* currentProgressView;
     NSString *externalPath = [NSString stringWithFormat:@"%s/java_runtimes", getenv("AME_HOME")];
     [self listJREInPath:internalPath markInternal:YES];
     [self listJREInPath:externalPath markInternal:NO];
+
+    BOOL addedDefaultRuntimeSelection = NO;
+    for (NSNumber *runtimeMajor in self.sortedJavaVersions) {
+        if (runtimeMajor.integerValue == DEFAULT_JRE || runtimeMajor.integerValue == INVALID_JRE) continue;
+        NSString *majorKey = runtimeMajor.stringValue;
+        id currentSelection = self.selectedRuntimes[majorKey];
+        if ([currentSelection isKindOfClass:NSString.class] && [currentSelection length] > 0) continue;
+        NSArray<NSString *> *availableRuntimes = self.javaRuntimes[runtimeMajor];
+        if (availableRuntimes.count == 0) continue;
+        NSString *selectedRuntime = availableRuntimes.firstObject;
+        for (NSString *candidate in availableRuntimes) {
+            if ([objc_getAssociatedObject(candidate, @"internalJRE") boolValue]) {
+                selectedRuntime = @"internal";
+                break;
+            }
+        }
+        self.selectedRuntimes[majorKey] = selectedRuntime;
+        addedDefaultRuntimeSelection = YES;
+    }
+    if (addedDefaultRuntimeSelection) {
+        setPrefObject(@"java.java_homes", self.selectedRuntimes);
+    }
+
     self.catalogRuntimes = @[];
     [self refreshRuntimeCatalog:nil];
 
