@@ -244,7 +244,13 @@ static WFWorkflowProgressView* currentProgressView;
     if (!defaultJavaHomes[@"1_16_5_older"]) defaultJavaHomes[@"1_16_5_older"] = @"8";
     if (!defaultJavaHomes[@"1_17_newer"]) defaultJavaHomes[@"1_17_newer"] = @"17";
     if (!defaultJavaHomes[@"26_1_newer"]) defaultJavaHomes[@"26_1_newer"] = @"25";
-    if (!defaultJavaHomes[@"execute_jar"]) defaultJavaHomes[@"execute_jar"] = @"8";
+    NSUserDefaults *runtimeDefaults = NSUserDefaults.standardUserDefaults;
+    if (![runtimeDefaults boolForKey:@"java.execute_jar_default_21_migrated"]) {
+        if (!defaultJavaHomes[@"execute_jar"] || [defaultJavaHomes[@"execute_jar"] isEqualToString:@"8"]) {
+            defaultJavaHomes[@"execute_jar"] = @"21";
+        }
+        [runtimeDefaults setBool:YES forKey:@"java.execute_jar_default_21_migrated"];
+    }
     self.selectedRuntimes[@"0"] = defaultJavaHomes;
     setPrefObject(@"java.java_homes", self.selectedRuntimes);
 
@@ -817,7 +823,7 @@ static WFWorkflowProgressView* currentProgressView;
 
 - (void)preferredJavaButtonTapped:(UIButton *)sender {
     NSIndexPath *indexPath = [NSIndexPath indexPathForRow:sender.tag inSection:0];
-    [self tableView:self.tableView openPickerAtIndexPath:indexPath minVersion:(sender.tag == 1 ? 17 : (sender.tag == 2 ? 25 : 8))];
+    [self tableView:self.tableView openPickerAtIndexPath:indexPath minVersion:(sender.tag == 1 ? 17 : (sender.tag == 2 ? 25 : (sender.tag == 3 ? 21 : 8)))];
 }
 
 - (void)tableView:(UITableView *)tableView openPickerAtIndexPath:(NSIndexPath *)indexPath minVersion:(NSInteger)minVer {
