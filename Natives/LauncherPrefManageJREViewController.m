@@ -283,8 +283,10 @@ static WFWorkflowProgressView* currentProgressView;
                 } else {
                     NSProgress *extractProgress = [NSProgress progressWithTotalUnitCount:actualSize];
                     NSProgress *fileProgress = [NSProgress progressWithTotalUnitCount:0];
-                    nav.progressViewMain.observedProgress = extractProgress;
-                    nav.progressViewSub.observedProgress = fileProgress;
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        nav.progressViewMain.observedProgress = extractProgress;
+                        nav.progressViewSub.observedProgress = fileProgress;
+                    });
                     NSString *outputPath = runtimeDirectory;
                     message = [LauncherPrefManageJREViewController extractTarXZ:temporaryArchive to:outputPath progress:extractProgress fileProgress:fileProgress fileCallback:^(NSString *fileName) {
                         NSString *completed = [NSByteCountFormatter stringFromByteCount:fileProgress.completedUnitCount countStyle:NSByteCountFormatterCountStyleMemory];
