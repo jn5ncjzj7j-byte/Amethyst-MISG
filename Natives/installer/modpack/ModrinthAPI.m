@@ -226,13 +226,15 @@
 
     NSString *overridesPath = [archiveRoot stringByAppendingPathComponent:@"overrides"];
     NSString *clientOverridesPath = [archiveRoot stringByAppendingPathComponent:@"client-overrides"];
-    [ModpackUtils archive:archive extractDirectory:overridesPath fromRoot:archiveRoot toPath:destPath error:&error];
+    if (archiveRoot.length) [ModpackUtils archive:archive extractDirectory:@"overrides" fromRoot:@"" toPath:destPath error:&error];
+    if (!error) [ModpackUtils archive:archive extractDirectory:overridesPath fromRoot:archiveRoot toPath:destPath error:&error];
     if (error) {
         [downloader finishDownloadWithErrorString:[NSString stringWithFormat:localize(@"content.modpack.error_overrides", nil), error.localizedDescription]];
         return;
     }
 
-    [ModpackUtils archive:archive extractDirectory:clientOverridesPath fromRoot:archiveRoot toPath:destPath error:&error];
+    if (!error && archiveRoot.length) [ModpackUtils archive:archive extractDirectory:@"client-overrides" fromRoot:@"" toPath:destPath error:&error];
+    if (!error) [ModpackUtils archive:archive extractDirectory:clientOverridesPath fromRoot:archiveRoot toPath:destPath error:&error];
     if (error) {
         [downloader finishDownloadWithErrorString:[NSString stringWithFormat:localize(@"content.modpack.error_client_overrides", nil), error.localizedDescription]];
         return;
