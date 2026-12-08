@@ -75,7 +75,7 @@
 "launcher.mcl.error_download" = "Failed to download %@: %@";
 
 "launcher.menu.custom_controls" = "Custom controls";
-"launcher.menu.execute_jar" = "Execute .jar";
+"launcher.menu.execute_jar" = "Execute .jar / Mod-loader installers";
 
 "launcher.wait_jit.title" = "Waiting for JIT";
 "launcher.wait_jit.message" = "Amethyst relies on Just-in-time compilation for Java to work at maximum performance.";
@@ -258,7 +258,7 @@
 "preference.manage_runtime.header.default" = "Preferred Java version";
 "preference.manage_runtime.default.1165" = "1.16.5 and older";
 "preference.manage_runtime.default.117" = "1.17 and newer";
-"preference.manage_runtime.footer.default" = "Minecraft 1.16.5 and older may run with a newer Java version, however compatibility with mods is not guaranteed. External runtimes can be placed in the “java_runtimes” folder. Changing Java version for “Execute .jar” only takes effect if the installer does not expect a newer Java version.";
+"preference.manage_runtime.footer.default" = "Minecraft 1.16.5 and older may run with a newer Java version, however mod compatibility is not guaranteed. Java 17 is the default for Minecraft 1.17 and newer, and Java 25 for 26.1 and newer. Execute .jar defaults to Java 21 for mod-loader installers such as Forge, NeoForge, Fabric, and Quilt. Some installers or Minecraft versions may require a different Java version; follow the installer requirement. External runtimes can be placed in the “java_runtimes” folder.";
 "preference.manage_runtime.footer.java8" = "This is the default version for Minecraft 1.16.5 and older.";
 "preference.manage_runtime.footer.java17" = "This is the default version for Minecraft 1.17 and newer.";
 "preference.manage_runtime.header.invalid" = "Invalid runtimes";
