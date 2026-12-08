@@ -256,7 +256,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         }
         if ([renderer isEqualToString:@"misg-rendered"]) {
             NSString *selectedBackend = gameHasVulkanBackend ? @RENDERER_NAME_MOLTENVK : @RENDERER_NAME_VK_ZINK;
-            NSLog(@"[Misg Rendered] Selected %@ for %@", selectedBackend, launchTarget[@"id"] ?: launchTarget[@"inheritsFrom"] ?: @"unknown version");
+            NSLog(@"[MISG RENDERER] Selected backend: %@ for %@", selectedBackend, launchTarget[@"id"] ?: launchTarget[@"inheritsFrom"] ?: @"unknown version");
             renderer = selectedBackend;
         }
         if (ame_renderer_from_name(renderer.UTF8String) == AME_RENDERER_UNKNOWN) {
