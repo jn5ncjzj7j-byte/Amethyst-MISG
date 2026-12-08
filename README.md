@@ -1,9 +1,9 @@
 
 <div align="center">
-  <img src="Natives/Assets.xcassets/AppIcon-Light.appiconset/1024x1024.png" alt="Amethyst MISG Amethyst Icon" width="120" style="border-radius: 24px;">
+  <img src="Natives/Assets.xcassets/AppIcon-Light.appiconset/1024x1024.png" alt="MISG LAUNCHER app icon" width="120" style="border-radius: 24px;">
 </div>
-<h1 align="center">MISG Amethyst</h1>
-<p align="center"><sub>MISG Amethyst Launcher a minecaft launcher (unofficial) for ios</sub></p>
+<h1 align="center">MISG LAUNCHER</h1>
+<p align="center"><sub>MISG LAUNCHER is an unofficial Minecraft: Java Edition launcher for iOS and iPadOS.</sub></p>
 <div align="center">
   <img alt="Build Status" src="https://github.com/jn5ncjzj7j-byte/Amethyst-MISG/actions/workflows/development.yml/badge.svg?branch=nexa%2Fmigrate-launcher-redesign-fixes">
   <img alt="Downloads" src="https://img.shields.io/github/downloads/jn5ncjzj7j-byte/Amethyst-MISG/total?label=Downloads&style=flat">
@@ -174,8 +174,7 @@ The A14 GPU family information makes this worth testing, but the runtime capabil
 <details>
 <summary>🧪 CI and device verification</summary>
 
-- Latest tracked development workflow: [Build #158](https://github.com/jn5ncjzj7j-byte/Amethyst-MISG/actions/runs/47613232513) — **in_progress (no final result yet)**.
-- The preceding Frame Generation workflow #157 was cancelled when a newer commit triggered another run; it was not a successful build.
+- A fresh workflow for the latest branch revision is required; no build result is claimed by this documentation update.
 - A CI success only confirms the configured build workflow. It does not prove Minecraft launches, a renderer works, or Frame Generation functions.
 - Device testing should record the complete `latestlog.txt`, Minecraft version, loader/mod list, selected renderer, and the exact action that caused a failure.
 
@@ -197,6 +196,17 @@ The project should not be marked release-ready until all of these are true:
 9. README and Changelog match the actual state of the code and tested build.
 
 </details>
+
+### Latest device-log milestone — December 8, 2026
+
+- A user-supplied Minecraft 26.3 test log records a successful Fabric 0.20.1 session with 113 mods and entry into a single-player world on the iPad 10th generation (Apple A14, Java 25, MoltenVK/Vulkan).
+- This confirms that at least this specific configuration can reach and enter a world. It does not establish that all mods, Forge/NeoForge, or every renderer configuration works.
+- The same test showed Vulkan reporting FIFO as the only supported surface presentation mode. VSync ON selected FIFO and `vkQueuePresentKHR` returned success; true unsynchronized VSync OFF remains unavailable/unconfirmed on this device.
+- The user reports that the VSync control still does not behave as expected. Further device testing is required before calling VSync fixed.
+- Remaining reported issues: Modrinth dependency resolution/download failures, occasionally slow Forge loading, and intermittent touch-joystick freezing/rough movement.
+- Renderer identification logging now uses the `[MISG RENDERER]` prefix for the selected backend. The log should distinguish backend selection from successful initialization.
+- Branding work in this revision changes the displayed app name to **MISG LAUNCHER**. The bundle identifier and internal executable name are intentionally unchanged to preserve installation identity.
+
 ## Recent fixes and improvements
 
 <details>
@@ -227,7 +237,7 @@ The following fixes and improvements have been made in this repository:
 </details>
 
 ## Introduction
-Amethyst is a Minecraft: Java Edition launcher for Android, iOS, and iPadOS, based off of zhuowei's [Boardwalk](https://github.com/zhuowei/Boardwalk) project.
+MISG LAUNCHER is an unofficial iOS and iPadOS continuation/fork of the Amethyst Minecraft: Java Edition launcher, based on zhuowei's [Boardwalk](https://github.com/zhuowei/Boardwalk) project.
 * Supports most versions of Minecraft: Java Edition, from the very first beta to the newest snapshots.
 * Supports Forge, Fabric, OptiFine, and Quilt for you to customize the experience with supported mods.
 * Includes customizable on-screen controls, keyboard and mouse support, and game controller support.
@@ -298,7 +308,7 @@ Amethyst makes use of **just-in-time compilation**, or JIT, to provide usable sp
 
 ### Current development build status
 
-The latest tracked development workflow is [Build #158](https://github.com/jn5ncjzj7j-byte/Amethyst-MISG/actions/runs/47613232513) and is currently **in_progress**. Earlier build #157 was cancelled when a newer commit superseded it. The latest source includes fixes for the provider declarations, EGL/Vulkan bridge issues, UIKit availability, Minecraft option handling, and file-picker types. Wait for the current workflow result before treating the branch as build-verified.
+The latest branch has new source changes; its next development workflow must complete before this revision can be called build-verified. The latest source includes fixes for the provider declarations, EGL/Vulkan bridge issues, UIKit availability, Minecraft option handling, and file-picker types. Wait for the current workflow result before treating the branch as build-verified.
 
 ### Local content import and low-memory handling
 
