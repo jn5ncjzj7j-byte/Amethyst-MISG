@@ -124,6 +124,7 @@ The weighted estimate uses the work areas above as the current project scope. It
 <summary>🚧 In progress / partially complete</summary>
 
 - **Build verification:** Recent compiler errors have been addressed in source, but each correction needs a clean CI build. A successful compile does not replace an install-and-launch test.
+- **Preferred Java selection:** The runtime manager now presents aligned, fixed-width Java selection buttons and captures the selected runtime version directly, preventing list reordering from changing the selected Java. Profile Java choices are listed in ascending supported-major order (default, 8, 17, 21, 25).
 - **Modpack completion:** Modrinth and CurseForge archive flows have substantial implementation, but Forge/NeoForge loader automation and full installation testing are not complete.
 - **Local importing:** Background, coordinated, security-scoped copying is implemented; large-file and low-memory tests on the target iPad remain.
 - **Renderer integration:** Renderer choices and launch setup exist, but the Misg Rendered option must not be treated as a completed, independently implemented renderer unless its actual rendering backend is present and validated.
