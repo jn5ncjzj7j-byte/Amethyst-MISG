@@ -271,9 +271,18 @@
     NSArray *rendererList = getRendererNames(YES);
     NSArray *touchControlList = [self listFilesAtPath:[NSString stringWithFormat:@"%s/controlmap", getenv("AME_HOME")]];
     NSArray *gamepadControlList = [self listFilesAtPath:[NSString stringWithFormat:@"%s/controlmap/gamepads", getenv("AME_HOME")]];
-    NSMutableArray *javaList = [getPrefObject(@"java.java_homes") allKeys].mutableCopy;
-    [javaList sortUsingSelector:@selector(compare:)];
-    javaList[0] = @"(default)";
+    NSMutableArray<NSString *> *javaList = [NSMutableArray new];
+    for (id key in [getPrefObject(@"java.java_homes") allKeys]) {
+        if ([key isKindOfClass:NSString.class] && [key integerValue] > 0) [javaList addObject:key];
+    }
+    [javaList sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        NSInteger left = a.integerValue;
+        NSInteger right = b.integerValue;
+        if (left < right) return NSOrderedAscending;
+        if (left > right) return NSOrderedDescending;
+        return NSOrderedSame;
+    }];
+    [javaList insertObject:@"(default)" atIndex:0];
     NSArray *ramKeys = @[@"auto", @"512", @"768", @"1024", @"1280", @"1536", @"1792", @"2048", @"2304", @"2560"];
     NSArray *ramNames = @[@"Auto", @"512 MB", @"768 MB", @"1024 MB", @"1280 MB", @"1536 MB", @"1792 MB", @"2048 MB", @"2304 MB", @"2560 MB"];
 
