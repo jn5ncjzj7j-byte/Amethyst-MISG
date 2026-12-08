@@ -327,13 +327,45 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
     [self loadMetadataFromVendor:self.currentVendor];
 }
 
+- (NSString *)metadataCachePathForVendor:(NSString *)vendor {
+    NSString *safeVendor = [vendor stringByReplacingOccurrencesOfString:@"/" withString:@"_"];
+    NSString *filename = [NSString stringWithFormat:@"NEXAForgeMetadata-%@.json", safeVendor];
+    NSString *cacheDirectory = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+    return [cacheDirectory stringByAppendingPathComponent:filename];
+}
+
+- (BOOL)loadCachedMetadataForVendor:(NSString *)vendor {
+    NSData *data = [NSData dataWithContentsOfFile:[self metadataCachePathForVendor:vendor]];
+    if (!data) return NO;
+    NSDictionary *cache = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    NSArray *versions = cache[@"versions"];
+    NSArray *groups = cache[@"groups"];
+    if (![versions isKindOfClass:NSArray.class] || ![groups isKindOfClass:NSArray.class] || versions.count != groups.count) return NO;
+    self.versionList = [versions mutableCopy];
+    self.forgeList = [NSMutableArray new];
+    self.visibilityList = [NSMutableArray new];
+    self.filteredForgeList = [NSMutableArray new];
+    for (NSArray *group in groups) {
+        if (![group isKindOfClass:NSArray.class]) return NO;
+        NSMutableArray *mutableGroup = [group mutableCopy];
+        [self.forgeList addObject:mutableGroup];
+        [self.filteredForgeList addObject:[mutableGroup mutableCopy]];
+        [self.visibilityList addObject:@NO];
+    }
+    return YES;
+}
+
+- (void)saveCachedMetadataForVendor:(NSString *)vendor {
+    NSDictionary *cache = @{@"versions": self.versionList ?: @[], @"groups": self.forgeList ?: @[]};
+    NSData *data = [NSJSONSerialization dataWithJSONObject:cache options:0 error:nil];
+    if (data) [data writeToFile:[self metadataCachePathForVendor:vendor] atomically:YES];
+}
+
 - (void)loadMetadataFromVendor:(NSString *)vendor {
     NSUInteger generation = self.metadataGeneration + 1;
     self.metadataGeneration = generation;
     [self.metadataTask cancel];
     self.metadataTask = nil;
-    [self switchToLoadingState];
-    self.isDataLoading = YES;
     self.didLoadLegacyNeoForgeMetadata = NO;
     self.isParsingLegacyNeoForgeMetadata = NO;
     self.currentVersionValue = [NSMutableString new];
@@ -344,8 +376,15 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
     [self.forgeList removeAllObjects];
     [self.filteredForgeList removeAllObjects];
     [self.displayNameCache removeAllObjects];
+    BOOL hasCachedVersions = [self loadCachedMetadataForVendor:vendor];
     [self.dataLock unlock];
 
+    self.isDataLoading = !hasCachedVersions;
+    if (hasCachedVersions) {
+        [self switchToReadyState];
+    } else {
+        [self switchToLoadingState];
+    }
     [self.tableView reloadData];
     NSURL *url = [NSURL URLWithString:self.endpoints[vendor][@"metadata"]];
     [self requestMetadataAtURL:url vendor:vendor generation:generation legacy:NO];
@@ -1067,6 +1106,7 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
     BOOL legacy = [objc_getAssociatedObject(parser, ForgeMetadataLegacyKey) boolValue];
     if ([vendor isEqualToString:@"NeoForge"] && !legacy && !self.didLoadLegacyNeoForgeMetadata && ![self.versionList containsObject:@"1.20.1"]) {
         self.didLoadLegacyNeoForgeMetadata = YES;
+        [self finishLoadingVersions];
         NSURL *legacyURL = [NSURL URLWithString:@"https://maven.neoforged.net/releases/net/neoforged/forge/maven-metadata.xml"];
         [self requestMetadataAtURL:legacyURL vendor:vendor generation:self.metadataGeneration legacy:YES];
         return;
@@ -1167,6 +1207,7 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
             [self.filteredForgeList addObject:[forgeVersions mutableCopy]];
         }
         
+        [self saveCachedMetadataForVendor:vendor];
         [self.dataLock unlock];
         
         self.isDataLoading = NO;
