@@ -50,6 +50,75 @@ static WFWorkflowProgressView* currentProgressView;
 + (NSDictionary *)parseRuntimeInfo:(NSString *)path;
 @end
 
+@interface NEXAJavaRequirementViewController : UITableViewController
+@property(nonatomic) NSArray<NSDictionary *> *runtimes;
+@property(nonatomic) NSString *activeRuntimeID;
+- (instancetype)initWithRuntimes:(NSArray<NSDictionary *> *)runtimes activeRuntimeID:(NSString *)identifier;
+@end
+
+@implementation NEXAJavaRequirementViewController
+
+- (instancetype)initWithRuntimes:(NSArray<NSDictionary *> *)runtimes activeRuntimeID:(NSString *)identifier {
+    self = [super initWithStyle:UITableViewStyleInsetGrouped];
+    if (self) {
+        self.runtimes = runtimes ?: @[];
+        self.activeRuntimeID = identifier;
+        self.modalPresentationStyle = UIModalPresentationFullScreen;
+        self.modalInPresentation = YES;
+    }
+    return self;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"Downloading Requirement";
+    self.view.backgroundColor = [UIColor colorWithRed:10.0/255.0 green:3.0/255.0 blue:18.0/255.0 alpha:1.0];
+    self.tableView.backgroundColor = self.view.backgroundColor;
+    self.tableView.separatorColor = [UIColor colorWithWhite:1 alpha:0.75];
+    self.tableView.rowHeight = 82;
+    self.tableView.allowsSelection = NO;
+    UILabel *footer = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, self.tableView.bounds.size.width, 90)];
+    footer.text = @"Java requirements must finish installing before Minecraft can launch.";
+    footer.textColor = UIColor.whiteColor;
+    footer.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    footer.numberOfLines = 0;
+    footer.textAlignment = NSTextAlignmentCenter;
+    footer.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    self.tableView.tableFooterView = footer;
+    self.navigationItem.hidesBackButton = YES;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return self.runtimes.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"nexa.java.requirement"];
+    if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"nexa.java.requirement"];
+    NSDictionary *runtime = self.runtimes[indexPath.row];
+    NSString *identifier = runtime[@"id"];
+    NSInteger version = [runtime[@"java_version"] integerValue];
+    BOOL active = [identifier isEqualToString:self.activeRuntimeID];
+    NSString *directory = [NSString stringWithFormat:@"%s/java_runtimes/%@", getenv("AME_HOME"), identifier];
+    BOOL installed = [NSFileManager.defaultManager fileExistsAtPath:directory];
+    cell.backgroundColor = UIColor.clearColor;
+    cell.contentView.backgroundColor = UIColor.clearColor;
+    cell.textLabel.textColor = UIColor.whiteColor;
+    cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.78 alpha:1.0];
+    cell.textLabel.font = [UIFont systemFontOfSize:18 weight:UIFontWeightMedium];
+    cell.detailTextLabel.font = [UIFont systemFontOfSize:14];
+    cell.textLabel.text = [NSString stringWithFormat:@"Downloading Java %ld", (long)version];
+    cell.detailTextLabel.text = installed ? @"Installed" : (active ? @"Downloading…" : @"Available");
+    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    spinner.color = UIColor.whiteColor;
+    if (active && !installed) [spinner startAnimating];
+    cell.accessoryView = active && !installed ? spinner : nil;
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    return cell;
+}
+
+@end
+
 @implementation LauncherPrefManageJREViewController
 
 + (LauncherPrefManageJREViewController *)sharedRuntimeManager {
@@ -112,7 +181,25 @@ static WFWorkflowProgressView* currentProgressView;
             if (completion) completion(YES);
             return;
         }
-        [manager downloadCatalogRuntime:match completion:completion];
+        NEXAJavaRequirementViewController *requirements = [[NEXAJavaRequirementViewController alloc] initWithRuntimes:manager.catalogRuntimes activeRuntimeID:match[@"id"]];
+        UISplitViewController *split = (id)currentVC();
+        LauncherNavigationController *navigation = split.viewControllers.count > 1 ? (id)split.viewControllers[1] : nil;
+        UIViewController *presenter = navigation.topViewController ?: navigation;
+        if (presenter && !presenter.presentedViewController) {
+            [presenter presentViewController:requirements animated:YES completion:nil];
+        }
+        [manager downloadCatalogRuntime:match completion:^(BOOL success) {
+            void (^finish)(void) = ^{
+                if (requirements.presentingViewController) {
+                    [requirements dismissViewControllerAnimated:YES completion:^{
+                        if (completion) completion(success);
+                    }];
+                } else if (completion) {
+                    completion(success);
+                }
+            };
+            dispatch_async(dispatch_get_main_queue(), finish);
+        }];
     }];
 }
 
