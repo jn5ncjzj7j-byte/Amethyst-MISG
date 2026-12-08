@@ -6,6 +6,7 @@
 - Keep navigation available during automatic downloads and show progress in the launcher toolbar.
 - Verify the selected profile's Java requirement before launching Minecraft; wait for a compatible installed runtime or download one from the catalog.
 - Deduplicate concurrent requests so startup prefetch and the Play flow do not download the same runtime twice.
+- Sort the profile editor's Java version choices numerically, keeping `(default)` first instead of lexicographically mixing version numbers.
 - Preserve archive-size, SHA-256, Darwin/arm64, and Java-major-version validation.
 - Java 8 and Java 17 remain bundled. Java 21 and Java 25 remain catalog test candidates; physical iPad installation and launch testing are still required.
 
