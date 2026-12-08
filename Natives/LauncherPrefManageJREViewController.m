@@ -369,6 +369,10 @@ static WFWorkflowProgressView* currentProgressView;
                     }
                 } else {
                     objc_setAssociatedObject(runtimes[runtimeIndex], @"installing", @(NO), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                    NSString *selectedRuntime = self.selectedRuntimes[runtimeVersion.stringValue];
+                    if (![selectedRuntime isKindOfClass:NSString.class] || !selectedRuntime.length) {
+                        self.selectedRuntimes[runtimeVersion.stringValue] = identifier;
+                    }
                 }
             }
 
