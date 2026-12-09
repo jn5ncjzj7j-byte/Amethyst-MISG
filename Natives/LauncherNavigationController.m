@@ -281,6 +281,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     [self fetchRemoteVersionList];
     [self refreshPlayButtonState];
     [LauncherPrefManageJREViewController prefetchMissingRuntimes];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(applicationDidBecomeActive:) name:UIApplicationDidBecomeActiveNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self
         selector:@selector(receiveNotification:) 
         name:@"InstallModpack"
@@ -301,6 +302,11 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         };
         [BaseAuthenticator.current refreshTokenWithCallback:callback];
     }
+}
+
+- (void)applicationDidBecomeActive:(NSNotification *)notification {
+    [LauncherPrefManageJREViewController prefetchMissingRuntimes];
+    [self refreshPlayButtonState];
 }
 
 - (void)setViewControllers:(NSArray<UIViewController *> *)viewControllers animated:(BOOL)animated {
@@ -392,6 +398,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         self.versionTextField.text = selectedName;
         [self updateVersionFieldIconForProfile:selectedProfile];
     }
+    [self refreshPlayButtonState];
 }
 
 - (NSInteger)requiredJavaVersionForSelectedProfile {
