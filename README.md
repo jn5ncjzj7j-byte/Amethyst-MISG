@@ -494,3 +494,11 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 - The page closes when the automatic Java runtime queue finishes. The selected Java runtime is saved after a profile's required runtime finishes installing.
 - Minecraft versions, modpacks, and other non-Java downloads continue using the normal launcher download UI.
 - CI and physical iPad verification are pending.
+
+## Background Game-Version Downloads
+- Vanilla, Fabric, Forge, and other Minecraft game-version installs keep the profile selector visible with the selected profile name.
+- The game-version download runs in the retained download task, so dismissing the optional progress popover does not cancel the download.
+- The Play control indicates **Downloading** while the task is active; tapping it again can reopen the progress details.
+- Selecting another profile remains available while the current game-version download continues.
+- Java runtime downloads remain separate and continue using the dedicated **Downloading Requirement** page.
+- CI and physical iPad verification are pending.
