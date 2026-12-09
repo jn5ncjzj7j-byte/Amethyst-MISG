@@ -470,6 +470,8 @@
 - (void)presentVersionPickerForPack:(NSDictionary *)pack icon:(UIImage *)icon {
     NEXAModpackVersionPickerController *picker = [NEXAModpackVersionPickerController new];
     picker.packTitle = pack[@"title"] ?: @"Modpack versions";
+    __weak typeof(self) weakSelf = self;
+    __weak NEXAModpackVersionPickerController *weakPicker = picker;
     picker.selectionHandler = ^(NSUInteger selectedIndex) {
         NSData *iconData = UIImagePNGRepresentation([icon _imageWithSize:CGSizeMake(40, 40)]);
         if (!iconData) iconData = UIImagePNGRepresentation(icon);
@@ -477,9 +479,12 @@
             NSString *iconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
             [iconData writeToFile:iconPath options:NSDataWritingAtomic error:nil];
         }
-        [picker dismissViewControllerAnimated:YES completion:^{
-            [self actionClose];
-            [self.modpackAPI installModpackFromDetail:pack atIndex:selectedIndex];
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        __strong NEXAModpackVersionPickerController *strongPicker = weakPicker;
+        if (!strongSelf || !strongPicker) return;
+        [strongPicker dismissViewControllerAnimated:YES completion:^{
+            [strongSelf actionClose];
+            [strongSelf.modpackAPI installModpackFromDetail:pack atIndex:selectedIndex];
         }];
     };
     UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:picker];
@@ -519,6 +524,8 @@
     [self presentViewController:navigation animated:YES completion:nil];
 
     ModpackAPI *api = self.modpackAPI;
+    __weak typeof(self) weakSelf = self;
+    __weak NEXAModpackVersionPickerController *weakPicker = picker;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         [api loadDetailsOfMod:(NSMutableDictionary *)selectedPack];
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -532,8 +539,11 @@
                         NSString *iconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
                         [iconData writeToFile:iconPath options:NSDataWritingAtomic error:nil];
                     }
-                    [picker dismissViewControllerAnimated:YES completion:^{
-                        [self actionClose];
+                    __strong typeof(weakSelf) strongSelf = weakSelf;
+                    __strong NEXAModpackVersionPickerController *strongPicker = weakPicker;
+                    if (!strongSelf || !strongPicker) return;
+                    [strongPicker dismissViewControllerAnimated:YES completion:^{
+                        [strongSelf actionClose];
                         [api installModpackFromDetail:(NSDictionary *)selectedPack atIndex:selectedIndex];
                     }];
                 };
