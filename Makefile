@@ -114,6 +114,8 @@ AME_BUNDLE_DIR      ?= $(OUTPUTDIR)/AngelAuraAmethyst.app
 MOBILEGL_SOURCE_DIR	?= $(SOURCEDIR)/Natives/external/MobileGL
 MOLTENVK_LIBRARY    ?= $(SOURCEDIR)/Natives/resources/Frameworks/libMoltenVK.dylib
 MOBILEGL_LOG_LEVEL   ?= MOBILEGL_LOG_LEVEL_INFO
+CCACHE_BIN := $(shell command -v ccache 2>/dev/null)
+CMAKE_COMPILER_LAUNCHERS := $(if $(CCACHE_BIN),-DCMAKE_C_COMPILER_LAUNCHER=$(CCACHE_BIN) -DCMAKE_CXX_COMPILER_LAUNCHER=$(CCACHE_BIN) -DCMAKE_OBJC_COMPILER_LAUNCHER=$(CCACHE_BIN) -DCMAKE_OBJCXX_COMPILER_LAUNCHER=$(CCACHE_BIN),)
 
 # Function to use later for checking dependencies
 METHOD_DEPCHECK   = $(shell $(1) >/dev/null 2>&1 && echo 1)
@@ -262,7 +264,7 @@ check:
 native: dep_mg
 	echo '[Amethyst v$(VERSION)] native - start'
 	mkdir -p $(WORKINGDIR)
-	cd $(WORKINGDIR) && cmake \
+	cd $(WORKINGDIR) && cmake $(CMAKE_COMPILER_LAUNCHERS) \
 		-DCMAKE_BUILD_TYPE=$(CMAKE_BUILD_TYPE) \
 		-DCMAKE_CROSSCOMPILING=true \
 		-DCMAKE_SYSTEM_NAME=Darwin \
@@ -297,7 +299,7 @@ jre:
 dep_mg:
 	echo '[Amethyst v$(VERSION)] dep_mg - start'
 	mkdir -p $(WORKINGDIR)/mobileglues
-	cd $(WORKINGDIR)/mobileglues && cmake \
+	cd $(WORKINGDIR)/mobileglues && cmake $(CMAKE_COMPILER_LAUNCHERS) \
 		-DMACOS="1" \
 		-DCMAKE_CROSSCOMPILING=true \
 		-DCMAKE_SYSTEM_NAME=Darwin \
@@ -324,7 +326,7 @@ dep_mobilegl:
 	fi
 	python3 $(SOURCEDIR)/Natives/patch_mobilegl.py $(MOBILEGL_SOURCE_DIR)
 	mkdir -p $(WORKINGDIR)/mobilegl
-	cd $(WORKINGDIR)/mobilegl && cmake \
+	cd $(WORKINGDIR)/mobilegl && cmake $(CMAKE_COMPILER_LAUNCHERS) \
 		-DCMAKE_BUILD_TYPE=$(CMAKE_BUILD_TYPE) \
 		-DCMAKE_CROSSCOMPILING=true \
 		-DCMAKE_SYSTEM_NAME=Darwin \
