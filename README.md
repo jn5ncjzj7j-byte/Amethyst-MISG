@@ -486,3 +486,11 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 - CI and physical iPad verification are pending.
 
 </details>
+
+
+## Dedicated Java Runtime Download Screen
+- Java runtime downloads use a dedicated full-screen requirement page instead of the normal launcher download toolbar.
+- The page lists catalog Java versions in descending order, shows the active download and queued runtimes, and displays downloaded MB progress.
+- The page closes when the automatic Java runtime queue finishes. The selected Java runtime is saved after a profile's required runtime finishes installing.
+- Minecraft versions, modpacks, and other non-Java downloads continue using the normal launcher download UI.
+- CI and physical iPad verification are pending.
