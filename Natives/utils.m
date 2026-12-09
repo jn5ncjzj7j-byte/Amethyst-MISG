@@ -304,3 +304,44 @@ JITFlags DeviceGetJITFlags(BOOL refresh) {
 BOOL DeviceHasJITFlags(JITFlags flags) {
     return (DeviceGetJITFlags(NO) & flags) == flags;
 }
+
+void NEXACopyImportedFile(NSURL *sourceURL, NSString *destinationPath, void (^completion)(NSURL *destinationURL, NSError *error)) {
+    if (!sourceURL.isFileURL || !destinationPath.length) {
+        NSError *error = [NSError errorWithDomain:@"AmethystFileImport" code:1 userInfo:@{NSLocalizedDescriptionKey: @"The selected file or destination is invalid."}];
+        dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil, error); });
+        return;
+    }
+
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        BOOL accessing = [sourceURL startAccessingSecurityScopedResource];
+        NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+        NSError *coordinationError = nil;
+        __block NSError *copyError = nil;
+        NSURL *destinationURL = [NSURL fileURLWithPath:destinationPath];
+        NSString *parent = destinationURL.URLByDeletingLastPathComponent.path;
+        if (![NSFileManager.defaultManager createDirectoryAtPath:parent withIntermediateDirectories:YES attributes:nil error:&copyError]) {
+            if (accessing) [sourceURL stopAccessingSecurityScopedResource];
+            dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil, copyError); });
+            return;
+        }
+
+        [coordinator coordinateReadingItemAtURL:sourceURL options:NSFileCoordinatorReadingWithoutChanges error:&coordinationError byAccessor:^(NSURL *readingURL) {
+            if (coordinationError) {
+                copyError = coordinationError;
+                return;
+            }
+            [NSFileManager.defaultManager removeItemAtURL:destinationURL error:nil];
+            if (![NSFileManager.defaultManager copyItemAtURL:readingURL toURL:destinationURL error:&copyError]) return;
+            NSDictionary *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:destinationPath error:&copyError];
+            if (!copyError && [attributes[NSFileSize] unsignedLongLongValue] == 0) {
+                copyError = [NSError errorWithDomain:@"AmethystFileImport" code:2 userInfo:@{NSLocalizedDescriptionKey: @"The selected file is empty."}];
+                [NSFileManager.defaultManager removeItemAtURL:destinationURL error:nil];
+            }
+        }];
+        if (accessing) [sourceURL stopAccessingSecurityScopedResource];
+        NSError *finalError = copyError ?: coordinationError;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (completion) completion(finalError ? nil : destinationURL, finalError);
+        });
+    });
+}
