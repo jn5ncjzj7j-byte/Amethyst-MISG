@@ -1,3 +1,9 @@
+## Java 8 external runtime candidate (December 9, 2026)
+- Removed the legacy Java 8 runtime download and copy step from the app build; Java 8 is now installed from the MISG-Resources pre-release catalog.
+- Kept Java 8 as the compatibility runtime for Minecraft 1.16.5 and older.
+- Kept the Java 8 build-tool dependency required to compile the launcher; it is not included as a game runtime in the IPA.
+- Java 8 build and archive validation passed. Physical iPad installation and Minecraft launch testing are still required.
+
 ## More flexible Modrinth modpack imports (December 9, 2026)
 
 ## Java runtime availability
