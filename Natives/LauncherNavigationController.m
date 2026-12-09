@@ -274,6 +274,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     self.progressText.textAlignment = NSTextAlignmentCenter;
     self.progressText.textColor = UIColor.whiteColor;
     self.progressText.userInteractionEnabled = NO;
+    self.progressText.hidden = YES;
     [targetToolbar addSubview:self.progressText];
 
     [self fetchRemoteVersionList];
@@ -431,11 +432,13 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 }
 
 - (void)setInteractionEnabled:(BOOL)enabled forDownloading:(BOOL)downloading {
-    self.versionTextField.hidden = NO;
+    BOOL showingDownloadProgress = downloading && !enabled;
+    self.versionTextField.hidden = showingDownloadProgress;
     self.versionTextField.alpha = 1.0;
     self.versionTextField.enabled = enabled || downloading;
+    self.progressText.hidden = !showingDownloadProgress;
     self.progressViewMain.hidden = enabled;
-    if (!downloading) self.progressText.text = nil;
+    if (!showingDownloadProgress) self.progressText.text = nil;
     if (downloading) {
         NSString *title = enabled ? localize(@"Play", nil) : @"Downloading";
         if (self.buttonInstall) {
