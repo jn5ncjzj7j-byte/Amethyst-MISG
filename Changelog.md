@@ -1,3 +1,11 @@
+## Background Game-Version Downloads (December 9, 2026)
+- Kept the profile selector visible during Vanilla, Fabric, Forge, and other game-version downloads.
+- The selected profile name remains visible instead of being replaced by the generic download label.
+- Kept the download task alive when the progress popover is dismissed; the progress details can be reopened while downloading.
+- Profile selection remains available while the download continues.
+- Kept Java runtime downloads on their separate full-screen requirement page.
+- CI and physical iPad verification are pending.
+
 ## Dedicated Java Download Page (December 9, 2026)
 - Routed Java runtime downloads through a dedicated full-screen **Downloading Requirement** page matching the supplied two-column layout.
 - Added separate Java runtime rows with active download status, queued status, and downloaded-size progress.
