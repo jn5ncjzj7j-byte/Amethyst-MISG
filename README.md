@@ -14,12 +14,11 @@ Forge and NeoForge version lists are cached locally after a successful metadata 
   <img alt="License" src="https://img.shields.io/github/license/jn5ncjzj7j-byte/Amethyst-MISG?style=flat">
 </div>
 
-## Latest crash fix — December 9, 2026
+## Recent fixes — December 9, 2026
 
-- Fixed the recursive `gameVersionDownloadInProgress` setter that caused a main-thread stack overflow when the launcher updated its game-download state. The setter now writes directly to its backing instance variable instead of calling itself again.
-- The supplied crash report showed 5,787 recursive calls to `-[LauncherNavigationController setGameVersionDownloadInProgress:]`, confirming this failure path.
-- Source fix committed as `13195216a00ca13a97bb4f92f921d2f542ac5cc1` on `nexa/migrate-launcher-redesign-fixes`.
-- This documents the source fix only; a new IPA still needs to be built and tested on the iPad before the fix can be considered device-verified.
+- **Launcher download-state crash:** Fixed the recursive `gameVersionDownloadInProgress` setter. The supplied crash report showed 5,787 recursive calls to `-[LauncherNavigationController setGameVersionDownloadInProgress:]`; the setter now writes directly to its backing instance variable. Source commit: `13195216a00ca13a97bb4f92f921d2f542ac5cc1`.
+- **Manual Java runtime installation UI:** Fixed the manual runtime-install flow so it creates and presents the Java requirement progress screen. Source commit: `aff53adc56e5a12ea5303adea22c730e1184955a`.
+- These are source-code fixes. A new IPA still needs to be built and tested on the iPad; neither fix should be described as device-verified until that test succeeds.
 
 ## Split resource architecture
 
