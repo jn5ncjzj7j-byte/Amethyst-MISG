@@ -352,6 +352,14 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
 - (void)installMissingCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index {
     if (index >= runtimes.count) {
         self.prefetchingRuntimes = NO;
+        NEXAJavaRequirementViewController *screen = NEXAActiveJavaRequirementScreen;
+        if (screen.presentingViewController) {
+            [screen dismissViewControllerAnimated:YES completion:^{
+                NEXAActiveJavaRequirementScreen = nil;
+            }];
+        } else {
+            NEXAActiveJavaRequirementScreen = nil;
+        }
         return;
     }
     NSDictionary *runtime = runtimes[index];
@@ -707,6 +715,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
             return [b[@"java_version"] compare:a[@"java_version"]];
         }];
         requirements = [[NEXAJavaRequirementViewController alloc] initWithRuntimes:ordered activeRuntimeID:identifier];
+        NEXAActiveJavaRequirementScreen = requirements;
         UIViewController *presenter = nav.topViewController ?: nav;
         if (presenter && !presenter.presentedViewController) [presenter presentViewController:requirements animated:YES completion:nil];
     }
