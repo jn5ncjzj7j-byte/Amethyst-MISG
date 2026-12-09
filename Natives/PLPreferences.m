@@ -43,6 +43,7 @@
             @"recording_hide": @YES,
             @"gesture_mouse": @YES,
             @"gesture_hotbar": @YES,
+            @"gesture_offhand": @YES,
             @"disable_haptics": @NO,
             @"slideable_hotbar": @NO,
             @"press_duration": @(400),
@@ -87,7 +88,9 @@
         NSDictionary *general = @{
             @"game_directory": @"default",
             @"hidden_sidebar": @(realUIIdiom == UIUserInterfaceIdiomPhone),
-            @"appicon": @"AppIcon-Light"
+            @"appicon": @"AppIcon-Light",
+            @"launcher_font_name": @"",
+            @"launcher_font_path": @""
         };
         [defaults[@"general"] addEntriesFromDictionary:general];
 
