@@ -44,6 +44,7 @@ static WFWorkflowProgressView* currentProgressView;
 - (void)actionCheckAndInstallMissingRuntimes;
 + (LauncherPrefManageJREViewController *)sharedRuntimeManager;
 - (void)installMissingCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index;
+- (BOOL)isCatalogRuntimeInstalled:(NSDictionary *)runtime;
 - (void)preferredJavaButtonTapped:(UIButton *)sender;
 
 - (void)installCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index successes:(NSUInteger)successes failures:(NSUInteger)failures;
