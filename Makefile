@@ -488,6 +488,7 @@ package: payload
 	cd $(OUTPUTDIR); \
 	$(call METHOD_PACKAGE); \
 	zip --symlinks -r $(OUTPUTDIR)/java_runtimes.zip java_runtimes; \
+	if [ -n "$(CCACHE_BIN)" ]; then "$(CCACHE_BIN)" --show-stats; fi; \
 	echo '[Amethyst v$(VERSION)] package - end'
 	
 dsym: payload
