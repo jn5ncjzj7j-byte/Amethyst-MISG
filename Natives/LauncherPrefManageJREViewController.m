@@ -860,45 +860,14 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
             }
 
             dispatch_async(dispatch_get_main_queue(), ^{
-                [requirements updateRuntime:identifier status:message ? @"Failed" : @"Installed" progress:message ?: @"Ready to use"];
-                NSNumber *runtimeVersion = nil;
-                NSUInteger runtimeIndex = NSNotFound;
-                for (NSNumber *version in self.sortedJavaVersions.copy) {
-                    NSUInteger index = [self.javaRuntimes[version] indexOfObject:identifier];
-                    if (index != NSNotFound) {
-                        runtimeVersion = version;
-                        runtimeIndex = index;
-                        break;
-                    }
-                }
-
-                if (!message && !runtimeVersion) {
-                    message = @"The runtime archive did not register a valid Darwin ARM64 Java runtime.";
-                }
+                NSNumber *runtimeVersion = @([runtime[@"java_version"] integerValue]);
                 if (!message) {
-                    self.selectedRuntimes[@([runtime[@"java_version"] integerValue]).stringValue] = identifier;
                     [self addRuntimePath:runtimeDirectory markInternal:NO];
-                    runtimeVersion = @([runtime[@"java_version"] integerValue]);
-                    runtimeIndex = [self.javaRuntimes[runtimeVersion] indexOfObject:identifier];
-                }
-
-                if (runtimeVersion && runtimeIndex != NSNotFound) {
-                    NSMutableArray *installedRuntimes = self.javaRuntimes[runtimeVersion];
-                    if (message) {
-                        [installedRuntimes removeObjectAtIndex:runtimeIndex];
-                        if ([self.selectedRuntimes[runtimeVersion.stringValue] isEqualToString:identifier]) {
-                            if (installedRuntimes.count > 0) {
-                                self.selectedRuntimes[runtimeVersion.stringValue] = installedRuntimes.firstObject;
-                            } else {
-                                [self.selectedRuntimes removeObjectForKey:runtimeVersion.stringValue];
-                            }
-                        }
-                        if (installedRuntimes.count == 0) {
-                            [self.javaRuntimes removeObjectForKey:runtimeVersion];
-                            [self.sortedJavaVersions removeObject:runtimeVersion];
-                        }
+                    NSUInteger registeredIndex = [self.javaRuntimes[runtimeVersion] indexOfObject:identifier];
+                    if (registeredIndex == NSNotFound) {
+                        message = @"The runtime archive did not register a valid Darwin ARM64 Java runtime.";
                     } else {
-                        objc_setAssociatedObject(installedRuntimes[runtimeIndex], @"installing", @(NO), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                        objc_setAssociatedObject(self.javaRuntimes[runtimeVersion][registeredIndex], @"installing", @(NO), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                         NSString *selectedRuntime = self.selectedRuntimes[runtimeVersion.stringValue];
                         if (![selectedRuntime isKindOfClass:NSString.class] || !selectedRuntime.length) {
                             self.selectedRuntimes[runtimeVersion.stringValue] = identifier;
@@ -906,10 +875,32 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
                     }
                 }
 
+                if (message) {
+                    for (NSNumber *version in self.sortedJavaVersions.copy) {
+                        NSMutableArray *installedRuntimes = self.javaRuntimes[version];
+                        NSUInteger registeredIndex = [installedRuntimes indexOfObject:identifier];
+                        if (registeredIndex == NSNotFound) continue;
+                        [installedRuntimes removeObjectAtIndex:registeredIndex];
+                        if ([self.selectedRuntimes[version.stringValue] isEqualToString:identifier]) {
+                            if (installedRuntimes.count > 0) {
+                                self.selectedRuntimes[version.stringValue] = installedRuntimes.firstObject;
+                            } else {
+                                [self.selectedRuntimes removeObjectForKey:version.stringValue];
+                            }
+                        }
+                        if (installedRuntimes.count == 0) {
+                            [self.javaRuntimes removeObjectForKey:version];
+                            [self.sortedJavaVersions removeObject:version];
+                        }
+                    }
+                } else {
+                    self.selectedRuntimes[runtimeVersion.stringValue] = identifier;
+                }
+
                 setPrefObject(@"java.java_homes", self.selectedRuntimes);
                 if (message) [NSFileManager.defaultManager removeItemAtPath:runtimeDirectory error:nil];
-                [self.tableView reloadData];
-                NSArray *callbacks;
+                [requirements updateRuntime:identifier status:message ? @"Failed" : @"Installed" progress:message ?: @"Ready to use"];
+                [self.tableView reloadData];                NSArray *callbacks;
                 @synchronized (runtimeWaiters) {
                     callbacks = [runtimeWaiters[identifier] copy];
                     [runtimeWaiters removeObjectForKey:identifier];
