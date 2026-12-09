@@ -1,3 +1,11 @@
+## Dedicated Java Download Page (December 9, 2026)
+- Routed Java runtime downloads through a dedicated full-screen **Downloading Requirement** page matching the supplied two-column layout.
+- Added separate Java runtime rows with active download status, queued status, and downloaded-size progress.
+- Kept non-Java downloads on the normal launcher download UI.
+- Automatically selects and saves the Java runtime required by the selected Minecraft profile after installation succeeds.
+- The Java requirement page closes after the automatic runtime queue finishes.
+- CI and physical iPad verification are pending.
+
 ## Automatic Java runtime setup and Play availability (December 9, 2026)
 - Automatically check the MISG-Resources catalog at startup and whenever the app returns to the foreground; install missing or incomplete runtimes without asking the user to open Manage Runtimes.
 - Validate existing runtime folders before treating them as installed, and replace incomplete or invalid folders with a fresh verified download.
