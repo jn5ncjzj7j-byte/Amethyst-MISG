@@ -128,7 +128,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
     eyebrow.textColor = [UIColor colorWithRed:0.72 green:0.65 blue:1.0 alpha:1.0];
     eyebrow.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
     eyebrow.textAlignment = NSTextAlignmentCenter;
-    eyebrow.letterSpacing = 2.0;
+    eyebrow.attributedText = [[NSAttributedString alloc] initWithString:@"AMETHYST • JAVA SETUP" attributes:@{NSKernAttributeName: @2.0}];
     [content addSubview:eyebrow];
 
     UILabel *heading = [UILabel new];
