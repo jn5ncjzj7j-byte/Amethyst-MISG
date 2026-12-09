@@ -317,12 +317,18 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
         }
         [manager downloadCatalogRuntime:match completion:^(BOOL success) {
             void (^finish)(void) = ^{
+                if (success) {
+                    manager.selectedRuntimes[@([match[@"java_version"] integerValue]).stringValue] = match[@"id"];
+                    setPrefObject(@"java.java_homes", manager.selectedRuntimes);
+                }
                 if (requirements.presentingViewController) {
                     [requirements dismissViewControllerAnimated:YES completion:^{
+                        NEXAActiveJavaRequirementScreen = nil;
                         if (completion) completion(success);
                     }];
-                } else if (completion) {
-                    completion(success);
+                } else {
+                    NEXAActiveJavaRequirementScreen = nil;
+                    if (completion) completion(success);
                 }
             };
             dispatch_async(dispatch_get_main_queue(), finish);
@@ -684,6 +690,8 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
                 callbacks = [runtimeWaiters[identifier] copy];
                 [runtimeWaiters removeObjectForKey:identifier];
             }
+            self.selectedRuntimes[@(runtime[@"java_version"].integerValue).stringValue] = identifier;
+            setPrefObject(@"java.java_homes", self.selectedRuntimes);
             for (void (^callback)(BOOL) in callbacks) callback(YES);
             return;
         }
@@ -753,6 +761,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
                 message = [NSString stringWithFormat:@"The archive contains Java %@, but the catalog declares Java %@.", installedVersion, runtime[@"java_version"]];
             }
         }
+        [task.progress removeObserver:requirements forKeyPath:@"fractionCompleted"];
         dispatch_async(dispatch_get_main_queue(), ^{
             [requirements updateRuntime:identifier status:message ? @"Failed" : @"Installed" progress:nil];
             currentProgressView = nil;
