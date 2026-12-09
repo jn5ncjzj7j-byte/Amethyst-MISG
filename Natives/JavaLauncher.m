@@ -169,7 +169,10 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
 
     DeviceGetJITFlags(YES); // refresh JIT flags right after loading env
     BOOL requiresTXMWorkaround = DeviceHasJITFlags(JIT_FLAG_FORCE_MIRRORED | JIT_FLAG_HAS_TXM);
-    BOOL jit26AlwaysAttached = getPrefBool(@"debug.debug_always_attached_jit");
+    BOOL jit26AlwaysAttached = requiresTXMWorkaround ? YES : getPrefBool(@"debug.debug_always_attached_jit");
+    if (requiresTXMWorkaround) {
+        NSLog(@"[JIT] Keeping the Universal JIT session attached on TXM devices so the dyld library-validation hook can load external Java runtimes.");
+    }
     if (requiresTXMWorkaround) {
         static void *result;
         if(!result) result = JIT26CreateRegionLegacy(getpagesize());
