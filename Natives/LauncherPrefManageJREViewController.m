@@ -40,6 +40,7 @@ static WFWorkflowProgressView* currentProgressView;
 @property(nonatomic) UIMenu* currentMenu;
 @property(nonatomic, weak) NSIndexPath* installingIndexPath;
 @property(nonatomic) NSArray<NSDictionary *> *catalogRuntimes;
+@property(nonatomic) BOOL prefetchingRuntimes;
 - (void)actionCheckAndInstallMissingRuntimes;
 + (LauncherPrefManageJREViewController *)sharedRuntimeManager;
 - (void)installMissingCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index;
@@ -133,8 +134,13 @@ static WFWorkflowProgressView* currentProgressView;
 
 + (void)prefetchMissingRuntimes {
     LauncherPrefManageJREViewController *manager = self.sharedRuntimeManager;
+    @synchronized (manager) {
+        if (manager.prefetchingRuntimes) return;
+        manager.prefetchingRuntimes = YES;
+    }
     [manager refreshRuntimeCatalog:^(NSError *error) {
         if (error) {
+            manager.prefetchingRuntimes = NO;
             NSLog(@"[JavaRuntime] Automatic catalog check failed: %@", error.localizedDescription);
             return;
         }
@@ -144,8 +150,24 @@ static WFWorkflowProgressView* currentProgressView;
             NSString *path = [root stringByAppendingPathComponent:runtime[@"id"]];
             if (![NSFileManager.defaultManager fileExistsAtPath:path]) [missing addObject:runtime];
         }
-        if (missing.count) [manager installMissingCatalogRuntimes:missing index:0];
+        if (missing.count) {
+            [manager installMissingCatalogRuntimes:missing index:0];
+        } else {
+            manager.prefetchingRuntimes = NO;
+        }
     }];
+}
+
++ (BOOL)hasInstalledRuntimeForJavaVersion:(NSInteger)version {
+    if (version < 8) return NO;
+    LauncherPrefManageJREViewController *manager = self.sharedRuntimeManager;
+    for (NSNumber *installedVersion in manager.sortedJavaVersions) {
+        if (installedVersion.integerValue >= version &&
+            installedVersion.integerValue != DEFAULT_JRE &&
+            installedVersion.integerValue != INVALID_JRE &&
+            manager.javaRuntimes[installedVersion].count > 0) return YES;
+    }
+    return NO;
 }
 
 + (void)ensureRuntimeForJavaVersion:(NSInteger)version completion:(void (^)(BOOL success))completion {
@@ -204,7 +226,10 @@ static WFWorkflowProgressView* currentProgressView;
 }
 
 - (void)installMissingCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index {
-    if (index >= runtimes.count) return;
+    if (index >= runtimes.count) {
+        self.prefetchingRuntimes = NO;
+        return;
+    }
     NSDictionary *runtime = runtimes[index];
     [self downloadCatalogRuntime:runtime completion:^(BOOL success) {
         if (!success) NSLog(@"[JavaRuntime] Automatic installation failed for Java %@ (%@)", runtime[@"java_version"], runtime[@"id"]);
@@ -542,10 +567,10 @@ static WFWorkflowProgressView* currentProgressView;
         UISplitViewController *split = (id)currentVC();
         if ([split isKindOfClass:UISplitViewController.class] && split.viewControllers.count > 1) nav = (id)split.viewControllers[1];
     }
-    if (nav && self.navigationController) [nav setInteractionEnabled:NO forDownloading:NO];
     if (nav) {
-        nav.progressViewMain.hidden = NO;
+        [nav setInteractionEnabled:NO forDownloading:YES];
         nav.progressText.text = [NSString stringWithFormat:@"Downloading Java %@", runtime[@"java_version"]];
+        nav.progressViewMain.hidden = NO;
     }
     NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:url completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
         __block NSString *message = nil;
@@ -600,8 +625,7 @@ static WFWorkflowProgressView* currentProgressView;
                 nav.progressViewMain.observedProgress = nil;
                 nav.progressViewSub.observedProgress = nil;
                 nav.progressText.text = @"";
-                if (self.navigationController) [nav setInteractionEnabled:YES forDownloading:NO];
-                else nav.progressViewMain.hidden = YES;
+                [nav setInteractionEnabled:YES forDownloading:YES];
             }
             currentProgressView = nil;
 
