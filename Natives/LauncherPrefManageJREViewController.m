@@ -36,7 +36,7 @@ static WFWorkflowProgressView* currentProgressView;
 @property(nonatomic) NSMutableDictionary<NSNumber *, NSMutableArray *> *javaRuntimes;
 @property(nonatomic) NSMutableArray<NSNumber *> *sortedJavaVersions;
 @property(nonatomic) NSArray<NSString *> *selectedRTTags;
-@property(nonatomic) NSMutableDictionary<NSString *, NSString *> *selectedRuntimes;
+@property(nonatomic) NSMutableDictionary<NSString *, id> *selectedRuntimes;
 @property(nonatomic) UIMenu* currentMenu;
 @property(nonatomic, weak) NSIndexPath* installingIndexPath;
 @property(nonatomic) NSArray<NSDictionary *> *catalogRuntimes;
