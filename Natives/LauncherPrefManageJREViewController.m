@@ -784,8 +784,6 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
                 message = [NSString stringWithFormat:@"The runtime is not compatible with iOS ARM64 (OS: %@, architecture: %@).", runtimeInfo[@"OS_NAME"] ?: @"unknown", runtimeInfo[@"OS_ARCH"] ?: @"unknown"];
             } else if (installedMajor != [runtime[@"java_version"] integerValue]) {
                 message = [NSString stringWithFormat:@"The archive contains Java %@, but the catalog declares Java %@.", installedVersion, runtime[@"java_version"]];
-            } else {
-                [self addRuntimePath:runtimeDirectory markInternal:NO];
             }
         }
         [task.progress removeObserver:requirements forKeyPath:@"fractionCompleted"];
