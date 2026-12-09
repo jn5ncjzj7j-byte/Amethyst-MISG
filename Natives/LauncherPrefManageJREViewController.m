@@ -1556,7 +1556,7 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
                 } else if (currFileOff >= currFileSize) {
                     [currFileOut close];
                     currFileOut = nil;
-                    if ([currFileName isEqualToString:@"./release"]) {
+                    if ([currFileName isEqualToString:@"release"]) {
                         msg = [LauncherPrefManageJREViewController validateRuntimeInfo:outPath];
                         if (msg) goto cleanup;
                     }
@@ -1582,7 +1582,7 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
                 switch (currFileHeader.typeflag) {
                     case '0':
                     case '\0': { // File
-                        currFileName = @(currFileHeader.name);
+                        currFileName = relativePath;
                         currFileOff = fileProgress.completedUnitCount = 0;
                         currFileSize = fileProgress.totalUnitCount = strtol(currFileHeader.size, NULL, 8);
                         NSLog(@"[RuntimeUnpack] Extracting %@", currFileName);
@@ -1601,6 +1601,14 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
                         if (currFileOut.streamError) {
                             msg = [NSString stringWithFormat:@"%@: %@", relativePath, currFileOut.streamError.localizedDescription];
                             goto cleanup;
+                        }
+                        if (currFileSize == 0) {
+                            [currFileOut close];
+                            currFileOut = nil;
+                            if ([currFileName isEqualToString:@"release"]) {
+                                msg = [LauncherPrefManageJREViewController validateRuntimeInfo:outPath];
+                                if (msg) goto cleanup;
+                            }
                         }
                     } break;
                     case '2': {
