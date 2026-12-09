@@ -787,7 +787,6 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
         if (presenter && !presenter.presentedViewController) [presenter presentViewController:requirements animated:YES completion:nil];
     }
     [requirements setActiveRuntimeID:identifier];
-    requirements.observedRuntimeID = identifier;
     [requirements updateRuntime:identifier status:@"Downloading…" progress:@"0 MB"];
     __block void (^startAttempt)(NSUInteger);
     startAttempt = ^(NSUInteger attempt) {
