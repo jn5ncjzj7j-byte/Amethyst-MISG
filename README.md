@@ -502,3 +502,10 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 - Selecting another profile remains available while the current game-version download continues.
 - Java runtime downloads remain separate and continue using the dedicated **Downloading Requirement** page.
 - CI and physical iPad verification are pending.
+
+### Java runtime registration and automatic selection
+
+- Register each downloaded runtime in the live runtime manager immediately after archive validation, before checking its installed entry. This avoids depending on an asynchronous filesystem refresh to discover Java 8, 17, 21, or 25.
+- Save the newly installed runtime under its actual Java major version and refresh the runtime list so the selection checkmark and launcher compatibility state use the same registered entry.
+- Validate Darwin and ARM64 metadata before making a runtime selectable.
+- CI and physical iPad verification are still required.
