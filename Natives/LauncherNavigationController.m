@@ -474,7 +474,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 - (void)enterModInstaller {
     UIDocumentPickerViewController *documentPicker = [[UIDocumentPickerViewController alloc]
         initForOpeningContentTypes:@[[UTType typeWithMIMEType:@"application/java-archive"]]
-        asCopy:YES];
+        asCopy:NO];
     documentPicker.delegate = self;
     documentPicker.modalPresentationStyle = UIModalPresentationFormSheet;
     [self presentViewController:documentPicker animated:YES completion:nil];
@@ -495,7 +495,26 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentAtURL:(NSURL *)url {
-    [self enterModInstallerWithPath:url.path hitEnterAfterWindowShown:NO];
+    NSString *extension = url.pathExtension.lowercaseString;
+    if (![extension isEqualToString:@"jar"]) {
+        showDialog(localize(@"Error", nil), @"Choose a Java .jar mod file.");
+        return;
+    }
+    const char *home = getenv("AME_HOME");
+    if (!home) {
+        showDialog(localize(@"Error", nil), @"Amethyst's data directory is unavailable.");
+        return;
+    }
+    NSString *destination = [NSString stringWithFormat:@"%s/imports/%@.jar", home, NSUUID.UUID.UUIDString];
+    [self setInteractionEnabled:NO forDownloading:YES];
+    NEXACopyImportedFile(url, destination, ^(NSURL *copiedURL, NSError *error) {
+        [self setInteractionEnabled:YES forDownloading:YES];
+        if (error || !copiedURL) {
+            showDialog(localize(@"Error", nil), error.localizedDescription ?: @"Could not import the selected mod.");
+            return;
+        }
+        [self enterModInstallerWithPath:copiedURL.path hitEnterAfterWindowShown:NO];
+    });
 }
 
 - (void)setInteractionEnabled:(BOOL)enabled forDownloading:(BOOL)downloading {
