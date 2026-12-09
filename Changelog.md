@@ -1,3 +1,11 @@
+## App icon packaging fix (December 9, 2026)
+- Confirmed the uploaded planet artwork is present in the primary AppIcon-Light asset catalog.
+- Found that the pre-rendered AppIcon-Light PNGs in Natives/resources still contained the previous cube logo.
+- Compile the asset catalog into a separate build directory and explicitly regenerate the iPhone and iPad icon PNGs from the current light and dark artwork.
+- Copy the freshly compiled catalog and icon files into the app bundle after static resources, preventing stale icon files from replacing them.
+- Added build-time checks for the compiled asset catalog and primary iPhone/iPad icons.
+- CI and physical iPad installation verification are pending.
+
 ## Reliable Java runtime auto-selection (December 9, 2026)
 - Register a successfully extracted runtime synchronously in the shared runtime manager before looking it up in the installed-runtime list.
 - Avoid a timing race where the archive is valid but the UI/runtime registry has not refreshed yet, which could prevent Java 8, 17, or 21 from being selected after installation.
