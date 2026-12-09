@@ -380,13 +380,21 @@ dep_ame_vulkan:
 assets: native
 	echo '[Amethyst v$(VERSION)] assets - start'
 	if [ '$(IOS)' = '0' ] && [ '$(DETECTPLAT)' = 'Darwin' ]; then \
-		mkdir -p $(WORKINGDIR)/AngelAuraAmethyst.app/Base.lproj; \
+		rm -rf $(WORKINGDIR)/compiled-assets; \
+		mkdir -p $(WORKINGDIR)/compiled-assets $(WORKINGDIR)/AngelAuraAmethyst.app/Base.lproj; \
 		xcrun actool $(SOURCEDIR)/Natives/Assets.xcassets \
-			--compile $(SOURCEDIR)/Natives/resources \
+			--compile $(WORKINGDIR)/compiled-assets \
 			--platform iphoneos \
 			--minimum-deployment-target 14.0 \
 			--app-icon AppIcon-Light \
 			--output-partial-info-plist "$(WORKINGDIR)/asset-catalog-info.plist" || exit 1; \
+		sips -s format png -z 120 120 "$(SOURCEDIR)/Natives/Assets.xcassets/AppIcon-Light.appiconset/1024x1024.png" --out "$(WORKINGDIR)/compiled-assets/AppIcon-Light60x60@2x.png" >/dev/null || exit 1; \
+		sips -s format png -z 152 152 "$(SOURCEDIR)/Natives/Assets.xcassets/AppIcon-Light.appiconset/1024x1024.png" --out "$(WORKINGDIR)/compiled-assets/AppIcon-Light76x76@2x~ipad.png" >/dev/null || exit 1; \
+		sips -s format png -z 120 120 "$(SOURCEDIR)/Natives/Assets.xcassets/AppIcon-Dark.appiconset/AppIcon-Dark_1024x1024.png" --out "$(WORKINGDIR)/compiled-assets/AppIcon-Dark60x60@2x.png" >/dev/null || exit 1; \
+		sips -s format png -z 152 152 "$(SOURCEDIR)/Natives/Assets.xcassets/AppIcon-Dark.appiconset/AppIcon-Dark_1024x1024.png" --out "$(WORKINGDIR)/compiled-assets/AppIcon-Dark76x76@2x~ipad.png" >/dev/null || exit 1; \
+		test -s "$(WORKINGDIR)/compiled-assets/Assets.car" || exit 1; \
+		test -s "$(WORKINGDIR)/compiled-assets/AppIcon-Light60x60@2x.png" || exit 1; \
+		test -s "$(WORKINGDIR)/compiled-assets/AppIcon-Light76x76@2x~ipad.png" || exit 1; \
 		/usr/libexec/PlistBuddy -c "Merge $(WORKINGDIR)/asset-catalog-info.plist" $(WORKINGDIR)/AngelAuraAmethyst.app/Info.plist || exit 1; \
 		rm -f "$(WORKINGDIR)/asset-catalog-info.plist"; \
 	else \
@@ -401,6 +409,7 @@ payload: native dep_mg dep_mobilegl dep_mcmetal dep_ame_vulkan java jre assets
 	$(call METHOD_DIRCHECK,$(WORKINGDIR)/AngelAuraAmethyst.app/libs_caciocavallo17)
 	cp -R $(SOURCEDIR)/Natives/resources/en.lproj/LaunchScreen.storyboardc $(WORKINGDIR)/AngelAuraAmethyst.app/Base.lproj/ || exit 1
 	cp -R $(SOURCEDIR)/Natives/resources/* $(WORKINGDIR)/AngelAuraAmethyst.app/ || exit
+	if [ -d "$(WORKINGDIR)/compiled-assets" ]; then cp -R $(WORKINGDIR)/compiled-assets/* $(WORKINGDIR)/AngelAuraAmethyst.app/ || exit 1; fi
 	cp $(SOURCEDIR)/Changelog.md $(WORKINGDIR)/AngelAuraAmethyst.app/Changelog.md || exit 1
 	for sub in $(LWJGL_SUBS); do \
 		d=$(WORKINGDIR)/AngelAuraAmethyst.app/Frameworks/$$sub; \
