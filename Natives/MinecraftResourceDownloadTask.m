@@ -65,6 +65,10 @@
             // Ignore any further errors
         } else if (error != nil) {
             [self finishDownloadWithError:error file:name];
+        } else if ([response isKindOfClass:NSHTTPURLResponse.class] && (((NSHTTPURLResponse *)response).statusCode < 200 || ((NSHTTPURLResponse *)response).statusCode >= 300)) {
+            NSInteger statusCode = ((NSHTTPURLResponse *)response).statusCode;
+            NSError *httpError = [NSError errorWithDomain:NSURLErrorDomain code:statusCode userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Download server returned HTTP %ld", (long)statusCode]}];
+            [self finishDownloadWithError:httpError file:name];
         } else if (![self checkSHA:sha forFile:path altName:altName]) {
             [self finishDownloadWithErrorString:[NSString stringWithFormat:@"Failed to verify file %@: SHA1 mismatch", path.lastPathComponent]];
         } else {
@@ -415,7 +419,7 @@
         [localSHA appendFormat:@"%02x", digest[i]];
     }
 
-    BOOL check = [sha isEqualToString:localSHA];
+    BOOL check = [sha.lowercaseString isEqualToString:localSHA];
     if (!check || (getPrefBool(@"general.debug_logging") && logSuccess)) {
         NSLog(@"[MCDL] SHA1 %@ for %@%@",
           (check ? @"passed" : @"failed"), 
