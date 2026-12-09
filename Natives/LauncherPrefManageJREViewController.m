@@ -52,16 +52,22 @@ static WFWorkflowProgressView* currentProgressView;
 + (NSDictionary *)parseRuntimeInfo:(NSString *)path;
 @end
 
-@interface NEXAJavaRequirementViewController : UIViewController <UITableViewDataSource, UITableViewDelegate>
+@interface NEXAJavaRequirementViewController : UIViewController
 @property(nonatomic) NSArray<NSDictionary *> *runtimes;
 @property(nonatomic) NSString *activeRuntimeID;
-@property(nonatomic) UITableView *runtimeTable;
-@property(nonatomic) UILabel *detailLabel;
+@property(nonatomic) UILabel *runtimeLabel;
+@property(nonatomic) UILabel *statusLabel;
+@property(nonatomic) UILabel *percentLabel;
+@property(nonatomic) UIProgressView *progressBar;
+@property(nonatomic) UIButton *activityButton;
+@property(nonatomic) CAGradientLayer *backgroundGradient;
+@property(nonatomic) CAEmitterLayer *particleLayer;
 @property(nonatomic) NSMutableDictionary<NSString *, NSString *> *statuses;
 @property(nonatomic) NSMutableDictionary<NSString *, NSString *> *progressValues;
 - (instancetype)initWithRuntimes:(NSArray<NSDictionary *> *)runtimes activeRuntimeID:(NSString *)identifier;
 - (void)setActiveRuntimeID:(NSString *)identifier;
 - (void)updateRuntime:(NSString *)identifier status:(NSString *)status progress:(NSString *)progress;
+- (void)updateDownloadProgress:(NSString *)identifier fraction:(double)fraction;
 @end
 
 static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen;
@@ -83,78 +89,183 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = [UIColor colorWithRed:10.0/255.0 green:3.0/255.0 blue:18.0/255.0 alpha:1.0];
+    self.view.backgroundColor = [UIColor colorWithRed:5.0/255.0 green:7.0/255.0 blue:24.0/255.0 alpha:1.0];
+
+    self.backgroundGradient = [CAGradientLayer layer];
+    self.backgroundGradient.colors = @[
+        (__bridge id)[UIColor colorWithRed:13.0/255.0 green:18.0/255.0 blue:49.0/255.0 alpha:1.0].CGColor,
+        (__bridge id)[UIColor colorWithRed:26.0/255.0 green:9.0/255.0 blue:54.0/255.0 alpha:1.0].CGColor,
+        (__bridge id)[UIColor colorWithRed:4.0/255.0 green:7.0/255.0 blue:22.0/255.0 alpha:1.0].CGColor
+    ];
+    self.backgroundGradient.startPoint = CGPointMake(0.0, 0.0);
+    self.backgroundGradient.endPoint = CGPointMake(1.0, 1.0);
+    [self.view.layer insertSublayer:self.backgroundGradient atIndex:0];
+
+    self.particleLayer = [CAEmitterLayer layer];
+    self.particleLayer.emitterPosition = CGPointMake(self.view.bounds.size.width * 0.5, self.view.bounds.size.height * 0.5);
+    self.particleLayer.emitterShape = kCAEmitterLayerRectangle;
+    self.particleLayer.emitterSize = self.view.bounds.size;
+    self.particleLayer.renderMode = kCAEmitterLayerAdditive;
+    CAEmitterCell *particle = [CAEmitterCell emitterCell];
+    particle.birthRate = 2.0;
+    particle.lifetime = 9.0;
+    particle.velocity = 8.0;
+    particle.velocityRange = 5.0;
+    particle.scale = 0.025;
+    particle.scaleRange = 0.02;
+    particle.alphaSpeed = -0.08;
+    particle.contents = (id)[self particleImage].CGImage;
+    self.particleLayer.emitterCells = @[particle];
+    [self.view.layer addSublayer:self.particleLayer];
+
+    UIView *content = [UIView new];
+    content.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:content];
+
+    UILabel *eyebrow = [UILabel new];
+    eyebrow.translatesAutoresizingMaskIntoConstraints = NO;
+    eyebrow.text = @"AMETHYST • JAVA SETUP";
+    eyebrow.textColor = [UIColor colorWithRed:0.72 green:0.65 blue:1.0 alpha:1.0];
+    eyebrow.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
+    eyebrow.textAlignment = NSTextAlignmentCenter;
+    eyebrow.letterSpacing = 2.0;
+    [content addSubview:eyebrow];
+
     UILabel *heading = [UILabel new];
     heading.translatesAutoresizingMaskIntoConstraints = NO;
-    heading.text = @"Downloading Requirement";
+    heading.text = @"Preparing your game";
     heading.textColor = UIColor.whiteColor;
     heading.font = [UIFont systemFontOfSize:34 weight:UIFontWeightBold];
     heading.textAlignment = NSTextAlignmentCenter;
-    [self.view addSubview:heading];
+    heading.numberOfLines = 2;
+    [content addSubview:heading];
 
-    UIView *divider = [UIView new];
-    divider.translatesAutoresizingMaskIntoConstraints = NO;
-    divider.backgroundColor = UIColor.whiteColor;
-    [self.view addSubview:divider];
+    self.runtimeLabel = [UILabel new];
+    self.runtimeLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.runtimeLabel.textColor = [UIColor colorWithWhite:0.92 alpha:1.0];
+    self.runtimeLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightSemibold];
+    self.runtimeLabel.textAlignment = NSTextAlignmentCenter;
+    [content addSubview:self.runtimeLabel];
 
-    self.runtimeTable = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
-    self.runtimeTable.translatesAutoresizingMaskIntoConstraints = NO;
-    self.runtimeTable.backgroundColor = UIColor.clearColor;
-    self.runtimeTable.separatorColor = UIColor.whiteColor;
-    self.runtimeTable.dataSource = self;
-    self.runtimeTable.delegate = self;
-    self.runtimeTable.rowHeight = 82;
-    self.runtimeTable.tableFooterView = [UIView new];
-    [self.view addSubview:self.runtimeTable];
+    self.statusLabel = [UILabel new];
+    self.statusLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.statusLabel.text = @"Connecting to the runtime server…";
+    self.statusLabel.textColor = [UIColor colorWithWhite:0.76 alpha:1.0];
+    self.statusLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightRegular];
+    self.statusLabel.textAlignment = NSTextAlignmentCenter;
+    self.statusLabel.numberOfLines = 2;
+    [content addSubview:self.statusLabel];
 
-    UIView *verticalDivider = [UIView new];
-    verticalDivider.translatesAutoresizingMaskIntoConstraints = NO;
-    verticalDivider.backgroundColor = UIColor.whiteColor;
-    [self.view addSubview:verticalDivider];
+    self.percentLabel = [UILabel new];
+    self.percentLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.percentLabel.text = @"0%";
+    self.percentLabel.textColor = UIColor.whiteColor;
+    self.percentLabel.font = [UIFont monospacedDigitSystemFontOfSize:42 weight:UIFontWeightSemibold];
+    self.percentLabel.textAlignment = NSTextAlignmentCenter;
+    [content addSubview:self.percentLabel];
 
-    self.detailLabel = [UILabel new];
-    self.detailLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    self.detailLabel.textColor = UIColor.whiteColor;
-    self.detailLabel.font = [UIFont systemFontOfSize:24 weight:UIFontWeightLight];
-    self.detailLabel.numberOfLines = 0;
-    self.detailLabel.text = @"Preparing Java runtime downloads…";
-    [self.view addSubview:self.detailLabel];
+    self.progressBar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+    self.progressBar.translatesAutoresizingMaskIntoConstraints = NO;
+    self.progressBar.progressTintColor = [UIColor colorWithRed:0.67 green:0.49 blue:1.0 alpha:1.0];
+    self.progressBar.trackTintColor = [UIColor colorWithWhite:1.0 alpha:0.16];
+    self.progressBar.progress = 0.0;
+    self.progressBar.transform = CGAffineTransformMakeScale(1.0, 2.4);
+    self.progressBar.layer.cornerRadius = 4.0;
+    self.progressBar.clipsToBounds = YES;
+    [content addSubview:self.progressBar];
+
+    self.activityButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.activityButton.translatesAutoresizingMaskIntoConstraints = NO;
+    self.activityButton.enabled = NO;
+    self.activityButton.userInteractionEnabled = NO;
+    self.activityButton.layer.cornerRadius = 22.0;
+    self.activityButton.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
+    self.activityButton.layer.borderWidth = 1.0;
+    self.activityButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
+    [self.activityButton setTitle:@"PLEASE KEEP AMETHYST OPEN" forState:UIControlStateDisabled];
+    [self.activityButton setTitleColor:UIColor.whiteColor forState:UIControlStateDisabled];
+    self.activityButton.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
+    [content addSubview:self.activityButton];
+
+    UILabel *footer = [UILabel new];
+    footer.translatesAutoresizingMaskIntoConstraints = NO;
+    footer.text = @"Downloading and installing the required Java runtime";
+    footer.textColor = [UIColor colorWithWhite:0.58 alpha:1.0];
+    footer.font = [UIFont systemFontOfSize:12];
+    footer.textAlignment = NSTextAlignmentCenter;
+    footer.numberOfLines = 2;
+    [content addSubview:footer];
 
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [heading.topAnchor constraintEqualToAnchor:safe.topAnchor constant:8],
-        [heading.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:12],
-        [heading.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-12],
-        [heading.heightAnchor constraintEqualToConstant:78],
-        [divider.topAnchor constraintEqualToAnchor:heading.bottomAnchor constant:0],
-        [divider.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-        [divider.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-        [divider.heightAnchor constraintEqualToConstant:2],
-        [self.runtimeTable.topAnchor constraintEqualToAnchor:divider.bottomAnchor],
-        [self.runtimeTable.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-        [self.runtimeTable.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor],
-        [self.runtimeTable.widthAnchor constraintEqualToAnchor:self.view.widthAnchor multiplier:0.5],
-        [verticalDivider.topAnchor constraintEqualToAnchor:divider.bottomAnchor],
-        [verticalDivider.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor],
-        [verticalDivider.leadingAnchor constraintEqualToAnchor:self.runtimeTable.trailingAnchor],
-        [verticalDivider.widthAnchor constraintEqualToConstant:2],
-        [self.detailLabel.topAnchor constraintEqualToAnchor:divider.bottomAnchor constant:24],
-        [self.detailLabel.leadingAnchor constraintEqualToAnchor:verticalDivider.trailingAnchor constant:24],
-        [self.detailLabel.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-24],
-        [self.detailLabel.bottomAnchor constraintLessThanOrEqualToAnchor:safe.bottomAnchor constant:-24]
+        [content.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],
+        [content.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:40],
+        [content.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-40],
+        [eyebrow.topAnchor constraintEqualToAnchor:content.topAnchor],
+        [eyebrow.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
+        [eyebrow.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+        [heading.topAnchor constraintEqualToAnchor:eyebrow.bottomAnchor constant:22],
+        [heading.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
+        [heading.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+        [self.runtimeLabel.topAnchor constraintEqualToAnchor:heading.bottomAnchor constant:28],
+        [self.runtimeLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
+        [self.runtimeLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+        [self.statusLabel.topAnchor constraintEqualToAnchor:self.runtimeLabel.bottomAnchor constant:12],
+        [self.statusLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
+        [self.statusLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+        [self.percentLabel.topAnchor constraintEqualToAnchor:self.statusLabel.bottomAnchor constant:42],
+        [self.percentLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
+        [self.percentLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+        [self.progressBar.topAnchor constraintEqualToAnchor:self.percentLabel.bottomAnchor constant:18],
+        [self.progressBar.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:12],
+        [self.progressBar.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-12],
+        [self.progressBar.heightAnchor constraintEqualToConstant:5],
+        [self.activityButton.topAnchor constraintEqualToAnchor:self.progressBar.bottomAnchor constant:42],
+        [self.activityButton.centerXAnchor constraintEqualToAnchor:content.centerXAnchor],
+        [self.activityButton.widthAnchor constraintEqualToConstant:260],
+        [self.activityButton.heightAnchor constraintEqualToConstant:44],
+        [footer.topAnchor constraintEqualToAnchor:self.activityButton.bottomAnchor constant:22],
+        [footer.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
+        [footer.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+        [footer.bottomAnchor constraintEqualToAnchor:content.bottomAnchor]
     ]];
     NEXAActiveJavaRequirementScreen = self;
-    [self.runtimeTable reloadData];
+    [self setActiveRuntimeID:self.activeRuntimeID];
+}
+
+- (UIImage *)particleImage {
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(8, 8), NO, 0);
+    [[UIColor colorWithWhite:1.0 alpha:1.0] setFill];
+    [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(2, 2, 4, 4)] fill];
+    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return image;
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    self.backgroundGradient.frame = self.view.bounds;
+    self.particleLayer.frame = self.view.bounds;
+    self.particleLayer.emitterPosition = CGPointMake(self.view.bounds.size.width * 0.5, self.view.bounds.size.height * 0.5);
+    self.particleLayer.emitterSize = self.view.bounds.size;
 }
 
 - (void)setActiveRuntimeID:(NSString *)identifier {
     _activeRuntimeID = [identifier copy];
     NSDictionary *runtime = nil;
-    for (NSDictionary *item in self.runtimes) {
-        if ([item[@"id"] isEqualToString:identifier]) { runtime = item; break; }
+    NSUInteger position = 0;
+    for (NSUInteger i = 0; i < self.runtimes.count; i++) {
+        NSDictionary *item = self.runtimes[i];
+        if ([item[@"id"] isEqualToString:identifier]) {
+            runtime = item;
+            position = i + 1;
+            break;
+        }
     }
-    if (runtime) self.detailLabel.text = [NSString stringWithFormat:@"Java %@\n\nPreparing this runtime for your Minecraft profile.", runtime[@"java_version"]];
-    [self.runtimeTable reloadData];
+    if (self.runtimeLabel) {
+        self.runtimeLabel.text = runtime ? [NSString stringWithFormat:@"Java %@  ·  %lu of %lu", runtime[@"java_version"], (unsigned long)position, (unsigned long)self.runtimes.count] : @"Preparing Java runtime";
+    }
+    if (self.statusLabel && self.statuses[identifier]) self.statusLabel.text = self.statuses[identifier];
 }
 
 - (void)updateRuntime:(NSString *)identifier status:(NSString *)status progress:(NSString *)progress {
@@ -167,47 +278,34 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
     }
     if (status) self.statuses[identifier] = status;
     if (progress) self.progressValues[identifier] = progress;
-    [self.runtimeTable reloadData];
-    if ([identifier isEqualToString:self.activeRuntimeID]) {
-        NSDictionary *runtime = nil;
-        for (NSDictionary *item in self.runtimes) if ([item[@"id"] isEqualToString:identifier]) { runtime = item; break; }
-        self.detailLabel.text = [NSString stringWithFormat:@"Java %@\n\n%@\n%@", runtime[@"java_version"] ?: @"", status ?: @"Downloading", progress ?: @""];
+    if (![identifier isEqualToString:self.activeRuntimeID]) return;
+    if (status) self.statusLabel.text = status;
+    if (progress.length) {
+        self.statusLabel.text = progress;
+        if ([progress hasSuffix:@"%"]) {
+            double value = [[progress stringByReplacingOccurrencesOfString:@"%" withString:@""] doubleValue] / 100.0;
+            [self.progressBar setProgress:(float)MAX(0.0, MIN(1.0, value)) animated:YES];
+            self.percentLabel.text = [NSString stringWithFormat:@"%.0f%%", value * 100.0];
+        }
+    }
+    if ([status isEqualToString:@"Installed"]) {
+        [self.progressBar setProgress:1.0 animated:YES];
+        self.percentLabel.text = @"100%";
     }
 }
 
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return self.runtimes.count;
-}
-
-- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"nexa.java.requirement"];
-    if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"nexa.java.requirement"];
-    NSDictionary *runtime = self.runtimes[indexPath.row];
-    NSString *identifier = runtime[@"id"];
-    NSString *status = self.statuses[identifier] ?: ([identifier isEqualToString:self.activeRuntimeID] ? @"Downloading…" : @"In Queue");
-    cell.backgroundColor = UIColor.clearColor;
-    cell.contentView.backgroundColor = UIColor.clearColor;
-    cell.textLabel.textColor = UIColor.whiteColor;
-    cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.78 alpha:1.0];
-    cell.textLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightLight];
-    cell.detailTextLabel.font = [UIFont systemFontOfSize:14];
-    cell.textLabel.text = [NSString stringWithFormat:@"Java %@", runtime[@"java_version"]];
-    cell.detailTextLabel.text = self.progressValues[identifier] ?: @"";
-    cell.accessoryView = nil;
-    if ([status hasPrefix:@"Downloading"] || [status hasPrefix:@"Installing"] || [status hasPrefix:@"Retrying"]) {
-        UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-        spinner.color = UIColor.whiteColor;
-        [spinner startAnimating];
-        cell.accessoryView = spinner;
-    } else {
-        cell.accessoryView = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 110, 30)];
-        ((UILabel *)cell.accessoryView).text = status;
-        ((UILabel *)cell.accessoryView).textColor = UIColor.whiteColor;
-        ((UILabel *)cell.accessoryView).font = [UIFont systemFontOfSize:16 weight:UIFontWeightLight];
-        ((UILabel *)cell.accessoryView).textAlignment = NSTextAlignmentRight;
+- (void)updateDownloadProgress:(NSString *)identifier fraction:(double)fraction {
+    if (!identifier.length || ![identifier isEqualToString:self.activeRuntimeID]) return;
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self updateDownloadProgress:identifier fraction:fraction];
+        });
+        return;
     }
-    cell.selectionStyle = UITableViewCellSelectionStyleNone;
-    return cell;
+    double value = MAX(0.0, MIN(1.0, fraction));
+    [self.progressBar setProgress:(float)value animated:YES];
+    self.percentLabel.text = [NSString stringWithFormat:@"%.0f%%", value * 100.0];
+    self.statusLabel.text = @"Downloading Java runtime…";
 }
 
 @end
@@ -233,7 +331,8 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
     NSString *current = [NSByteCountFormatter stringFromByteCount:received countStyle:NSByteCountFormatterCountStyleMemory];
     NSString *total = [NSByteCountFormatter stringFromByteCount:self.totalBytes countStyle:NSByteCountFormatterCountStyleMemory];
     dispatch_async(dispatch_get_main_queue(), ^{
-        [screen updateRuntime:identifier status:@"Downloading…" progress:[NSString stringWithFormat:@"%@/%@", current, total]];
+        [screen updateDownloadProgress:identifier fraction:progress.fractionCompleted];
+        [screen updateRuntime:identifier status:@"Downloading…" progress:[NSString stringWithFormat:@"Downloading %@/%@", current, total]];
     });
 }
 
@@ -378,7 +477,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
     __block BOOL finished = NO;
     __block void (^pump)(void);
     pump = ^{
-        while (activeCount < 3 && nextIndex < runtimes.count) {
+        while (activeCount < 1 && nextIndex < runtimes.count) {
             NSDictionary *runtime = runtimes[nextIndex++];
             activeCount++;
             [self downloadCatalogRuntime:runtime completion:^(BOOL success) {
@@ -833,7 +932,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
                         NSProgress *extractProgress = [NSProgress progressWithTotalUnitCount:actualSize];
                         NSProgress *fileProgress = [NSProgress progressWithTotalUnitCount:0];
                         dispatch_async(dispatch_get_main_queue(), ^{
-                            [requirements updateRuntime:identifier status:@"Installing…" progress:@"Verifying and extracting runtime…"];
+                            [requirements updateRuntime:identifier status:@"Installing…" progress:@"Installing Java runtime…"];
                         });
                         NSString *outputPath = runtimeDirectory;
                         message = [LauncherPrefManageJREViewController extractTarXZ:temporaryArchive to:outputPath progress:extractProgress fileProgress:fileProgress fileCallback:^(NSString *fileName) {
