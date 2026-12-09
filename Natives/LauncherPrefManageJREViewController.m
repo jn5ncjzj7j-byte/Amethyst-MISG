@@ -785,7 +785,12 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Missing Java Runtimes" message:message preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
         [alert addAction:[UIAlertAction actionWithTitle:@"Install Missing" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-            [self installCatalogRuntimes:missing index:0 successes:0 failures:0];
+            NSString *activeRuntimeID = missing.firstObject[@"id"];
+            NEXAJavaRequirementViewController *requirements = [[NEXAJavaRequirementViewController alloc] initWithRuntimes:missing activeRuntimeID:activeRuntimeID];
+            NEXAActiveJavaRequirementScreen = requirements;
+            [self presentViewController:requirements animated:YES completion:^{
+                [self installCatalogRuntimes:missing index:0 successes:0 failures:0];
+            }];
         }]];
         [self presentViewController:alert animated:YES completion:nil];
     }];
