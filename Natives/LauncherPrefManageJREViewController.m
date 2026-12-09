@@ -145,7 +145,6 @@ static WFWorkflowProgressView* currentProgressView;
             return;
         }
         NSMutableArray *missing = [NSMutableArray new];
-        NSString *root = [NSString stringWithFormat:@"%s/java_runtimes", getenv("AME_HOME")];
         for (NSDictionary *runtime in manager.catalogRuntimes) {
             if (![manager isCatalogRuntimeInstalled:runtime]) [missing addObject:runtime];
         }
@@ -468,9 +467,7 @@ static WFWorkflowProgressView* currentProgressView;
 
         NSMutableArray<NSDictionary *> *missing = [NSMutableArray new];
         for (NSDictionary *runtime in self.catalogRuntimes) {
-            NSString *identifier = runtime[@"id"];
-            NSString *directory = [NSString stringWithFormat:@"%s/java_runtimes/%@", getenv("AME_HOME"), identifier];
-            if (![NSFileManager.defaultManager fileExistsAtPath:directory]) {
+            if (![self isCatalogRuntimeInstalled:runtime]) {
                 [missing addObject:runtime];
             }
         }
