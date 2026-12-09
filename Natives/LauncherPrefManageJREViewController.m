@@ -708,6 +708,14 @@ static WFWorkflowProgressView* currentProgressView;
     cell.textLabel.numberOfLines = 1;
     cell.textLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     cell.detailTextLabel.text = nil;
+    NSInteger minimumVersion = indexPath.row == 1 ? 17 : (indexPath.row == 2 ? 25 : (indexPath.row == 3 ? 21 : 8));
+    BOOL hasCompatibleRuntime = NO;
+    for (NSNumber *runtimeMajor in self.sortedJavaVersions) {
+        if (runtimeMajor.integerValue >= minimumVersion && runtimeMajor.integerValue != INVALID_JRE && self.javaRuntimes[runtimeMajor].count) {
+            hasCompatibleRuntime = YES;
+            break;
+        }
+    }
     UIButton *versionButton = [UIButton buttonWithType:UIButtonTypeSystem];
     versionButton.frame = CGRectMake(0, 0, 104, 34);
     versionButton.tag = indexPath.row;
@@ -716,14 +724,15 @@ static WFWorkflowProgressView* currentProgressView;
     versionButton.titleLabel.minimumScaleFactor = 0.8;
     versionButton.layer.cornerRadius = 9;
     versionButton.layer.borderWidth = 1;
-    versionButton.layer.borderColor = self.view.tintColor.CGColor;
-    versionButton.backgroundColor = [self.view.tintColor colorWithAlphaComponent:0.12];
+    versionButton.layer.borderColor = (hasCompatibleRuntime ? self.view.tintColor : UIColor.systemGrayColor).CGColor;
+    versionButton.backgroundColor = [(hasCompatibleRuntime ? self.view.tintColor : UIColor.systemGrayColor) colorWithAlphaComponent:0.12];
     NSDictionary *defaults = self.selectedRuntimes[@"0"];
     NSString *selectedVersion = defaults[self.selectedRTTags[indexPath.row]];
     [versionButton setTitle:selectedVersion.length ? [NSString stringWithFormat:@"Java %@", selectedVersion] : @"Auto" forState:UIControlStateNormal];
-    [versionButton setTitleColor:self.view.tintColor forState:UIControlStateNormal];
+    [versionButton setTitleColor:hasCompatibleRuntime ? self.view.tintColor : UIColor.systemGrayColor forState:UIControlStateNormal];
+    versionButton.enabled = hasCompatibleRuntime;
+    versionButton.accessibilityLabel = [NSString stringWithFormat:@"%@, %@%@", cell.textLabel.text, versionButton.currentTitle, hasCompatibleRuntime ? @"" : @", no compatible Java runtime installed"];
     [versionButton addTarget:self action:@selector(preferredJavaButtonTapped:) forControlEvents:UIControlEventTouchUpInside];
-    versionButton.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", cell.textLabel.text, versionButton.currentTitle];
     cell.accessoryView = versionButton;
     cell.accessoryType = UITableViewCellAccessoryNone;
     return cell;
