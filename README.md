@@ -3,6 +3,21 @@
 </div>
 <h1 align="center">MISG LAUNCHER</h1>
 <p align="center"><sub>MISG LAUNCHER is an unofficial Minecraft: Java Edition launcher for iOS and iPadOS.</sub></p>
+<div align="center">
+  <img alt="Build Status" src="https://github.com/jn5ncjzj7j-byte/Amethyst-MISG/actions/workflows/development.yml/badge.svg?branch=nexa%2Fmigrate-launcher-redesign-fixes">
+  <img alt="Downloads" src="https://img.shields.io/github/downloads/jn5ncjzj7j-byte/Amethyst-MISG/total?label=Downloads&style=flat">
+  <img alt="Release" src="https://img.shields.io/github/v/release/jn5ncjzj7j-byte/Amethyst-MISG?style=flat">
+  <img alt="License" src="https://img.shields.io/github/license/jn5ncjzj7j-byte/Amethyst-MISG?style=flat">
+</div>
+
+## Recent fixes — December 9, 2026
+
+- **Launcher download-state crash:** Fixed the recursive `gameVersionDownloadInProgress` setter. The supplied crash report showed 5,787 recursive calls to `-[LauncherNavigationController setGameVersionDownloadInProgress:]`; the setter now writes directly to its backing instance variable. Source commit: `13195216a00ca13a97bb4f92f921d2f542ac5cc1`.
+- **Manual Java runtime installation UI:** Fixed the manual runtime-install flow so it creates and presents the Java requirement progress screen. Source commit: `aff53adc56e5a12ea5303adea22c730e1184955a`.
+- These are source-code fixes. A new IPA still needs to be built and tested on the iPad; neither fix should be described as device-verified until that test succeeds.
+
+### Forge and NeoForge version loading
+Forge and NeoForge version lists are cached locally after a successful metadata load. On later opens, the cached list appears immediately while the launcher checks for updates in the background. NeoForge's current metadata list is displayed before its older compatibility metadata is fetched; older entries are merged in when available.
 
 ## Split resource architecture
 
