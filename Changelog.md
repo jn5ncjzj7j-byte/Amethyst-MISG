@@ -1,5 +1,8 @@
 ## More flexible Modrinth modpack imports (December 9, 2026)
 
+## Java runtime availability
+- Preferred Java version buttons are greyed out and disabled when no compatible runtime is installed.
+
 ## Download and progress fixes
 - Validate HTTP response status for shared downloads and report server errors clearly.
 - Compare SHA-1 hashes without case sensitivity to avoid rejecting valid files.
