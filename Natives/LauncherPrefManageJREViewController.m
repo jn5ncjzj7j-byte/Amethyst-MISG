@@ -153,7 +153,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
     for (NSDictionary *item in self.runtimes) {
         if ([item[@"id"] isEqualToString:identifier]) { runtime = item; break; }
     }
-    if (runtime) self.detailLabel.text = [NSString stringWithFormat:@"Downloading Java %@\n\nThe Java runtime is being downloaded and verified for this Minecraft profile.", runtime[@"java_version"]];
+    if (runtime) self.detailLabel.text = [NSString stringWithFormat:@"Java %@\n\nPreparing this runtime for your Minecraft profile.", runtime[@"java_version"]];
     [self.runtimeTable reloadData];
 }
 
@@ -171,7 +171,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
     if ([identifier isEqualToString:self.activeRuntimeID]) {
         NSDictionary *runtime = nil;
         for (NSDictionary *item in self.runtimes) if ([item[@"id"] isEqualToString:identifier]) { runtime = item; break; }
-        self.detailLabel.text = [NSString stringWithFormat:@"Downloading Java %@\n\n%@\n%@", runtime[@"java_version"] ?: @"", status ?: @"Downloading", progress ?: @""];
+        self.detailLabel.text = [NSString stringWithFormat:@"Java %@\n\n%@\n%@", runtime[@"java_version"] ?: @"", status ?: @"Downloading", progress ?: @""];
     }
 }
 
@@ -191,7 +191,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
     cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.78 alpha:1.0];
     cell.textLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightLight];
     cell.detailTextLabel.font = [UIFont systemFontOfSize:14];
-    cell.textLabel.text = [NSString stringWithFormat:@"Downloading Java %@", runtime[@"java_version"]];
+    cell.textLabel.text = [NSString stringWithFormat:@"Java %@", runtime[@"java_version"]];
     cell.detailTextLabel.text = self.progressValues[identifier] ?: @"";
     cell.accessoryView = nil;
     if ([status hasPrefix:@"Downloading"] || [status hasPrefix:@"Installing"] || [status hasPrefix:@"Retrying"]) {
@@ -820,16 +820,12 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
                         NSProgress *fileProgress = [NSProgress progressWithTotalUnitCount:0];
                         dispatch_async(dispatch_get_main_queue(), ^{
                             [requirements updateRuntime:identifier status:@"Installing…" progress:@"Verifying and extracting runtime…"];
-                            if (nav) {
-                                nav.progressViewMain.observedProgress = extractProgress;
-                                nav.progressViewSub.observedProgress = fileProgress;
-                            }
                         });
                         NSString *outputPath = runtimeDirectory;
                         message = [LauncherPrefManageJREViewController extractTarXZ:temporaryArchive to:outputPath progress:extractProgress fileProgress:fileProgress fileCallback:^(NSString *fileName) {
                             NSString *completed = [NSByteCountFormatter stringFromByteCount:fileProgress.completedUnitCount countStyle:NSByteCountFormatterCountStyleMemory];
                             NSString *total = [NSByteCountFormatter stringFromByteCount:fileProgress.totalUnitCount countStyle:NSByteCountFormatterCountStyleMemory];
-                            if (nav) nav.progressText.text = [NSString stringWithFormat:@"(%@ / %@) %@", completed, total, fileName];
+                            [requirements updateRuntime:identifier status:@"Installing…" progress:[NSString stringWithFormat:@"Extracting %@ · %@/%@", fileName.lastPathComponent, completed, total]];
                         }];
                     }
                 }
