@@ -142,7 +142,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
         [self.detailLabel.topAnchor constraintEqualToAnchor:divider.bottomAnchor constant:24],
         [self.detailLabel.leadingAnchor constraintEqualToAnchor:verticalDivider.trailingAnchor constant:24],
         [self.detailLabel.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-24],
-        [self.detailLabel.bottomAnchor constraintLessThanOrEqualTo:safe.bottomAnchor constant:-24]
+        [self.detailLabel.bottomAnchor constraintLessThanOrEqualToAnchor:safe.bottomAnchor constant:-24]
     ]];
     NEXAActiveJavaRequirementScreen = self;
     [self.runtimeTable reloadData];
@@ -712,7 +712,8 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
                 callbacks = [runtimeWaiters[identifier] copy];
                 [runtimeWaiters removeObjectForKey:identifier];
             }
-            self.selectedRuntimes[@(runtime[@"java_version"].integerValue).stringValue] = identifier;
+            NSNumber *javaVersion = runtime[@"java_version"];
+            self.selectedRuntimes[javaVersion.stringValue] = identifier;
             setPrefObject(@"java.java_homes", self.selectedRuntimes);
             for (void (^callback)(BOOL) in callbacks) callback(YES);
             return;
