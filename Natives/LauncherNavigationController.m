@@ -206,6 +206,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 @property(nonatomic) UIBarButtonItem* buttonInstallItem;
 @property(nonatomic) int profileSelectedAt;
 @property(nonatomic) BOOL runtimeDownloadInProgress;
+@property(nonatomic) BOOL gameVersionDownloadInProgress;
 
 @end
 
@@ -514,6 +515,26 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     UIApplication.sharedApplication.idleTimerDisabled = !enabled && !downloading;
 }
 
+- (void)setGameVersionDownloadInProgress:(BOOL)downloading {
+    self.gameVersionDownloadInProgress = downloading;
+    self.versionTextField.hidden = NO;
+    self.versionTextField.enabled = YES;
+    self.versionTextField.userInteractionEnabled = YES;
+    self.progressText.hidden = YES;
+    self.progressText.text = nil;
+    self.progressViewMain.hidden = !downloading;
+    if (downloading) {
+        [self.buttonInstall setTitle:@"Downloading" forState:UIControlStateNormal];
+        self.buttonInstall.enabled = YES;
+        self.buttonInstall.userInteractionEnabled = YES;
+        self.buttonInstall.alpha = 1.0;
+        self.buttonInstall.tintColor = UIColor.whiteColor;
+    } else {
+        self.progressViewMain.observedProgress = nil;
+        [self refreshPlayButtonState];
+    }
+}
+
 - (void)launchMinecraft:(UIButton *)sender {
     if (!self.versionTextField.hasText) {
         [self.versionTextField becomeFirstResponder];
@@ -537,7 +558,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         return;
     }
 
-    [self setInteractionEnabled:NO forDownloading:YES];
+    [self setGameVersionDownloadInProgress:YES];
 
     NSString *versionId = PLProfiles.current.profiles[self.versionTextField.text][@"lastVersionId"];
     NSDictionary *object = [remoteVersionList filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"(id == %@)", versionId]].firstObject;
@@ -553,13 +574,14 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         __weak LauncherNavigationController *weakSelf = self;
         self.task.handleError = ^{
             dispatch_async(dispatch_get_main_queue(), ^{
-                [weakSelf setInteractionEnabled:YES forDownloading:YES];
+                [weakSelf setGameVersionDownloadInProgress:NO];
                 weakSelf.task = nil;
                 weakSelf.progressVC = nil;
             });
         };
         [self.task downloadVersion:object];
         dispatch_async(dispatch_get_main_queue(), ^{
+            self.progressViewMain.hidden = NO;
             self.progressViewMain.observedProgress = self.task.progress;
             [self.task.progress addObserver:self
                 forKeyPath:@"fractionCompleted"
@@ -721,6 +743,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         [self.progressVC dismissViewControllerAnimated:NO completion:nil];
 
         self.progressViewMain.observedProgress = nil;
+        [self setGameVersionDownloadInProgress:NO];
         if (self.task.metadata) {
             __block NSDictionary *metadata = self.task.metadata;
             [self invokeAfterJITEnabled:^{
@@ -744,7 +767,6 @@ static void *ProgressObserverContext = &ProgressObserverContext;
             [self reloadProfileList];
         }
         self.task = nil;
-        [self setInteractionEnabled:YES forDownloading:YES];
     });
 }
 
