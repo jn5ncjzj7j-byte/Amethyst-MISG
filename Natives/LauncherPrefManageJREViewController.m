@@ -1,4 +1,5 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <AVFoundation/AVFoundation.h>
 #import "WFWorkflowProgressView.h"
 #import "LauncherNavigationController.h"
 #import "LauncherPreferences.h"
@@ -62,6 +63,9 @@ static WFWorkflowProgressView* currentProgressView;
 @property(nonatomic) UIButton *activityButton;
 @property(nonatomic) CAGradientLayer *backgroundGradient;
 @property(nonatomic) CAEmitterLayer *particleLayer;
+@property(nonatomic) AVQueuePlayer *backgroundPlayer;
+@property(nonatomic) AVPlayerLooper *backgroundLooper;
+@property(nonatomic) AVPlayerLayer *backgroundVideoLayer;
 @property(nonatomic) NSMutableDictionary<NSString *, NSString *> *statuses;
 @property(nonatomic) NSMutableDictionary<NSString *, NSString *> *progressValues;
 - (instancetype)initWithRuntimes:(NSArray<NSDictionary *> *)runtimes activeRuntimeID:(NSString *)identifier;
@@ -91,15 +95,27 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
     [super viewDidLoad];
     self.view.backgroundColor = [UIColor colorWithRed:5.0/255.0 green:7.0/255.0 blue:24.0/255.0 alpha:1.0];
 
+    NSURL *backgroundURL = [[NSBundle mainBundle] URLForResource:@"JavaInstallerBackground" withExtension:@"mp4"];
+    if (backgroundURL) {
+        AVPlayerItem *item = [AVPlayerItem playerItemWithURL:backgroundURL];
+        self.backgroundPlayer = [AVQueuePlayer queuePlayerWithItems:@[]];
+        self.backgroundPlayer.muted = YES;
+        self.backgroundLooper = [AVPlayerLooper playerLooperWithPlayer:self.backgroundPlayer templateItem:item];
+        self.backgroundVideoLayer = [AVPlayerLayer playerLayerWithPlayer:self.backgroundPlayer];
+        self.backgroundVideoLayer.videoGravity = AVLayerVideoGravityResizeAspectFill;
+        self.backgroundVideoLayer.frame = self.view.bounds;
+        [self.view.layer addSublayer:self.backgroundVideoLayer];
+    }
+
     self.backgroundGradient = [CAGradientLayer layer];
     self.backgroundGradient.colors = @[
-        (__bridge id)[UIColor colorWithRed:13.0/255.0 green:18.0/255.0 blue:49.0/255.0 alpha:1.0].CGColor,
-        (__bridge id)[UIColor colorWithRed:26.0/255.0 green:9.0/255.0 blue:54.0/255.0 alpha:1.0].CGColor,
-        (__bridge id)[UIColor colorWithRed:4.0/255.0 green:7.0/255.0 blue:22.0/255.0 alpha:1.0].CGColor
+        (__bridge id)[UIColor colorWithRed:13.0/255.0 green:18.0/255.0 blue:49.0/255.0 alpha:0.30].CGColor,
+        (__bridge id)[UIColor colorWithRed:26.0/255.0 green:9.0/255.0 blue:54.0/255.0 alpha:0.38].CGColor,
+        (__bridge id)[UIColor colorWithRed:4.0/255.0 green:7.0/255.0 blue:22.0/255.0 alpha:0.48].CGColor
     ];
     self.backgroundGradient.startPoint = CGPointMake(0.0, 0.0);
     self.backgroundGradient.endPoint = CGPointMake(1.0, 1.0);
-    [self.view.layer insertSublayer:self.backgroundGradient atIndex:0];
+    [self.view.layer insertSublayer:self.backgroundGradient atIndex:(self.backgroundVideoLayer ? 1 : 0)];
 
     self.particleLayer = [CAEmitterLayer layer];
     self.particleLayer.emitterPosition = CGPointMake(self.view.bounds.size.width * 0.5, self.view.bounds.size.height * 0.5);
@@ -244,10 +260,27 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    self.backgroundVideoLayer.frame = self.view.bounds;
     self.backgroundGradient.frame = self.view.bounds;
     self.particleLayer.frame = self.view.bounds;
     self.particleLayer.emitterPosition = CGPointMake(self.view.bounds.size.width * 0.5, self.view.bounds.size.height * 0.5);
     self.particleLayer.emitterSize = self.view.bounds.size;
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [self.backgroundPlayer play];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    [self.backgroundPlayer pause];
+}
+
+- (void)dealloc {
+    [self.backgroundPlayer pause];
+    self.backgroundLooper = nil;
+    self.backgroundVideoLayer.player = nil;
 }
 
 - (void)setActiveRuntimeID:(NSString *)identifier {
