@@ -59,6 +59,7 @@ static WFWorkflowProgressView* currentProgressView;
 @property(nonatomic) UILabel *detailLabel;
 @property(nonatomic) NSMutableDictionary<NSString *, NSString *> *statuses;
 @property(nonatomic) NSMutableDictionary<NSString *, NSString *> *progressValues;
+@property(nonatomic) NSString *observedRuntimeID;
 - (instancetype)initWithRuntimes:(NSArray<NSDictionary *> *)runtimes activeRuntimeID:(NSString *)identifier;
 - (void)setActiveRuntimeID:(NSString *)identifier;
 - (void)updateRuntime:(NSString *)identifier status:(NSString *)status progress:(NSString *)progress;
@@ -167,6 +168,23 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
         for (NSDictionary *item in self.runtimes) if ([item[@"id"] isEqualToString:identifier]) { runtime = item; break; }
         self.detailLabel.text = [NSString stringWithFormat:@"Downloading Java %@\n\n%@\n%@", runtime[@"java_version"] ?: @"", status ?: @"Downloading", progress ?: @""];
     }
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary<NSKeyValueChangeKey,id> *)change context:(void *)context {
+    if ([keyPath isEqualToString:@"fractionCompleted"] && [object isKindOfClass:NSProgress.class]) {
+        NSProgress *progress = object;
+        long long received = (long long)(progress.fractionCompleted * [self runtimeSizeForIdentifier:self.observedRuntimeID]);
+        NSString *current = [NSByteCountFormatter stringFromByteCount:received countStyle:NSByteCountFormatterCountStyleMemory];
+        NSString *total = [NSByteCountFormatter stringFromByteCount:[self runtimeSizeForIdentifier:self.observedRuntimeID] countStyle:NSByteCountFormatterCountStyleMemory];
+        [self updateRuntime:self.observedRuntimeID status:@"Downloading…" progress:[NSString stringWithFormat:@"%@/%@", current, total]];
+        return;
+    }
+    [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+}
+
+- (unsigned long long)runtimeSizeForIdentifier:(NSString *)identifier {
+    for (NSDictionary *runtime in self.runtimes) if ([runtime[@"id"] isEqualToString:identifier]) return [runtime[@"size_bytes"] unsignedLongLongValue];
+    return 0;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
@@ -671,16 +689,22 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
         }
         [NSFileManager.defaultManager removeItemAtPath:runtimeDirectory error:nil];
     }
-    LauncherNavigationController *nav = (id)self.navigationController;
-    if (!nav) {
-        UISplitViewController *split = (id)currentVC();
-        if ([split isKindOfClass:UISplitViewController.class] && split.viewControllers.count > 1) nav = (id)split.viewControllers[1];
+    LauncherNavigationController *nav = nil;
+    UISplitViewController *split = (id)currentVC();
+    if ([split isKindOfClass:UISplitViewController.class] && split.viewControllers.count > 1) nav = (id)split.viewControllers[1];
+    NEXAJavaRequirementViewController *requirements = NEXAActiveJavaRequirementScreen;
+    if (!requirements) {
+        NSMutableArray *ordered = [self.catalogRuntimes mutableCopy] ?: [NSMutableArray new];
+        [ordered sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+            return [b[@"java_version"] compare:a[@"java_version"]];
+        }];
+        requirements = [[NEXAJavaRequirementViewController alloc] initWithRuntimes:ordered activeRuntimeID:identifier];
+        UIViewController *presenter = nav.topViewController ?: nav;
+        if (presenter && !presenter.presentedViewController) [presenter presentViewController:requirements animated:YES completion:nil];
     }
-    if (nav) {
-        [nav setInteractionEnabled:NO forDownloading:YES];
-        nav.progressText.text = [NSString stringWithFormat:@"Downloading Java %@", runtime[@"java_version"]];
-        nav.progressViewMain.hidden = NO;
-    }
+    [requirements setActiveRuntimeID:identifier];
+    requirements.observedRuntimeID = identifier;
+    [requirements updateRuntime:identifier status:@"Downloading…" progress:@"0 MB"];
     NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:url completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
         __block NSString *message = nil;
         NSString *temporaryArchive = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.tar.xz", identifier]];
@@ -730,12 +754,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
             }
         }
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (nav) {
-                nav.progressViewMain.observedProgress = nil;
-                nav.progressViewSub.observedProgress = nil;
-                nav.progressText.text = @"";
-                [nav setInteractionEnabled:YES forDownloading:YES];
-            }
+            [requirements updateRuntime:identifier status:message ? @"Failed" : @"Installed" progress:nil];
             currentProgressView = nil;
 
             NSNumber *runtimeVersion = nil;
@@ -789,7 +808,8 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
             for (void (^callback)(BOOL) in callbacks) callback(message == nil);
         });
     }];
-    if (nav) nav.progressViewMain.observedProgress = task.progress;
+    requirements.observedRuntimeID = identifier;
+    [task.progress addObserver:requirements forKeyPath:@"fractionCompleted" options:NSKeyValueObservingOptionInitial context:NULL];
     [task resume];
 }
 
