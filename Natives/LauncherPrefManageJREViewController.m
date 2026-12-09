@@ -548,12 +548,20 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
 }
 
 + (LauncherPrefManageJREViewController *)currentInstance {
-    UISplitViewController *splitVC = (id)currentVC();
-    LauncherNavigationController *nav = (id)splitVC.viewControllers[1];
-    if (![nav.topViewController isKindOfClass:LauncherPrefManageJREViewController.class]) {
-        return nil;
+    UIViewController *root = UIWindow.mainWindow.rootViewController;
+    if (![root isKindOfClass:UISplitViewController.class]) return nil;
+
+    UISplitViewController *splitVC = (UISplitViewController *)root;
+    for (UIViewController *controller in splitVC.viewControllers) {
+        if (![controller isKindOfClass:LauncherNavigationController.class]) continue;
+
+        LauncherNavigationController *nav = (LauncherNavigationController *)controller;
+        UIViewController *top = nav.topViewController;
+        if ([top isKindOfClass:LauncherPrefManageJREViewController.class]) {
+            return (LauncherPrefManageJREViewController *)top;
+        }
     }
-    return (id)nav.topViewController;
+    return nil;
 }
 
 - (void)viewDidLoad
