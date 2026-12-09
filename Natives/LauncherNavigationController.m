@@ -205,6 +205,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 @property(nonatomic) UIButton* buttonInstall;
 @property(nonatomic) UIBarButtonItem* buttonInstallItem;
 @property(nonatomic) int profileSelectedAt;
+@property(nonatomic) BOOL runtimeDownloadInProgress;
 
 @end
 
@@ -278,6 +279,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     [targetToolbar addSubview:self.progressText];
 
     [self fetchRemoteVersionList];
+    [self refreshPlayButtonState];
     [LauncherPrefManageJREViewController prefetchMissingRuntimes];
     [NSNotificationCenter.defaultCenter addObserver:self
         selector:@selector(receiveNotification:) 
@@ -343,7 +345,8 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     tryEndpoint = ^(NSUInteger index) {
         if (index >= endpoints.count) {
             NSDebugLog(@"[VersionList] All Mojang version manifest endpoints failed");
-            [(id)(self.buttonInstall ?: self.buttonInstallItem) setEnabled:YES];
+            self.buttonInstall.enabled = NO;
+            [self refreshPlayButtonState];
             tryEndpoint = nil;
             return;
         }
@@ -366,7 +369,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
             [remoteVersionList addObjectsFromArray:versions];
             setPrefObject(@"internal.latest_version", latest);
             NSDebugLog(@"[VersionList] Loaded %lu Minecraft versions from %@", (unsigned long)remoteVersionList.count, endpoints[index]);
-            [(id)(self.buttonInstall ?: self.buttonInstallItem) setEnabled:YES];
+            [self refreshPlayButtonState];
             tryEndpoint = nil;
         } failure:^(NSURLSessionTask *operation, NSError *error) {
             NSDebugLog(@"[VersionList] %@ failed: %@", endpoints[index], error.localizedDescription);
@@ -389,6 +392,54 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         self.versionTextField.text = selectedName;
         [self updateVersionFieldIconForProfile:selectedProfile];
     }
+}
+
+- (NSInteger)requiredJavaVersionForSelectedProfile {
+    NSDictionary *profile = PLProfiles.current.profiles[self.versionTextField.text];
+    NSString *versionId = [profile[@"lastVersionId"] isKindOfClass:NSString.class] ? profile[@"lastVersionId"] : nil;
+    if (!versionId.length) return 0;
+    if ([versionId isEqualToString:@"latest-release"] || [versionId isEqualToString:@"latest-snapshot"]) {
+        NSDictionary *latest = getPrefObject(@"internal.latest_version");
+        NSString *key = [versionId isEqualToString:@"latest-release"] ? @"release" : @"snapshot";
+        if ([latest[key] isKindOfClass:NSString.class]) versionId = latest[key];
+    }
+    NSString *metadataPath = [NSString stringWithFormat:@"%s/versions/%@/%@.json", getenv("GAME_DIR"), versionId, versionId];
+    NSDictionary *metadata = parseJSONFromFile(metadataPath);
+    NSDictionary *javaInfo = [metadata[@"javaVersion"] isKindOfClass:NSDictionary.class] ? metadata[@"javaVersion"] : nil;
+    if (!javaInfo && [metadata[@"inheritsFrom"] isKindOfClass:NSString.class]) {
+        NSString *parent = metadata[@"inheritsFrom"];
+        NSString *parentPath = [NSString stringWithFormat:@"%s/versions/%@/%@.json", getenv("GAME_DIR"), parent, parent];
+        NSDictionary *parentMetadata = parseJSONFromFile(parentPath);
+        javaInfo = [parentMetadata[@"javaVersion"] isKindOfClass:NSDictionary.class] ? parentMetadata[@"javaVersion"] : nil;
+    }
+    NSInteger requiredJava = [javaInfo[@"majorVersion"] integerValue];
+    if (requiredJava == 0) requiredJava = [javaInfo[@"version"] integerValue];
+    if (requiredJava < 8) {
+        NSArray<NSString *> *parts = [versionId componentsSeparatedByString:@"."];
+        NSInteger major = parts.count > 0 ? parts[0].integerValue : 0;
+        NSInteger minor = parts.count > 1 ? parts[1].integerValue : 0;
+        if (major == 1 && minor > 0 && minor <= 16) requiredJava = 8;
+        else if ((major > 26) || (major == 26 && minor >= 1)) requiredJava = 25;
+        else requiredJava = 17;
+    }
+    NSInteger preferredJava = [PLProfiles resolveKeyForCurrentProfile:@"javaVersion"].integerValue;
+    if (preferredJava >= requiredJava) requiredJava = preferredJava;
+    return requiredJava;
+}
+
+- (void)refreshPlayButtonState {
+    if (!self.buttonInstall || self.runtimeDownloadInProgress) return;
+    NSInteger requiredJava = [self requiredJavaVersionForSelectedProfile];
+    BOOL ready = requiredJava >= 8 && [LauncherPrefManageJREViewController hasInstalledRuntimeForJavaVersion:requiredJava];
+    UIColor *activeColor = [UIColor colorWithRed:117.0/255.0 green:49.0/255.0 blue:232.0/255.0 alpha:1.0];
+    UIColor *inactiveColor = UIColor.systemGrayColor;
+    self.buttonInstall.enabled = ready;
+    self.buttonInstall.userInteractionEnabled = ready;
+    self.buttonInstall.alpha = ready ? 1.0 : 0.78;
+    self.buttonInstall.backgroundColor = ready ? activeColor : [inactiveColor colorWithAlphaComponent:0.28];
+    self.buttonInstall.layer.borderColor = (ready ? [UIColor colorWithRed:174.0/255.0 green:117.0/255.0 blue:255.0/255.0 alpha:1.0] : inactiveColor).CGColor;
+    [self.buttonInstall setTitle:localize(@"Play", nil) forState:UIControlStateNormal];
+    self.buttonInstall.tintColor = ready ? UIColor.whiteColor : UIColor.secondaryLabelColor;
 }
 
 #pragma mark - Options
@@ -433,24 +484,25 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 
 - (void)setInteractionEnabled:(BOOL)enabled forDownloading:(BOOL)downloading {
     BOOL showingDownloadProgress = downloading && !enabled;
+    self.runtimeDownloadInProgress = showingDownloadProgress;
     self.versionTextField.hidden = showingDownloadProgress;
     self.versionTextField.alpha = 1.0;
     self.versionTextField.enabled = enabled || downloading;
     self.progressText.hidden = !showingDownloadProgress;
-    self.progressViewMain.hidden = enabled;
+    self.progressViewMain.hidden = !showingDownloadProgress;
     if (!showingDownloadProgress) self.progressText.text = nil;
-    if (downloading) {
-        NSString *title = enabled ? localize(@"Play", nil) : @"Downloading";
-        if (self.buttonInstall) {
-            [self.buttonInstall setTitle:title forState:UIControlStateNormal];
-            self.buttonInstall.enabled = YES;
-        } else {
-            self.buttonInstallItem.title = title;
-            self.buttonInstallItem.enabled = YES;
-        }
+    if (showingDownloadProgress) {
+        [self.buttonInstall setTitle:@"Downloading" forState:UIControlStateNormal];
+        self.buttonInstall.enabled = NO;
+        self.buttonInstall.userInteractionEnabled = NO;
+        self.buttonInstall.backgroundColor = [UIColor.systemGrayColor colorWithAlphaComponent:0.28];
+        self.buttonInstall.layer.borderColor = UIColor.systemGrayColor.CGColor;
+        self.buttonInstall.tintColor = UIColor.secondaryLabelColor;
+    } else if (!enabled) {
+        self.buttonInstall.enabled = NO;
+        self.buttonInstall.userInteractionEnabled = NO;
     } else {
-        self.buttonInstall.enabled = enabled;
-        self.buttonInstallItem.enabled = enabled;
+        [self refreshPlayButtonState];
     }
     UIApplication.sharedApplication.idleTimerDisabled = !enabled && !downloading;
 }
@@ -558,6 +610,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     self.versionTextField.text = name;
     self.profileSelectedAt = (int)[PLProfiles.current.profiles.allKeys indexOfObject:name];
     [self updateVersionFieldIconForProfile:profile];
+    [self refreshPlayButtonState];
     UIViewController *home = self.viewControllers.lastObject;
     if ([home isKindOfClass:LauncherHomeViewController.class]) {
         [(LauncherHomeViewController *)home refreshProfileInformation];
