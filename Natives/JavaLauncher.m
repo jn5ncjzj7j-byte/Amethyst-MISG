@@ -550,11 +550,31 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     margv[++margc] = "-Dfml.earlyprogresswindow=false";
 
     // Load java
-    NSString *libjlipath8 = [NSString stringWithFormat:@"%@/lib/jli/libjli.dylib", javaHome]; // java 8
-    NSString *libjlipath11 = [NSString stringWithFormat:@"%@/lib/libjli.dylib", javaHome]; // java 11+
-    BOOL isJava8 = [fm fileExistsAtPath:libjlipath8];
-    setenv("INTERNAL_JLI_PATH", (isJava8 ? libjlipath8 : libjlipath11).UTF8String, 1);
-    void* libjli = dlopen(getenv("INTERNAL_JLI_PATH"), RTLD_GLOBAL);
+    NSString *libjlipath8 = [NSString stringWithFormat:@"%@/lib/jli/libjli.dylib", javaHome];
+    NSString *libjlipath11 = [NSString stringWithFormat:@"%@/lib/libjli.dylib", javaHome];
+    char resolvedJLIPath[PATH_MAX] = {0};
+    struct stat jliStat = {0};
+    BOOL isJava8 = realpath(libjlipath8.fileSystemRepresentation, resolvedJLIPath) != NULL
+        && stat(resolvedJLIPath, &jliStat) == 0
+        && S_ISREG(jliStat.st_mode)
+        && jliStat.st_size > 0;
+    if (!isJava8) {
+        memset(resolvedJLIPath, 0, sizeof(resolvedJLIPath));
+        if (realpath(libjlipath11.fileSystemRepresentation, resolvedJLIPath) == NULL
+            || stat(resolvedJLIPath, &jliStat) != 0
+            || !S_ISREG(jliStat.st_mode)
+            || jliStat.st_size <= 0) {
+            NSString *message = [NSString stringWithFormat:@"The selected Java runtime is missing a usable JLI library. Checked %@ and %@. Verify that the runtime download and extraction completed successfully.", libjlipath8, libjlipath11];
+            NSLog(@"[Init] %@", message);
+            UIKit_returnToSplitView();
+            showDialog(localize(@"Error", nil), message);
+            return 1;
+        }
+    }
+    NSString *resolvedJLIString = [NSString stringWithUTF8String:resolvedJLIPath];
+    setenv("INTERNAL_JLI_PATH", resolvedJLIString.UTF8String, 1);
+    NSLog(@"[Init] Loading %@ JLI from %@ (%lld bytes)", isJava8 ? @"Java 8" : @"Java 11+", resolvedJLIString, (long long)jliStat.st_size);
+    void* libjli = dlopen(resolvedJLIString.fileSystemRepresentation, RTLD_GLOBAL);
 
     if (!libjli) {
         const char *error = dlerror();
