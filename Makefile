@@ -298,6 +298,7 @@ jre:
 
 dep_mg:
 	echo '[Amethyst v$(VERSION)] dep_mg - start'
+	if [ -n "$(CCACHE_BIN)" ]; then "$(CCACHE_BIN)" --zero-stats; fi
 	mkdir -p $(WORKINGDIR)/mobileglues
 	cd $(WORKINGDIR)/mobileglues && cmake $(CMAKE_COMPILER_LAUNCHERS) \
 		-DMACOS="1" \
@@ -346,6 +347,7 @@ dep_mobilegl:
 		$(MOBILEGL_SOURCE_DIR)
 
 	cmake --build $(WORKINGDIR)/mobilegl --config $(CMAKE_BUILD_TYPE) -j$(JOBS) --target MobileGL -- -k
+	if [ -n "$(CCACHE_BIN)" ]; then "$(CCACHE_BIN)" --show-stats; fi
 	install_name_tool -change @rpath/MoltenVK.framework/MoltenVK @rpath/libMoltenVK.dylib $(WORKINGDIR)/mobilegl/libMobileGL.dylib
 	if otool -l $(WORKINGDIR)/mobilegl/libMobileGL.dylib | grep -q 'path $(SOURCEDIR)/Natives/resources/Frameworks '; then \
 		install_name_tool -delete_rpath $(SOURCEDIR)/Natives/resources/Frameworks $(WORKINGDIR)/mobilegl/libMobileGL.dylib; \
