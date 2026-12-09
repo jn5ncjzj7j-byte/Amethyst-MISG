@@ -38,7 +38,7 @@ This split allows catalog metadata and package links to change without rebuildin
 
 > **Estimated project completion: 66% · Estimated remaining work: 34%**
 >
-> This is a weighted engineering estimate for the currently documented MISG development scope, not an official release-readiness score. Percentages are based on implemented code and recorded device checks. Features that compile but have not been tested on a physical device are not counted as fully verified. The estimate will change as the scope and test results change.
+> **Progress reviewed: December 9, 2026.** This is a weighted engineering estimate for the currently documented MISG development scope, not an official release-readiness score. Recent source fixes improve reliability, but they do not automatically increase the overall percentage: the launcher still needs a new IPA build and physical iPad regression testing. Features that compile or are committed but have not been verified on-device are not counted as fully complete.
 
 <details>
 <summary>📊 Progress by system</summary>
@@ -47,16 +47,16 @@ This split allows catalog metadata and package links to change without rebuildin
 |---|---:|---:|---|
 | MISG interface and navigation | 90% | 10% | Main redesign implemented; final layout and accessibility checks remain |
 | Versions, profiles, and accounts | 85% | 15% | Search, profile-specific settings, account handling; broader regression testing remains |
-| Java runtime and Minecraft launching | 75% | 25% | Core launch path and runtime setup exist; newer-version compatibility gaps remain |
+| Java runtime and Minecraft launching | 78% | 22% | Runtime catalog and installer flow have received fixes, including manual installer presentation; post-fix IPA and device verification remain |
 | Renderer integration and frame pacing | 60% | 40% | OpenGL/Vulkan paths and VSync controls; renderer-specific stability and integration remain |
 | Mods, resource packs, and shaders | 75% | 25% | Browsing, installed-content management, and import paths exist; device validation remains |
 | Modpack browser and installation | 60% | 40% | Modrinth/CurseForge flows and archive handling added; loader automation and testing remain |
 | Touch, keyboard, mouse, and controller input | 80% | 20% | Custom controls and input features restored; outstanding input bugs remain |
 | File import and low-memory handling | 65% | 35% | Coordinated background copy implemented; low-memory device testing remains |
-| Compatibility and stability | 45% | 55% | Several compatibility fixes landed; known renderer and input issues remain |
+| Compatibility and stability | 48% | 52% | Recursive download-state crash fix committed; renderer, Vulkan, shader, and input issues plus regression testing remain |
 | MetalFX Frame Generation | 10% | 90% | Runtime capability probe only; no generated frames yet |
 | CI, device testing, and release readiness | 35% | 65% | Repeated build fixes and some device checks; clean build and full regression pass remain |
-| Documentation and project tracking | 65% | 35% | README and Changelog maintained; progress and release details need ongoing updates |
+| Documentation and project tracking | 70% | 30% | README sections are now collapsible and recent fixes are documented; progress and release details still need ongoing updates |
 
 The weighted estimate uses the work areas above as the current project scope. It is a planning aid, not a claim that 66% of every source file or every possible feature is complete.
 
