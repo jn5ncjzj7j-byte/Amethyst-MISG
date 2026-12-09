@@ -597,32 +597,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
     self.selectedRuntimes[@"0"] = defaultJavaHomes;
     setPrefObject(@"java.java_homes", self.selectedRuntimes);
 
-    NSString *internalPath = [NSString stringWithFormat:@"%@/java_runtimes", NSBundle.mainBundle.bundlePath];
-    NSString *externalPath = [NSString stringWithFormat:@"%s/java_runtimes", getenv("AME_HOME")];
-    [self listJREInPath:internalPath markInternal:YES];
-    [self listJREInPath:externalPath markInternal:NO];
-
-    BOOL addedDefaultRuntimeSelection = NO;
-    for (NSNumber *runtimeMajor in self.sortedJavaVersions) {
-        if (runtimeMajor.integerValue == DEFAULT_JRE || runtimeMajor.integerValue == INVALID_JRE) continue;
-        NSString *majorKey = runtimeMajor.stringValue;
-        id currentSelection = self.selectedRuntimes[majorKey];
-        if ([currentSelection isKindOfClass:NSString.class] && [currentSelection length] > 0) continue;
-        NSArray<NSString *> *availableRuntimes = self.javaRuntimes[runtimeMajor];
-        if (availableRuntimes.count == 0) continue;
-        NSString *selectedRuntime = availableRuntimes.firstObject;
-        for (NSString *candidate in availableRuntimes) {
-            if ([objc_getAssociatedObject(candidate, @"internalJRE") boolValue]) {
-                selectedRuntime = @"internal";
-                break;
-            }
-        }
-        self.selectedRuntimes[majorKey] = selectedRuntime;
-        addedDefaultRuntimeSelection = YES;
-    }
-    if (addedDefaultRuntimeSelection) {
-        setPrefObject(@"java.java_homes", self.selectedRuntimes);
-    }
+    [self scanInstalledRuntimes];
 
     self.catalogRuntimes = @[];
     [self refreshRuntimeCatalog:nil];
@@ -1365,7 +1340,10 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
 }
 
 - (void)addRuntimePath:(NSString *)path markInternal:(BOOL)markInternal {
-    NSNumber *majorVer = [self majorVersionForPath:path];
+    [self addRuntimePath:path majorVersion:[self majorVersionForPath:path] markInternal:markInternal];
+}
+
+- (void)addRuntimePath:(NSString *)path majorVersion:(NSNumber *)majorVer markInternal:(BOOL)markInternal {
     if (!self.javaRuntimes[majorVer]) {
         self.javaRuntimes[majorVer] = [NSMutableArray new];
         [self.sortedJavaVersions addObject:majorVer];
@@ -1400,17 +1378,75 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
     setPrefObject(@"java.java_homes", self.selectedRuntimes);
 }
 
-- (void)listJREInPath:(NSString *)path markInternal:(BOOL)markInternal {
-    NSFileManager *fm = NSFileManager.defaultManager;
-    NSArray *files = [fm contentsOfDirectoryAtPath:path error:nil];
-    BOOL isDir;
-    for (NSString *file in files) {
-        NSString *rtPath = [path stringByAppendingPathComponent:file];
-        [fm fileExistsAtPath:rtPath isDirectory:&isDir];
-        if (isDir) {
-            [self addRuntimePath:rtPath markInternal:markInternal];
+- (void)scanInstalledRuntimes {
+    NSString *internalPath = [NSString stringWithFormat:@"%@/java_runtimes", NSBundle.mainBundle.bundlePath];
+    NSString *externalPath = [NSString stringWithFormat:@"%s/java_runtimes", getenv("AME_HOME")];
+    dispatch_group_t group = dispatch_group_create();
+    dispatch_queue_t queue = dispatch_get_global_queue(QOS_CLASS_UTILITY, 0);
+    __block NSArray<NSDictionary *> *internalRuntimes = @[];
+    __block NSArray<NSDictionary *> *externalRuntimes = @[];
+
+    void (^scanPath)(NSString *, BOOL, void (^)(NSArray<NSDictionary *> *)) = ^(NSString *directory, BOOL internal, void (^completion)(NSArray<NSDictionary *> *)) {
+        NSMutableArray<NSDictionary *> *found = [NSMutableArray new];
+        NSArray<NSString *> *files = [NSFileManager.defaultManager contentsOfDirectoryAtPath:directory error:nil] ?: @[];
+        for (NSString *file in files) {
+            NSString *runtimePath = [directory stringByAppendingPathComponent:file];
+            BOOL isDirectory = NO;
+            if (![NSFileManager.defaultManager fileExistsAtPath:runtimePath isDirectory:&isDirectory] || !isDirectory) continue;
+            NSDictionary *info = [LauncherPrefManageJREViewController parseRuntimeInfo:runtimePath];
+            NSString *version = info[@"JAVA_VERSION"];
+            NSInteger major = 0;
+            if ([version isKindOfClass:NSString.class] && version.length) {
+                major = [version hasPrefix:@"1.8.0"] ? 8 : [version componentsSeparatedByString:@"."].firstObject.integerValue;
+            }
+            NSNumber *majorVersion = major >= 8 ? @(major) : @(INVALID_JRE);
+            [found addObject:@{@"path": runtimePath, @"major": majorVersion, @"internal": @(internal)}];
         }
-    }
+        completion(found.copy);
+    };
+
+    dispatch_group_async(group, queue, ^{
+        scanPath(internalPath, YES, ^(NSArray<NSDictionary *> *runtimes) {
+            internalRuntimes = runtimes;
+        });
+    });
+    dispatch_group_async(group, queue, ^{
+        scanPath(externalPath, NO, ^(NSArray<NSDictionary *> *runtimes) {
+            externalRuntimes = runtimes;
+        });
+    });
+
+    dispatch_group_notify(group, dispatch_get_main_queue(), ^{
+        for (NSDictionary *runtime in internalRuntimes) {
+            [self addRuntimePath:runtime[@"path"] majorVersion:runtime[@"major"] markInternal:YES];
+        }
+        for (NSDictionary *runtime in externalRuntimes) {
+            [self addRuntimePath:runtime[@"path"] majorVersion:runtime[@"major"] markInternal:NO];
+        }
+
+        BOOL addedDefaultRuntimeSelection = NO;
+        for (NSNumber *runtimeMajor in self.sortedJavaVersions) {
+            if (runtimeMajor.integerValue == DEFAULT_JRE || runtimeMajor.integerValue == INVALID_JRE) continue;
+            NSString *majorKey = runtimeMajor.stringValue;
+            id currentSelection = self.selectedRuntimes[majorKey];
+            if ([currentSelection isKindOfClass:NSString.class] && [currentSelection length] > 0) continue;
+            NSArray<NSString *> *availableRuntimes = self.javaRuntimes[runtimeMajor];
+            if (availableRuntimes.count == 0) continue;
+            NSString *selectedRuntime = availableRuntimes.firstObject;
+            for (NSString *candidate in availableRuntimes) {
+                if ([objc_getAssociatedObject(candidate, @"internalJRE") boolValue]) {
+                    selectedRuntime = @"internal";
+                    break;
+                }
+            }
+            self.selectedRuntimes[majorKey] = selectedRuntime;
+            addedDefaultRuntimeSelection = YES;
+        }
+        if (addedDefaultRuntimeSelection) {
+            setPrefObject(@"java.java_homes", self.selectedRuntimes);
+        }
+        [self.tableView reloadData];
+    });
 }
 
 #pragma mark Extract tar.xz
