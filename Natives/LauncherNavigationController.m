@@ -524,7 +524,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 }
 
 - (void)setGameVersionDownloadInProgress:(BOOL)downloading {
-    self.gameVersionDownloadInProgress = downloading;
+    _gameVersionDownloadInProgress = downloading;
     self.versionTextField.hidden = NO;
     self.versionTextField.enabled = YES;
     self.versionTextField.userInteractionEnabled = YES;
