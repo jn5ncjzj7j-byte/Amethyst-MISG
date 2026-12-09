@@ -14,6 +14,13 @@ Forge and NeoForge version lists are cached locally after a successful metadata 
   <img alt="License" src="https://img.shields.io/github/license/jn5ncjzj7j-byte/Amethyst-MISG?style=flat">
 </div>
 
+## Latest crash fix — December 9, 2026
+
+- Fixed the recursive `gameVersionDownloadInProgress` setter that caused a main-thread stack overflow when the launcher updated its game-download state. The setter now writes directly to its backing instance variable instead of calling itself again.
+- The supplied crash report showed 5,787 recursive calls to `-[LauncherNavigationController setGameVersionDownloadInProgress:]`, confirming this failure path.
+- Source fix committed as `13195216a00ca13a97bb4f92f921d2f542ac5cc1` on `nexa/migrate-launcher-redesign-fixes`.
+- This documents the source fix only; a new IPA still needs to be built and tested on the iPad before the fix can be considered device-verified.
+
 ## Split resource architecture
 
 MISG is moving toward a two-repository layout:
