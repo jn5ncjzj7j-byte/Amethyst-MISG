@@ -1572,7 +1572,7 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
                 NSString *rootPrefix = [rootPath stringByAppendingString:@"/"];
                 NSString *absPath = [[rootPath stringByAppendingPathComponent:relativePath] stringByStandardizingPath];
                 BOOL isInsideRuntime = [absPath isEqualToString:rootPath] || [absPath hasPrefix:rootPrefix];
-                if (!relativePath.length || !isInsideRuntime) {
+                if ((!relativePath.length && currFileHeader.typeflag != '5') || !isInsideRuntime) {
                     msg = @"The runtime archive contains an invalid file path.";
                     goto cleanup;
                 }
