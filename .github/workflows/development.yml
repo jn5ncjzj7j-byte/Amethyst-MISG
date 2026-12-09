@@ -35,7 +35,7 @@ env:
   HOMEBREW_NO_INSTALL_CLEANUP: 1
   HOMEBREW_NO_ANALYTICS: 1
   SLIMMED: 0
-  CCACHE_DIR: ${{ runner.temp }}/ccache
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 5G
   CCACHE_COMPILERCHECK: content
   CCACHE_BASEDIR: ${{ github.workspace }}
@@ -55,7 +55,7 @@ jobs:
       - name: Restore compiler cache
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/ccache
+          path: ${{ github.workspace }}/.ccache
           key: amethyst-ccache-${{ runner.os }}-macos15-${{ github.run_id }}
           restore-keys: |
             amethyst-ccache-${{ runner.os }}-macos15-
