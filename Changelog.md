@@ -1,3 +1,11 @@
+## Automatic Java runtime setup and Play availability (December 9, 2026)
+- Automatically check the MISG-Resources catalog at startup and whenever the app returns to the foreground; install missing or incomplete runtimes without asking the user to open Manage Runtimes.
+- Validate existing runtime folders before treating them as installed, and replace incomplete or invalid folders with a fresh verified download.
+- Keep Play grey and disabled until the selected profile's required Java major version or a newer compatible runtime is installed.
+- During runtime downloads, hide the version/profile selector and show the Java download status in its place, with progress displayed in the Play control.
+- Keep Play disabled during downloads and refresh its availability after each runtime installation finishes.
+- Preserve archive size, SHA-256, Java version, Darwin, and ARM64 validation.
+
 ## Java 8 external runtime candidate (December 9, 2026)
 - Removed the legacy Java 8 runtime download and copy step from the app build; Java 8 is now installed from the MISG-Resources pre-release catalog.
 - Kept Java 8 as the compatibility runtime for Minecraft 1.16.5 and older.
