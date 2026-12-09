@@ -1,20 +1,25 @@
-## Recent fixes and improvements
-
-The following fixes and improvements have been made in this repository:
-
-- **Minecraft 26.3+ skin profiles:** Updated skin-profile networking so 26.3 and newer versions bypass the Cosmetica DNS injector. Older Minecraft versions keep the existing Cosmetica behavior.
-- **Fabric and mod-loader libraries:** Fixed inherited library replacement and merging so Fabric, Quilt, Forge, and derived profiles retain the required loader dependencies when the Minecraft runtime classpath is assembled.
-- **Minecraft startup audio dependency:** Added Mojang's missing `text2speech` library to the runtime classpath to prevent the related missing-class startup failure.
-- **Modrinth mod installation:** Fixed first-open profile filter initialization and allowed mod downloads to continue when optional installed-version inspection fails.
-- **Installed mods and update checks:** Avoided unnecessary remote version lookups for unrelated local JAR files and made update checks manual instead of running automatically when opening the installed-mods page.
-- **Local content importing:** Added an import action for local `.jar` mods and `.zip` resource packs and shader packs, targeting the selected profile's content folders. This change is awaiting build and on-device verification.
-- **iPad interface and Thai localization:** Improved iPad interface-idiom detection and updated Thai localization.
-
-# Angel Aura Amethyst (iOS)
-[![Development build](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml/badge.svg?branch=main)](https://github.com/jn5ncjzj7j-byte/Amethyst-Nexa/actions/workflows/development.yml)
+# MISG LAUNCHER
+[![Development build](https://github.com/jn5ncjzj7j-byte/Amethyst-MISG/actions/workflows/development.yml/badge.svg?branch=main)](https://github.com/jn5ncjzj7j-byte/Amethyst-MISG/actions/workflows/development.yml)
 [![Crowdin](https://badges.crowdin.net/angelauramc/localized.svg)](https://crowdin.com/project/angelauramc)
 [![Discord](https://img.shields.io/discord/724163890803638273.svg?label=&logo=discord&logoColor=ffffff&color=7389D8&labelColor=6A7EC2)](https://discord.gg/5ptqkyZxEy)
 
+
+## Recent development updates
+
+The following work is being tracked on the [MISG development branch](https://github.com/jn5ncjzj7j-byte/Amethyst-MISG/tree/nexa/migrate-launcher-redesign-fixes). These notes describe development progress and do not mean every change has been merged into `main` or verified on a physical iPad.
+
+- **Java runtime management:** Expanded the MISG-Resources catalog workflow for Java 8, 17, 21, and 25, including automatic missing-runtime checks, archive size and SHA-256 validation, and Darwin/ARM64 runtime validation.
+- **Java installation experience:** Added a dedicated full-screen Java requirement/download page with per-runtime progress, queue status, and automatic selection of a compatible runtime after installation.
+- **Game-version downloads:** Kept profile selection available while Vanilla and mod-loader versions download in the background, with progress that can be reopened without cancelling the task.
+- **Modpack imports:** Improved Modrinth archive handling for nested `modrinth.index.json`, override folders, download mirrors, checksum validation, and safer file extraction.
+- **Mod downloads and version lists:** Added fallback handling for incomplete Modrinth file entries and local caching for Forge/NeoForge version metadata.
+- **Installer Java selection:** Set Java 21 as the default for executing installer JARs, while keeping Minecraft runtime compatibility choices separate.
+- **Launch-state crash fix:** Fixed a recursive game-download state setter that could overflow the call stack when the launch/download state changed. This code fix has not yet been verified on a device.
+- **App icon packaging:** Updated the build process to regenerate app icons from the current asset catalog and check the packaged icon files.
+
+### Build and verification status
+
+GitHub Actions workflows are currently disabled. Automatic builds and CI checks will not run until the workflows are re-enabled or a build is started manually. The development changes listed above should be treated as unverified until a successful build and the relevant iPad tests are completed.
 
 
 ## Introduction
