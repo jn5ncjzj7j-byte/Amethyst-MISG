@@ -780,8 +780,12 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
             NSInteger installedMajor = [self majorVersionForFullVersion:installedVersion ?: @""].integerValue;
             if (runtimeInfo[@"Error"] || !installedVersion.length) {
                 message = runtimeInfo[@"Error"] ?: @"The runtime archive does not contain a valid release file.";
+            } else if (![runtimeInfo[@"OS_NAME"] isEqualToString:@"Darwin"] || ![runtimeInfo[@"OS_ARCH"] isEqualToString:@"aarch64"]) {
+                message = [NSString stringWithFormat:@"The runtime is not compatible with iOS ARM64 (OS: %@, architecture: %@).", runtimeInfo[@"OS_NAME"] ?: @"unknown", runtimeInfo[@"OS_ARCH"] ?: @"unknown"];
             } else if (installedMajor != [runtime[@"java_version"] integerValue]) {
                 message = [NSString stringWithFormat:@"The archive contains Java %@, but the catalog declares Java %@.", installedVersion, runtime[@"java_version"]];
+            } else {
+                [self addRuntimePath:runtimeDirectory markInternal:NO];
             }
         }
         [task.progress removeObserver:requirements forKeyPath:@"fractionCompleted"];
@@ -805,6 +809,9 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
             }
             if (!message) {
                 self.selectedRuntimes[@([runtime[@"java_version"] integerValue]).stringValue] = identifier;
+                [self addRuntimePath:runtimeDirectory markInternal:NO];
+                runtimeVersion = @([runtime[@"java_version"] integerValue]);
+                runtimeIndex = [self.javaRuntimes[runtimeVersion] indexOfObject:identifier];
             }
 
             if (runtimeVersion && runtimeIndex != NSNotFound) {
