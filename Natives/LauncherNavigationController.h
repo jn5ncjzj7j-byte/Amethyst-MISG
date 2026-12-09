@@ -14,5 +14,6 @@ NSMutableArray<NSDictionary *> *localVersionList, *remoteVersionList;
 - (void)selectProfileNamed:(NSString *)name;
 - (void)launchSelectedVersionFromHome:(UIButton *)sender;
 - (void)setInteractionEnabled:(BOOL)enable forDownloading:(BOOL)downloading;
+- (void)refreshPlayButtonState;
 
 @end
