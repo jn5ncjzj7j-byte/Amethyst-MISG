@@ -437,6 +437,14 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 
 - (void)refreshPlayButtonState {
     if (!self.buttonInstall || self.runtimeDownloadInProgress) return;
+    if (self.gameVersionDownloadInProgress) {
+        [self.buttonInstall setTitle:@"Downloading" forState:UIControlStateNormal];
+        self.buttonInstall.enabled = YES;
+        self.buttonInstall.userInteractionEnabled = YES;
+        self.buttonInstall.alpha = 1.0;
+        self.buttonInstall.tintColor = UIColor.whiteColor;
+        return;
+    }
     NSInteger requiredJava = [self requiredJavaVersionForSelectedProfile];
     BOOL ready = requiredJava >= 8 && [LauncherPrefManageJREViewController hasInstalledRuntimeForJavaVersion:requiredJava];
     UIColor *activeColor = [UIColor colorWithRed:117.0/255.0 green:49.0/255.0 blue:232.0/255.0 alpha:1.0];
