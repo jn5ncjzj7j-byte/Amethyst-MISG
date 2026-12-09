@@ -394,6 +394,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
                     }
                     if (nextIndex == runtimes.count && activeCount == 0 && !finished) {
                         finished = YES;
+                        pump = nil;
                         self.prefetchingRuntimes = NO;
                         NEXAJavaRequirementViewController *screen = NEXAActiveJavaRequirementScreen;
                         if (screen.presentingViewController) {
@@ -681,6 +682,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
                     [self.tableView reloadData];
                     if (nextIndex == runtimes.count && activeCount == 0 && !finished) {
                         finished = YES;
+                        pump = nil;
                         NSString *message = [NSString stringWithFormat:@"Installed: %lu\nFailed: %lu\n\nOpen Manage Java Runtimes to review the installed versions.", (unsigned long)completedSuccesses, (unsigned long)completedFailures];
                         void (^presentSummary)(void) = ^{
                             if (self.viewIfLoaded.window) {
