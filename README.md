@@ -21,7 +21,8 @@
 Forge and NeoForge version lists are cached locally after a successful metadata load. On later opens, the cached list appears immediately while the launcher checks for updates in the background. NeoForge's current metadata list is displayed before its older compatibility metadata is fetched; older entries are merged in when available.
 
 </details>
-## Split resource architecture
+<details>
+<summary>📦 Split resource architecture</summary>
 
 MISG is moving toward a two-repository layout:
 
@@ -32,6 +33,7 @@ Java 8, Java 17, Java 21, and Java 25 are downloaded through the MISG-Resources 
 
 This split allows catalog metadata and package links to change without rebuilding the app. Native launcher changes still require a new app build. Downloading a package does not make an arbitrary desktop Java distribution compatible with iOS; each package must be validated for the target iOS execution and signing environment.
 
+</details>
 ## Project Progress — MISG Development
 
 > **Estimated project completion: 66% · Estimated remaining work: 34%**
