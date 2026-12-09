@@ -1566,7 +1566,16 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
                     // EOF
                     break;
                 }
-                NSString *absPath = [NSString stringWithFormat:@"%@/%s", outPath, currFileHeader.name];
+                NSString *relativePath = [NSString stringWithUTF8String:currFileHeader.name] ?: @"";
+                while ([relativePath hasPrefix:@"./"]) relativePath = [relativePath substringFromIndex:2];
+                NSString *rootPath = outPath.stringByStandardizingPath;
+                NSString *rootPrefix = [rootPath stringByAppendingString:@"/"];
+                NSString *absPath = [[rootPath stringByAppendingPathComponent:relativePath] stringByStandardizingPath];
+                BOOL isInsideRuntime = [absPath isEqualToString:rootPath] || [absPath hasPrefix:rootPrefix];
+                if (!relativePath.length || !isInsideRuntime) {
+                    msg = @"The runtime archive contains an invalid file path.";
+                    goto cleanup;
+                }
                 NSError *error = nil;
                 switch (currFileHeader.typeflag) {
                     case '0':
@@ -1579,12 +1588,36 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
                             fileCallback(currFileName);
                         });
 
+                        NSString *parentPath = absPath.stringByDeletingLastPathComponent;
+                        [NSFileManager.defaultManager createDirectoryAtPath:parentPath withIntermediateDirectories:YES attributes:nil error:&error];
+                        if (error) {
+                            msg = [NSString stringWithFormat:@"%@: %@", relativePath, error.localizedDescription];
+                            goto cleanup;
+                        }
                         currFileOut = [NSOutputStream outputStreamToFileAtPath:absPath append:NO];
                         [currFileOut open];
+                        if (currFileOut.streamError) {
+                            msg = [NSString stringWithFormat:@"%@: %@", relativePath, currFileOut.streamError.localizedDescription];
+                            goto cleanup;
+                        }
                     } break;
-                    case '2': { // Symlink
-                        symlink(currFileHeader.linkname, currFileHeader.name);
-                        //NSLog(@"%s -> %s", currFileHeader.name, currFileHeader.linkname);
+                    case '2': {
+                        NSString *linkName = [NSString stringWithUTF8String:currFileHeader.linkname] ?: @"";
+                        if (!linkName.length || linkName.isAbsolutePath) {
+                            msg = @"The runtime archive contains an invalid symbolic link.";
+                            goto cleanup;
+                        }
+                        NSString *targetPath = [[[absPath stringByDeletingLastPathComponent] stringByAppendingPathComponent:linkName] stringByStandardizingPath];
+                        if (![targetPath isEqualToString:rootPath] && ![targetPath hasPrefix:rootPrefix]) {
+                            msg = @"The runtime archive contains a symbolic link outside its directory.";
+                            goto cleanup;
+                        }
+                        NSString *parentPath = absPath.stringByDeletingLastPathComponent;
+                        [NSFileManager.defaultManager createDirectoryAtPath:parentPath withIntermediateDirectories:YES attributes:nil error:&error];
+                        if (error || symlink(linkName.fileSystemRepresentation, absPath.fileSystemRepresentation) != 0) {
+                            msg = [NSString stringWithFormat:@"%@: unable to create symbolic link", relativePath];
+                            goto cleanup;
+                        }
                     } break;
                     case '5': { // Folder
                         [NSFileManager.defaultManager createDirectoryAtPath:absPath withIntermediateDirectories:YES attributes:nil error:&error];
@@ -1594,8 +1627,8 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
                         }
                     } break;
                     default: // Ignore everything else
-                        if (currFileHeader.typeflag < '0' && currFileHeader.typeflag > '7'
-                        && (currFileHeader.typeflag != 'x' && currFileHeader.typeflag != 'g')) {
+                        if ((currFileHeader.typeflag < '0' || currFileHeader.typeflag > '7')
+                        && currFileHeader.typeflag != 'x' && currFileHeader.typeflag != 'g') {
                             msg = [NSString stringWithFormat:@"Invalid typeflag %c", currFileHeader.typeflag];
                             goto cleanup;
                         }
