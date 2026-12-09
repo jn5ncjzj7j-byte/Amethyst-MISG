@@ -173,10 +173,14 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary<NSKeyValueChangeKey,id> *)change context:(void *)context {
     if ([keyPath isEqualToString:@"fractionCompleted"] && [object isKindOfClass:NSProgress.class]) {
         NSProgress *progress = object;
-        long long received = (long long)(progress.fractionCompleted * [self runtimeSizeForIdentifier:self.observedRuntimeID]);
+        NSString *identifier = self.observedRuntimeID;
+        unsigned long long totalBytes = [self runtimeSizeForIdentifier:identifier];
+        long long received = (long long)(progress.fractionCompleted * totalBytes);
         NSString *current = [NSByteCountFormatter stringFromByteCount:received countStyle:NSByteCountFormatterCountStyleMemory];
-        NSString *total = [NSByteCountFormatter stringFromByteCount:[self runtimeSizeForIdentifier:self.observedRuntimeID] countStyle:NSByteCountFormatterCountStyleMemory];
-        [self updateRuntime:self.observedRuntimeID status:@"Downloading…" progress:[NSString stringWithFormat:@"%@/%@", current, total]];
+        NSString *total = [NSByteCountFormatter stringFromByteCount:totalBytes countStyle:NSByteCountFormatterCountStyleMemory];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self updateRuntime:identifier status:@"Downloading…" progress:[NSString stringWithFormat:@"%@/%@", current, total]];
+        });
         return;
     }
     [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
