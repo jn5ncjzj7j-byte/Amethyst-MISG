@@ -506,9 +506,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         return;
     }
     NSString *destination = [NSString stringWithFormat:@"%s/imports/%@.jar", home, NSUUID.UUID.UUIDString];
-    [self setInteractionEnabled:NO forDownloading:YES];
     NEXACopyImportedFile(url, destination, ^(NSURL *copiedURL, NSError *error) {
-        [self setInteractionEnabled:YES forDownloading:YES];
         if (error || !copiedURL) {
             showDialog(localize(@"Error", nil), error.localizedDescription ?: @"Could not import the selected mod.");
             return;
