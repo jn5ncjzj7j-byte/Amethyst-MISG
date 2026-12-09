@@ -59,7 +59,6 @@ static WFWorkflowProgressView* currentProgressView;
 @property(nonatomic) UILabel *detailLabel;
 @property(nonatomic) NSMutableDictionary<NSString *, NSString *> *statuses;
 @property(nonatomic) NSMutableDictionary<NSString *, NSString *> *progressValues;
-@property(nonatomic) NSString *observedRuntimeID;
 - (instancetype)initWithRuntimes:(NSArray<NSDictionary *> *)runtimes activeRuntimeID:(NSString *)identifier;
 - (void)setActiveRuntimeID:(NSString *)identifier;
 - (void)updateRuntime:(NSString *)identifier status:(NSString *)status progress:(NSString *)progress;
@@ -160,6 +159,12 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
 
 - (void)updateRuntime:(NSString *)identifier status:(NSString *)status progress:(NSString *)progress {
     if (!identifier.length) return;
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self updateRuntime:identifier status:status progress:progress];
+        });
+        return;
+    }
     if (status) self.statuses[identifier] = status;
     if (progress) self.progressValues[identifier] = progress;
     [self.runtimeTable reloadData];
@@ -168,27 +173,6 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
         for (NSDictionary *item in self.runtimes) if ([item[@"id"] isEqualToString:identifier]) { runtime = item; break; }
         self.detailLabel.text = [NSString stringWithFormat:@"Downloading Java %@\n\n%@\n%@", runtime[@"java_version"] ?: @"", status ?: @"Downloading", progress ?: @""];
     }
-}
-
-- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary<NSKeyValueChangeKey,id> *)change context:(void *)context {
-    if ([keyPath isEqualToString:@"fractionCompleted"] && [object isKindOfClass:NSProgress.class]) {
-        NSProgress *progress = object;
-        NSString *identifier = self.observedRuntimeID;
-        unsigned long long totalBytes = [self runtimeSizeForIdentifier:identifier];
-        long long received = (long long)(progress.fractionCompleted * totalBytes);
-        NSString *current = [NSByteCountFormatter stringFromByteCount:received countStyle:NSByteCountFormatterCountStyleMemory];
-        NSString *total = [NSByteCountFormatter stringFromByteCount:totalBytes countStyle:NSByteCountFormatterCountStyleMemory];
-        dispatch_async(dispatch_get_main_queue(), ^{
-            [self updateRuntime:identifier status:@"Downloading…" progress:[NSString stringWithFormat:@"%@/%@", current, total]];
-        });
-        return;
-    }
-    [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
-}
-
-- (unsigned long long)runtimeSizeForIdentifier:(NSString *)identifier {
-    for (NSDictionary *runtime in self.runtimes) if ([runtime[@"id"] isEqualToString:identifier]) return [runtime[@"size_bytes"] unsignedLongLongValue];
-    return 0;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
@@ -210,7 +194,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
     cell.textLabel.text = [NSString stringWithFormat:@"Downloading Java %@", runtime[@"java_version"]];
     cell.detailTextLabel.text = self.progressValues[identifier] ?: @"";
     cell.accessoryView = nil;
-    if ([status isEqualToString:@"Downloading…"] || [status isEqualToString:@"Downloading"]) {
+    if ([status hasPrefix:@"Downloading"] || [status hasPrefix:@"Installing"] || [status hasPrefix:@"Retrying"]) {
         UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
         spinner.color = UIColor.whiteColor;
         [spinner startAnimating];
@@ -224,6 +208,33 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
     }
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
     return cell;
+}
+
+@end
+
+@interface NEXAJavaDownloadProgressObserver : NSObject
+@property(nonatomic, weak) NEXAJavaRequirementViewController *screen;
+@property(nonatomic, copy) NSString *runtimeID;
+@property(nonatomic) unsigned long long totalBytes;
+@end
+
+@implementation NEXAJavaDownloadProgressObserver
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary<NSKeyValueChangeKey,id> *)change context:(void *)context {
+    if (![keyPath isEqualToString:@"fractionCompleted"] || ![object isKindOfClass:NSProgress.class]) {
+        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+        return;
+    }
+    NSString *identifier = self.runtimeID;
+    NEXAJavaRequirementViewController *screen = self.screen;
+    if (!identifier.length || !screen) return;
+    NSProgress *progress = object;
+    long long received = (long long)(progress.fractionCompleted * self.totalBytes);
+    NSString *current = [NSByteCountFormatter stringFromByteCount:received countStyle:NSByteCountFormatterCountStyleMemory];
+    NSString *total = [NSByteCountFormatter stringFromByteCount:self.totalBytes countStyle:NSByteCountFormatterCountStyleMemory];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [screen updateRuntime:identifier status:@"Downloading…" progress:[NSString stringWithFormat:@"%@/%@", current, total]];
+    });
 }
 
 @end
@@ -359,28 +370,48 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
 }
 
 - (void)installMissingCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index {
-    if (index >= runtimes.count) {
-        self.prefetchingRuntimes = NO;
-        NEXAJavaRequirementViewController *screen = NEXAActiveJavaRequirementScreen;
-        if (screen.presentingViewController) {
-            [screen dismissViewControllerAnimated:YES completion:^{
-                NEXAActiveJavaRequirementScreen = nil;
+    if (index != 0) return;
+    __block NSUInteger nextIndex = 0;
+    __block NSUInteger activeCount = 0;
+    __block NSUInteger successes = 0;
+    __block NSUInteger failures = 0;
+    __block BOOL finished = NO;
+    __block void (^pump)(void);
+    pump = ^{
+        while (activeCount < 3 && nextIndex < runtimes.count) {
+            NSDictionary *runtime = runtimes[nextIndex++];
+            activeCount++;
+            [self downloadCatalogRuntime:runtime completion:^(BOOL success) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    activeCount--;
+                    if (success) {
+                        successes++;
+                        self.selectedRuntimes[@([runtime[@"java_version"] integerValue]).stringValue] = runtime[@"id"];
+                        setPrefObject(@"java.java_homes", self.selectedRuntimes);
+                    } else {
+                        failures++;
+                        NSLog(@"[JavaRuntime] Automatic installation failed for Java %@ (%@)", runtime[@"java_version"], runtime[@"id"]);
+                    }
+                    if (nextIndex == runtimes.count && activeCount == 0 && !finished) {
+                        finished = YES;
+                        self.prefetchingRuntimes = NO;
+                        NEXAJavaRequirementViewController *screen = NEXAActiveJavaRequirementScreen;
+                        if (screen.presentingViewController) {
+                            [screen dismissViewControllerAnimated:YES completion:^{
+                                NEXAActiveJavaRequirementScreen = nil;
+                            }];
+                        } else {
+                            NEXAActiveJavaRequirementScreen = nil;
+                        }
+                        NSLog(@"[JavaRuntime] Automatic runtime sync finished. Installed: %lu, failed: %lu", (unsigned long)successes, (unsigned long)failures);
+                    } else {
+                        pump();
+                    }
+                });
             }];
-        } else {
-            NEXAActiveJavaRequirementScreen = nil;
         }
-        return;
-    }
-    NSDictionary *runtime = runtimes[index];
-    [self downloadCatalogRuntime:runtime completion:^(BOOL success) {
-        if (success) {
-            self.selectedRuntimes[@([runtime[@"java_version"] integerValue]).stringValue] = runtime[@"id"];
-            setPrefObject(@"java.java_homes", self.selectedRuntimes);
-        } else {
-            NSLog(@"[JavaRuntime] Automatic installation failed for Java %@ (%@)", runtime[@"java_version"], runtime[@"id"]);
-        }
-        [self installMissingCatalogRuntimes:runtimes index:index + 1];
-    }];
+    };
+    pump();
 }
 
 + (LauncherPrefManageJREViewController *)currentInstance {
@@ -628,25 +659,45 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
 }
 
 - (void)installCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index successes:(NSUInteger)successes failures:(NSUInteger)failures {
-    if (index >= runtimes.count) {
-        NSString *message = [NSString stringWithFormat:@"Installed: %lu\nFailed: %lu\n\nOpen Manage Java Runtimes to review the installed versions.", (unsigned long)successes, (unsigned long)failures];
-        if (self.viewIfLoaded.window) {
-            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Sync Finished" message:message preferredStyle:UIAlertControllerStyleAlert];
-            [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
-            [self presentViewController:alert animated:YES completion:nil];
-        } else {
-            NSLog(@"[JavaRuntime] %@", message);
+    __block NSUInteger nextIndex = index;
+    __block NSUInteger activeCount = 0;
+    __block NSUInteger completedSuccesses = successes;
+    __block NSUInteger completedFailures = failures;
+    __block BOOL finished = NO;
+    __block void (^pump)(void);
+    pump = ^{
+        while (activeCount < 3 && nextIndex < runtimes.count) {
+            NSDictionary *runtime = runtimes[nextIndex++];
+            activeCount++;
+            NEXAJavaRequirementViewController *screen = NEXAActiveJavaRequirementScreen;
+            [screen updateRuntime:runtime[@"id"] status:@"Queued" progress:@"Waiting for a download slot"];
+            [self downloadCatalogRuntime:runtime completion:^(BOOL success) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    activeCount--;
+                    if (success) completedSuccesses++;
+                    else completedFailures++;
+                    LauncherNavigationController *nav = (id)self.navigationController;
+                    nav.progressText.text = [NSString stringWithFormat:@"Java runtimes: %lu/%lu finished", (unsigned long)(completedSuccesses + completedFailures), (unsigned long)runtimes.count];
+                    [self.tableView reloadData];
+                    if (nextIndex == runtimes.count && activeCount == 0 && !finished) {
+                        finished = YES;
+                        NSString *message = [NSString stringWithFormat:@"Installed: %lu\nFailed: %lu\n\nOpen Manage Java Runtimes to review the installed versions.", (unsigned long)completedSuccesses, (unsigned long)completedFailures];
+                        if (self.viewIfLoaded.window) {
+                            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Sync Finished" message:message preferredStyle:UIAlertControllerStyleAlert];
+                            [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
+                            [self presentViewController:alert animated:YES completion:nil];
+                        } else {
+                            NSLog(@"[JavaRuntime] %@", message);
+                        }
+                        [self.tableView reloadData];
+                    } else {
+                        pump();
+                    }
+                });
+            }];
         }
-        [self.tableView reloadData];
-        return;
-    }
-
-    NSDictionary *runtime = runtimes[index];
-    LauncherNavigationController *nav = (id)self.navigationController;
-    nav.progressText.text = [NSString stringWithFormat:@"Installing Java %@ (%lu of %lu)", runtime[@"java_version"], (unsigned long)(index + 1), (unsigned long)runtimes.count];
-    [self downloadCatalogRuntime:runtime completion:^(BOOL success) {
-        [self installCatalogRuntimes:runtimes index:index + 1 successes:successes + (success ? 1 : 0) failures:failures + (success ? 0 : 1)];
-    }];
+    };
+    pump();
 }
 
 - (NSString *)sha256ForFileAtPath:(NSString *)path {
@@ -707,6 +758,7 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
             major == [runtime[@"java_version"] integerValue];
         if (valid) {
             [self addRuntimePath:runtimeDirectory markInternal:NO];
+            [NEXAActiveJavaRequirementScreen updateRuntime:identifier status:@"Installed" progress:@"Ready to use"];
             NSArray *callbacks;
             @synchronized (runtimeWaiters) {
                 callbacks = [runtimeWaiters[identifier] copy];
@@ -737,121 +789,144 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
     [requirements setActiveRuntimeID:identifier];
     requirements.observedRuntimeID = identifier;
     [requirements updateRuntime:identifier status:@"Downloading…" progress:@"0 MB"];
-    NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:url completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
-        __block NSString *message = nil;
-        NSString *temporaryArchive = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.tar.xz", identifier]];
-        if (!error && [response isKindOfClass:NSHTTPURLResponse.class] && ((NSHTTPURLResponse *)response).statusCode == 200 && [response.URL.scheme.lowercaseString isEqualToString:@"https"] && location) {
-            NSError *moveError = nil;
-            [NSFileManager.defaultManager removeItemAtPath:temporaryArchive error:nil];
-            [NSFileManager.defaultManager moveItemAtURL:location toURL:[NSURL fileURLWithPath:temporaryArchive] error:&moveError];
-            if (moveError) {
-                message = moveError.localizedDescription;
+    __block void (^startAttempt)(NSUInteger);
+    startAttempt = ^(NSUInteger attempt) {
+        __block NSURLSessionDownloadTask *task = nil;
+        NEXAJavaDownloadProgressObserver *progressObserver = [NEXAJavaDownloadProgressObserver new];
+        progressObserver.screen = requirements;
+        progressObserver.runtimeID = identifier;
+        progressObserver.totalBytes = [runtime[@"size_bytes"] unsignedLongLongValue];
+        task = [[NSURLSession sharedSession] downloadTaskWithURL:url completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
+            @try {
+                [task.progress removeObserver:progressObserver forKeyPath:@"fractionCompleted"];
+            } @catch (NSException *exception) {
+            }
+            __block NSString *message = nil;
+            NSString *temporaryArchive = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.tar.xz", identifier]];
+            if (!error && [response isKindOfClass:NSHTTPURLResponse.class] && ((NSHTTPURLResponse *)response).statusCode == 200 && [response.URL.scheme.lowercaseString isEqualToString:@"https"] && location) {
+                NSError *moveError = nil;
+                [NSFileManager.defaultManager removeItemAtPath:temporaryArchive error:nil];
+                [NSFileManager.defaultManager moveItemAtURL:location toURL:[NSURL fileURLWithPath:temporaryArchive] error:&moveError];
+                if (moveError) {
+                    message = moveError.localizedDescription;
+                } else {
+                    unsigned long long actualSize = [NSFileManager.defaultManager attributesOfItemAtPath:temporaryArchive error:nil].fileSize;
+                    NSString *actualChecksum = [self sha256ForFileAtPath:temporaryArchive];
+                    if (actualSize != [runtime[@"size_bytes"] unsignedLongLongValue]) {
+                        message = @"The downloaded archive size does not match the catalog.";
+                    } else if (![actualChecksum.lowercaseString isEqualToString:[runtime[@"sha256"] lowercaseString]]) {
+                        message = @"The downloaded archive failed SHA-256 verification.";
+                    } else {
+                        NSProgress *extractProgress = [NSProgress progressWithTotalUnitCount:actualSize];
+                        NSProgress *fileProgress = [NSProgress progressWithTotalUnitCount:0];
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            [requirements updateRuntime:identifier status:@"Installing…" progress:@"Verifying and extracting runtime…"];
+                            if (nav) {
+                                nav.progressViewMain.observedProgress = extractProgress;
+                                nav.progressViewSub.observedProgress = fileProgress;
+                            }
+                        });
+                        NSString *outputPath = runtimeDirectory;
+                        message = [LauncherPrefManageJREViewController extractTarXZ:temporaryArchive to:outputPath progress:extractProgress fileProgress:fileProgress fileCallback:^(NSString *fileName) {
+                            NSString *completed = [NSByteCountFormatter stringFromByteCount:fileProgress.completedUnitCount countStyle:NSByteCountFormatterCountStyleMemory];
+                            NSString *total = [NSByteCountFormatter stringFromByteCount:fileProgress.totalUnitCount countStyle:NSByteCountFormatterCountStyleMemory];
+                            if (nav) nav.progressText.text = [NSString stringWithFormat:@"(%@ / %@) %@", completed, total, fileName];
+                        }];
+                    }
+                }
             } else {
-                unsigned long long actualSize = [NSFileManager.defaultManager attributesOfItemAtPath:temporaryArchive error:nil].fileSize;
-                NSString *actualChecksum = [self sha256ForFileAtPath:temporaryArchive];
-                if (actualSize != [runtime[@"size_bytes"] unsignedLongLongValue]) {
-                    message = @"The downloaded archive size does not match the catalog.";
-                } else if (![actualChecksum.lowercaseString isEqualToString:[runtime[@"sha256"] lowercaseString]]) {
-                    message = @"The downloaded archive failed SHA-256 verification.";
-                } else {
-                    NSProgress *extractProgress = [NSProgress progressWithTotalUnitCount:actualSize];
-                    NSProgress *fileProgress = [NSProgress progressWithTotalUnitCount:0];
-                    dispatch_async(dispatch_get_main_queue(), ^{
-                        if (nav) {
-                            nav.progressViewMain.observedProgress = extractProgress;
-                            nav.progressViewSub.observedProgress = fileProgress;
-                        }
-                    });
-                    NSString *outputPath = runtimeDirectory;
-                    message = [LauncherPrefManageJREViewController extractTarXZ:temporaryArchive to:outputPath progress:extractProgress fileProgress:fileProgress fileCallback:^(NSString *fileName) {
-                        NSString *completed = [NSByteCountFormatter stringFromByteCount:fileProgress.completedUnitCount countStyle:NSByteCountFormatterCountStyleMemory];
-                        NSString *total = [NSByteCountFormatter stringFromByteCount:fileProgress.totalUnitCount countStyle:NSByteCountFormatterCountStyleMemory];
-                        if (nav) nav.progressText.text = [NSString stringWithFormat:@"(%@ / %@) %@", completed, total, fileName];
-                    }];
-                }
-            }
-        } else {
-            message = error.localizedDescription ?: @"The runtime server returned an unsuccessful response.";
-        }
-
-        [NSFileManager.defaultManager removeItemAtPath:temporaryArchive error:nil];
-        if (!message) {
-            NSDictionary *runtimeInfo = [LauncherPrefManageJREViewController parseRuntimeInfo:runtimeDirectory];
-            NSString *installedVersion = runtimeInfo[@"JAVA_VERSION"];
-            NSInteger installedMajor = [self majorVersionForFullVersion:installedVersion ?: @""].integerValue;
-            if (runtimeInfo[@"Error"] || !installedVersion.length) {
-                message = runtimeInfo[@"Error"] ?: @"The runtime archive does not contain a valid release file.";
-            } else if (![runtimeInfo[@"OS_NAME"] isEqualToString:@"Darwin"] || ![runtimeInfo[@"OS_ARCH"] isEqualToString:@"aarch64"]) {
-                message = [NSString stringWithFormat:@"The runtime is not compatible with iOS ARM64 (OS: %@, architecture: %@).", runtimeInfo[@"OS_NAME"] ?: @"unknown", runtimeInfo[@"OS_ARCH"] ?: @"unknown"];
-            } else if (installedMajor != [runtime[@"java_version"] integerValue]) {
-                message = [NSString stringWithFormat:@"The archive contains Java %@, but the catalog declares Java %@.", installedVersion, runtime[@"java_version"]];
-            }
-        }
-        [task.progress removeObserver:requirements forKeyPath:@"fractionCompleted"];
-        dispatch_async(dispatch_get_main_queue(), ^{
-            [requirements updateRuntime:identifier status:message ? @"Failed" : @"Installed" progress:nil];
-            currentProgressView = nil;
-
-            NSNumber *runtimeVersion = nil;
-            NSUInteger runtimeIndex = NSNotFound;
-            for (NSNumber *version in self.sortedJavaVersions.copy) {
-                NSUInteger index = [self.javaRuntimes[version] indexOfObject:identifier];
-                if (index != NSNotFound) {
-                    runtimeVersion = version;
-                    runtimeIndex = index;
-                    break;
-                }
+                message = error.localizedDescription ?: [NSString stringWithFormat:@"The runtime server returned an unsuccessful response (HTTP %ld).", (long)[(NSHTTPURLResponse *)response statusCode]];
             }
 
-            if (!message && !runtimeVersion) {
-                message = @"The runtime archive did not register a valid Darwin ARM64 Java runtime.";
-            }
+            [NSFileManager.defaultManager removeItemAtPath:temporaryArchive error:nil];
             if (!message) {
-                self.selectedRuntimes[@([runtime[@"java_version"] integerValue]).stringValue] = identifier;
-                [self addRuntimePath:runtimeDirectory markInternal:NO];
-                runtimeVersion = @([runtime[@"java_version"] integerValue]);
-                runtimeIndex = [self.javaRuntimes[runtimeVersion] indexOfObject:identifier];
-            }
-
-            if (runtimeVersion && runtimeIndex != NSNotFound) {
-                NSMutableArray *runtimes = self.javaRuntimes[runtimeVersion];
-                if (message) {
-                    [runtimes removeObjectAtIndex:runtimeIndex];
-                    if ([self.selectedRuntimes[runtimeVersion.stringValue] isEqualToString:identifier]) {
-                        if (runtimes.count > 0) {
-                            self.selectedRuntimes[runtimeVersion.stringValue] = runtimes.firstObject;
-                        } else {
-                            [self.selectedRuntimes removeObjectForKey:runtimeVersion.stringValue];
-                        }
-                    }
-                    if (runtimes.count == 0) {
-                        [self.javaRuntimes removeObjectForKey:runtimeVersion];
-                        [self.sortedJavaVersions removeObject:runtimeVersion];
-                    }
-                } else {
-                    objc_setAssociatedObject(runtimes[runtimeIndex], @"installing", @(NO), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                    NSString *selectedRuntime = self.selectedRuntimes[runtimeVersion.stringValue];
-                    if (![selectedRuntime isKindOfClass:NSString.class] || !selectedRuntime.length) {
-                        self.selectedRuntimes[runtimeVersion.stringValue] = identifier;
-                    }
+                NSDictionary *runtimeInfo = [LauncherPrefManageJREViewController parseRuntimeInfo:runtimeDirectory];
+                NSString *installedVersion = runtimeInfo[@"JAVA_VERSION"];
+                NSInteger installedMajor = [self majorVersionForFullVersion:installedVersion ?: @""].integerValue;
+                if (runtimeInfo[@"Error"] || !installedVersion.length) {
+                    message = runtimeInfo[@"Error"] ?: @"The runtime archive does not contain a valid release file.";
+                } else if (![runtimeInfo[@"OS_NAME"] isEqualToString:@"Darwin"] || ![runtimeInfo[@"OS_ARCH"] isEqualToString:@"aarch64"]) {
+                    message = [NSString stringWithFormat:@"The runtime is not compatible with iOS ARM64 (OS: %@, architecture: %@).", runtimeInfo[@"OS_NAME"] ?: @"unknown", runtimeInfo[@"OS_ARCH"] ?: @"unknown"];
+                } else if (installedMajor != [runtime[@"java_version"] integerValue]) {
+                    message = [NSString stringWithFormat:@"The archive contains Java %@, but the catalog declares Java %@.", installedVersion, runtime[@"java_version"]];
                 }
             }
 
-            self.installingIndexPath = nil;
-            setPrefObject(@"java.java_homes", self.selectedRuntimes);
-            if (message) [NSFileManager.defaultManager removeItemAtPath:runtimeDirectory error:nil];
-            [self.tableView reloadData];
-            NSArray *callbacks;
-            @synchronized (runtimeWaiters) {
-                callbacks = [runtimeWaiters[identifier] copy];
-                [runtimeWaiters removeObjectForKey:identifier];
+            if (message && attempt < 3) {
+                [NSFileManager.defaultManager removeItemAtPath:temporaryArchive error:nil];
+                [NSFileManager.defaultManager removeItemAtPath:runtimeDirectory error:nil];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [requirements updateRuntime:identifier status:[NSString stringWithFormat:@"Retrying (%lu/3)…", (unsigned long)(attempt + 1)] progress:message];
+                });
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(attempt * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    startAttempt(attempt + 1);
+                });
+                return;
             }
-            for (void (^callback)(BOOL) in callbacks) callback(message == nil);
-        });
-    }];
-    requirements.observedRuntimeID = identifier;
-    [task.progress addObserver:requirements forKeyPath:@"fractionCompleted" options:NSKeyValueObservingOptionInitial context:NULL];
-    [task resume];
+
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [requirements updateRuntime:identifier status:message ? @"Failed" : @"Installed" progress:message ?: @"Ready to use"];
+                NSNumber *runtimeVersion = nil;
+                NSUInteger runtimeIndex = NSNotFound;
+                for (NSNumber *version in self.sortedJavaVersions.copy) {
+                    NSUInteger index = [self.javaRuntimes[version] indexOfObject:identifier];
+                    if (index != NSNotFound) {
+                        runtimeVersion = version;
+                        runtimeIndex = index;
+                        break;
+                    }
+                }
+
+                if (!message && !runtimeVersion) {
+                    message = @"The runtime archive did not register a valid Darwin ARM64 Java runtime.";
+                }
+                if (!message) {
+                    self.selectedRuntimes[@([runtime[@"java_version"] integerValue]).stringValue] = identifier;
+                    [self addRuntimePath:runtimeDirectory markInternal:NO];
+                    runtimeVersion = @([runtime[@"java_version"] integerValue]);
+                    runtimeIndex = [self.javaRuntimes[runtimeVersion] indexOfObject:identifier];
+                }
+
+                if (runtimeVersion && runtimeIndex != NSNotFound) {
+                    NSMutableArray *installedRuntimes = self.javaRuntimes[runtimeVersion];
+                    if (message) {
+                        [installedRuntimes removeObjectAtIndex:runtimeIndex];
+                        if ([self.selectedRuntimes[runtimeVersion.stringValue] isEqualToString:identifier]) {
+                            if (installedRuntimes.count > 0) {
+                                self.selectedRuntimes[runtimeVersion.stringValue] = installedRuntimes.firstObject;
+                            } else {
+                                [self.selectedRuntimes removeObjectForKey:runtimeVersion.stringValue];
+                            }
+                        }
+                        if (installedRuntimes.count == 0) {
+                            [self.javaRuntimes removeObjectForKey:runtimeVersion];
+                            [self.sortedJavaVersions removeObject:runtimeVersion];
+                        }
+                    } else {
+                        objc_setAssociatedObject(installedRuntimes[runtimeIndex], @"installing", @(NO), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                        NSString *selectedRuntime = self.selectedRuntimes[runtimeVersion.stringValue];
+                        if (![selectedRuntime isKindOfClass:NSString.class] || !selectedRuntime.length) {
+                            self.selectedRuntimes[runtimeVersion.stringValue] = identifier;
+                        }
+                    }
+                }
+
+                setPrefObject(@"java.java_homes", self.selectedRuntimes);
+                if (message) [NSFileManager.defaultManager removeItemAtPath:runtimeDirectory error:nil];
+                [self.tableView reloadData];
+                NSArray *callbacks;
+                @synchronized (runtimeWaiters) {
+                    callbacks = [runtimeWaiters[identifier] copy];
+                    [runtimeWaiters removeObjectForKey:identifier];
+                }
+                for (void (^callback)(BOOL) in callbacks) callback(message == nil);
+                startAttempt = nil;
+            });
+        }];
+        [task.progress addObserver:progressObserver forKeyPath:@"fractionCompleted" options:NSKeyValueObservingOptionInitial context:NULL];
+        [task resume];
+    };
+    startAttempt(1);
 }
 
 
