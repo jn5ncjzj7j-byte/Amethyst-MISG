@@ -369,87 +369,91 @@ static void AmethystRefreshLauncherFont(void) {
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSURL *source = urls.firstObject;
+    if (!source) return;
+
     if (self.importingLauncherConfiguration) {
         self.importingLauncherConfiguration = NO;
-        if (!source) return;
-        NSData *backupData = [NSData dataWithContentsOfURL:source];
-        NSDictionary *backup = backupData ? [NSJSONSerialization JSONObjectWithData:backupData options:NSJSONReadingMutableContainers error:nil] : nil;
-        if (![backup isKindOfClass:NSDictionary.class] || ![backup[@"format"] isEqualToString:@"Amethyst Launcher Configuration"] || [backup[@"format_version"] integerValue] != 1) {
-            showDialog(localize(@"Error", nil), @"This is not a valid Amethyst launcher backup.");
-            return;
-        }
-        importLauncherConfigFromDictionary(backup);
-        [[NSNotificationCenter defaultCenter] postNotificationName:@"AmethystMouseCursorAppearanceDidChange" object:nil];
-        [self.tableView reloadData];
-        showDialog(localize(@"preference.title.import_launcher_config", nil), @"Launcher settings and touch-control layouts were imported.");
+        NSString *stagingPath = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"AmethystImport/%@.json", NSUUID.UUID.UUIDString]];
+        NEXACopyImportedFile(source, stagingPath, ^(NSURL *stagedURL, NSError *copyError) {
+            if (copyError || !stagedURL) {
+                showDialog(localize(@"Error", nil), copyError.localizedDescription ?: @"Could not copy the selected backup.");
+                return;
+            }
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+                NSData *backupData = [NSData dataWithContentsOfURL:stagedURL options:NSDataReadingMappedIfSafe error:nil];
+                NSDictionary *backup = backupData ? [NSJSONSerialization JSONObjectWithData:backupData options:NSJSONReadingMutableContainers error:nil] : nil;
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [NSFileManager.defaultManager removeItemAtURL:stagedURL error:nil];
+                    if (![backup isKindOfClass:NSDictionary.class] || ![backup[@"format"] isEqualToString:@"Amethyst Launcher Configuration"] || [backup[@"format_version"] integerValue] != 1) {
+                        showDialog(localize(@"Error", nil), @"This is not a valid Amethyst launcher backup.");
+                        return;
+                    }
+                    importLauncherConfigFromDictionary(backup);
+                    [[NSNotificationCenter defaultCenter] postNotificationName:@"AmethystMouseCursorAppearanceDidChange" object:nil];
+                    [self.tableView reloadData];
+                    showDialog(localize(@"preference.title.import_launcher_config", nil), @"Launcher settings and touch-control layouts were imported.");
+                });
+            });
+        });
         return;
     }
+
     if (self.importingLauncherFont) {
         self.importingLauncherFont = NO;
-        if (!source) return;
         NSString *extension = source.pathExtension.lowercaseString;
         if (![@[@"ttf", @"otf", @"ttc"] containsObject:extension]) {
             showDialog(localize(@"Error", nil), @"Choose a TTF, OTF, or TTC font file.");
             return;
         }
-        __block NSError *readError = nil;
-        __block NSData *fontData = nil;
-        BOOL accessing = [source startAccessingSecurityScopedResource];
-        NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
-        [coordinator coordinateReadingItemAtURL:source options:0 error:&readError byAccessor:^(NSURL *readURL) {
-            fontData = [NSData dataWithContentsOfURL:readURL options:NSDataReadingMappedIfSafe error:&readError];
-        }];
-        if (accessing) [source stopAccessingSecurityScopedResource];
         const char *home = getenv("AME_HOME");
-        if (!fontData.length || !home) {
-            showDialog(localize(@"Error", nil), readError.localizedDescription ?: @"Could not read the selected font file.");
+        if (!home) {
+            showDialog(localize(@"Error", nil), @"Amethyst's data directory is unavailable.");
             return;
         }
         NSString *filename = [NSString stringWithFormat:@"launcher-font-%@.%@", NSUUID.UUID.UUIDString, extension];
         NSString *destination = [NSString stringWithFormat:@"%s/%@", home, filename];
-        NSError *writeError = nil;
-        if (![fontData writeToFile:destination options:NSDataWritingAtomic error:&writeError]) {
-            showDialog(localize(@"Error", nil), writeError.localizedDescription ?: @"Could not save the font file.");
-            return;
-        }
-        NSURL *fontURL = [NSURL fileURLWithPath:destination];
-        CFErrorRef registrationError = NULL;
-        BOOL registered = CTFontManagerRegisterFontsForURL((__bridge CFURLRef)fontURL, kCTFontManagerScopeProcess, &registrationError);
-        CFArrayRef descriptors = CTFontManagerCreateFontDescriptorsFromURL((__bridge CFURLRef)fontURL);
-        NSString *fontName = nil;
-        if (descriptors) {
-            for (CFIndex index = 0; index < CFArrayGetCount(descriptors); index++) {
-                CTFontDescriptorRef descriptor = (CTFontDescriptorRef)CFArrayGetValueAtIndex(descriptors, index);
-                CFStringRef descriptorName = CTFontDescriptorCopyAttribute(descriptor, kCTFontNameAttribute);
-                if (descriptorName) {
-                    NSString *candidateName = [(__bridge NSString *)descriptorName copy];
-                    CFRelease(descriptorName);
-                    if ([UIFont fontWithName:candidateName size:16]) {
-                        fontName = candidateName;
-                        break;
+        NEXACopyImportedFile(source, destination, ^(NSURL *fontURL, NSError *copyError) {
+            if (copyError || !fontURL) {
+                showDialog(localize(@"Error", nil), copyError.localizedDescription ?: @"Could not copy the selected font.");
+                return;
+            }
+            CFErrorRef registrationError = NULL;
+            BOOL registered = CTFontManagerRegisterFontsForURL((__bridge CFURLRef)fontURL, kCTFontManagerScopeProcess, &registrationError);
+            CFArrayRef descriptors = CTFontManagerCreateFontDescriptorsFromURL((__bridge CFURLRef)fontURL);
+            NSString *fontName = nil;
+            if (descriptors) {
+                for (CFIndex index = 0; index < CFArrayGetCount(descriptors); index++) {
+                    CTFontDescriptorRef descriptor = (CTFontDescriptorRef)CFArrayGetValueAtIndex(descriptors, index);
+                    CFStringRef descriptorName = CTFontDescriptorCopyAttribute(descriptor, kCTFontNameAttribute);
+                    if (descriptorName) {
+                        NSString *candidateName = [(__bridge NSString *)descriptorName copy];
+                        CFRelease(descriptorName);
+                        if ([UIFont fontWithName:candidateName size:16]) {
+                            fontName = candidateName;
+                            break;
+                        }
                     }
                 }
+                CFRelease(descriptors);
             }
-            CFRelease(descriptors);
-        }
-        UIFont *validatedFont = fontName.length ? [UIFont fontWithName:fontName size:16] : nil;
-        if (!validatedFont) {
-            NSString *message = registrationError ? [(__bridge NSError *)registrationError localizedDescription] : @"iOS could not activate a font face from this OTF, TTF, or TTC file.";
+            UIFont *validatedFont = fontName.length ? [UIFont fontWithName:fontName size:16] : nil;
+            if (!validatedFont) {
+                NSString *message = registrationError ? [(__bridge NSError *)registrationError localizedDescription] : @"iOS could not activate a font face from this OTF, TTF, or TTC file.";
+                if (registrationError) CFRelease(registrationError);
+                if (registered) CTFontManagerUnregisterFontsForURL((__bridge CFURLRef)fontURL, kCTFontManagerScopeProcess, nil);
+                [NSFileManager.defaultManager removeItemAtURL:fontURL error:nil];
+                showDialog(localize(@"Error", nil), message);
+                return;
+            }
             if (registrationError) CFRelease(registrationError);
-            if (registered) CTFontManagerUnregisterFontsForURL((__bridge CFURLRef)fontURL, kCTFontManagerScopeProcess, nil);
-            [NSFileManager.defaultManager removeItemAtPath:destination error:nil];
-            showDialog(localize(@"Error", nil), message);
-            return;
-        }
-        if (registrationError) CFRelease(registrationError);
-        setPrefObject(@"general.launcher_font_name", fontName);
-        setPrefObject(@"general.launcher_font_path", destination);
-        AmethystRefreshLauncherFont();
-        [self.tableView reloadData];
-        showDialog(@"Launcher font imported", [NSString stringWithFormat:@"%@ is now used in the launcher.", fontName]);
+            setPrefObject(@"general.launcher_font_name", fontName);
+            setPrefObject(@"general.launcher_font_path", destination);
+            AmethystRefreshLauncherFont();
+            [self.tableView reloadData];
+            showDialog(@"Launcher font imported", [NSString stringWithFormat:@"%@ is now used in the launcher.", fontName]);
+        });
         return;
     }
-    if (!source) return;
 
     NSString *extension = source.pathExtension.lowercaseString;
     NSSet *supportedExtensions = [NSSet setWithArray:@[@"png", @"jpg", @"jpeg", @"heic", @"webp"]];
@@ -457,13 +461,25 @@ static void AmethystRefreshLauncherFont(void) {
         showDialog(localize(@"Error", nil), @"Choose a PNG, JPG, JPEG, HEIC, or WebP image.");
         return;
     }
-
-    NSData *imageData = [NSData dataWithContentsOfURL:source];
-    if (!imageData) {
-        showDialog(localize(@"Error", nil), @"Could not read the selected image.");
+    const char *home = getenv("AME_HOME");
+    if (!home) {
+        showDialog(localize(@"Error", nil), @"Amethyst's data directory is unavailable.");
         return;
     }
-    [self saveCursorImageData:imageData extension:extension];
+    NSString *destination = [NSString stringWithFormat:@"%s/custom_mouse_cursor.%@", home, extension];
+    NEXACopyImportedFile(source, destination, ^(NSURL *imageURL, NSError *copyError) {
+        if (copyError || !imageURL) {
+            showDialog(localize(@"Error", nil), copyError.localizedDescription ?: @"Could not import the selected image.");
+            return;
+        }
+        setPrefObject(@"control.mouse_cursor_image", destination);
+        setPrefObject(@"control.mouse_cursor_style", @"custom");
+        setPrefObject(@"control.mouse_cursor_shape", @"image");
+        [[NSNotificationCenter defaultCenter] postNotificationName:@"AmethystMouseCursorAppearanceDidChange" object:nil];
+        [self refreshCursorPreview];
+        showDialog(@"Cursor image imported", @"Your image will be used as the custom mouse cursor.");
+        [self.tableView reloadData];
+    });
 }
 
 - (id)init {
