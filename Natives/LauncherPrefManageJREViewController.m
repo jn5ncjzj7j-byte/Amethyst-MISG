@@ -308,7 +308,12 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
         if ([NSFileManager.defaultManager fileExistsAtPath:path]) {
             [NSFileManager.defaultManager removeItemAtPath:path error:nil];
         }
-        NEXAJavaRequirementViewController *requirements = [[NEXAJavaRequirementViewController alloc] initWithRuntimes:manager.catalogRuntimes activeRuntimeID:match[@"id"]];
+        NSMutableArray *orderedRuntimes = [manager.catalogRuntimes mutableCopy] ?: [NSMutableArray new];
+        [orderedRuntimes sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+            return [b[@"java_version"] compare:a[@"java_version"]];
+        }];
+        NEXAJavaRequirementViewController *requirements = [[NEXAJavaRequirementViewController alloc] initWithRuntimes:orderedRuntimes activeRuntimeID:match[@"id"]];
+        NEXAActiveJavaRequirementScreen = requirements;
         UISplitViewController *split = (id)currentVC();
         LauncherNavigationController *navigation = split.viewControllers.count > 1 ? (id)split.viewControllers[1] : nil;
         UIViewController *presenter = navigation.topViewController ?: navigation;
@@ -364,7 +369,12 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
     }
     NSDictionary *runtime = runtimes[index];
     [self downloadCatalogRuntime:runtime completion:^(BOOL success) {
-        if (!success) NSLog(@"[JavaRuntime] Automatic installation failed for Java %@ (%@)", runtime[@"java_version"], runtime[@"id"]);
+        if (success) {
+            self.selectedRuntimes[@([runtime[@"java_version"] integerValue]).stringValue] = runtime[@"id"];
+            setPrefObject(@"java.java_homes", self.selectedRuntimes);
+        } else {
+            NSLog(@"[JavaRuntime] Automatic installation failed for Java %@ (%@)", runtime[@"java_version"], runtime[@"id"]);
+        }
         [self installMissingCatalogRuntimes:runtimes index:index + 1];
     }];
 }
@@ -788,6 +798,9 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
 
             if (!message && !runtimeVersion) {
                 message = @"The runtime archive did not register a valid Darwin ARM64 Java runtime.";
+            }
+            if (!message) {
+                self.selectedRuntimes[@([runtime[@"java_version"] integerValue]).stringValue] = identifier;
             }
 
             if (runtimeVersion && runtimeIndex != NSNotFound) {
