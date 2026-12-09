@@ -60,6 +60,19 @@ jobs:
           restore-keys: |
             amethyst-ccache-${{ runner.os }}-macos15-
 
+      - name: Identify renderer cache toolchain
+        id: renderer-toolchain
+        run: |
+          xcode_version="$(xcodebuild -version | shasum -a 256 | cut -c1-16)"
+          echo "xcode=$xcode_version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore prebuilt MobileGL renderer
+        id: mobilegl-cache
+        uses: actions/cache@v4
+        with:
+          path: Natives/build/prebuilt-renderers
+          key: amethyst-mobilegl-ios-arm64-macos15-${{ steps.renderer-toolchain.outputs.xcode }}-${{ hashFiles('Natives/external/MobileGL/**', 'Natives/patch_mobilegl.py', 'Natives/resources/Frameworks/libMoltenVK.dylib', 'Makefile') }}
+
       - name: Set up JDK 8
         uses: actions/setup-java@v4
         with:

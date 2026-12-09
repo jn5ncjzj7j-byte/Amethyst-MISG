@@ -114,6 +114,8 @@ AME_BUNDLE_DIR      ?= $(OUTPUTDIR)/AngelAuraAmethyst.app
 MOBILEGL_SOURCE_DIR	?= $(SOURCEDIR)/Natives/external/MobileGL
 MOLTENVK_LIBRARY    ?= $(SOURCEDIR)/Natives/resources/Frameworks/libMoltenVK.dylib
 MOBILEGL_LOG_LEVEL   ?= MOBILEGL_LOG_LEVEL_INFO
+PREBUILT_RENDERERS_DIR ?= $(SOURCEDIR)/Natives/build/prebuilt-renderers
+USE_PREBUILT_RENDERERS ?= 1
 CCACHE_BIN := $(shell command -v ccache 2>/dev/null)
 CMAKE_COMPILER_LAUNCHERS := $(if $(CCACHE_BIN),-DCMAKE_C_COMPILER_LAUNCHER=$(CCACHE_BIN) -DCMAKE_CXX_COMPILER_LAUNCHER=$(CCACHE_BIN) -DCMAKE_OBJC_COMPILER_LAUNCHER=$(CCACHE_BIN) -DCMAKE_OBJCXX_COMPILER_LAUNCHER=$(CCACHE_BIN),)
 
@@ -318,45 +320,53 @@ dep_mg:
 
 dep_mobilegl:
 	echo '[Amethyst v$(VERSION)] dep_mobilegl - start'
-	if [ ! -d "$(MOBILEGL_SOURCE_DIR)" ]; then \
-		echo 'MobileGL source directory not found: $(MOBILEGL_SOURCE_DIR)'; \
-		exit 1; \
+	if [ "$(USE_PREBUILT_RENDERERS)" = "1" ] && [ -s "$(PREBUILT_RENDERERS_DIR)/libMobileGL.dylib" ] && file "$(PREBUILT_RENDERERS_DIR)/libMobileGL.dylib" | grep -q 'Mach-O' && lipo -verify_arch arm64 "$(PREBUILT_RENDERERS_DIR)/libMobileGL.dylib" >/dev/null 2>&1; then \
+		echo 'Using verified cached MobileGL renderer binary'; \
+		mkdir -p $(WORKINGDIR); \
+		cp "$(PREBUILT_RENDERERS_DIR)/libMobileGL.dylib" $(WORKINGDIR)/libMobileGL.dylib || exit 1; \
+	else \
+		if [ ! -d "$(MOBILEGL_SOURCE_DIR)" ]; then \
+			echo 'MobileGL source directory not found: $(MOBILEGL_SOURCE_DIR)'; \
+			exit 1; \
+		fi; \
+		if [ -d "$(MOBILEGL_SOURCE_DIR)/3rdparty/glslang" ]; then \
+			cd "$(MOBILEGL_SOURCE_DIR)/3rdparty/glslang" && python3 update_glslang_sources.py; \
+		fi; \
+		python3 $(SOURCEDIR)/Natives/patch_mobilegl.py "$(MOBILEGL_SOURCE_DIR)"; \
+		mkdir -p $(WORKINGDIR)/mobilegl; \
+		cd $(WORKINGDIR)/mobilegl && cmake $(CMAKE_COMPILER_LAUNCHERS) \
+			-DCMAKE_BUILD_TYPE=$(CMAKE_BUILD_TYPE) \
+			-DCMAKE_CROSSCOMPILING=true \
+			-DCMAKE_SYSTEM_NAME=Darwin \
+			-DCMAKE_SYSTEM_PROCESSOR=aarch64 \
+			-DCMAKE_OSX_SYSROOT="$(SDKPATH)" \
+			-DCMAKE_OSX_ARCHITECTURES=arm64 \
+			-DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 \
+			-DCMAKE_C_FLAGS="-arch arm64" \
+			-DCMAKE_CXX_FLAGS="-arch arm64 -Wno-nullability-completeness -Wno-ignored-reference-qualifiers" \
+			-DMOBILEGL_IOS=ON \
+			-DMOBILEGL_BUILD_TEST=OFF \
+			-DMOBILEGL_BUILD_BENCHMARK=OFF \
+			-DMOBILEGL_BUILD_TRACE_REPLAY=OFF \
+			-DMOBILEGL_ENABLE_LTO=ON \
+			-DMOBILEGL_LOG_ACTIVE_LEVEL=$(MOBILEGL_LOG_LEVEL) \
+			-DMOBILEGL_VULKAN_LIBRARY="$(MOLTENVK_LIBRARY)" \
+			"$(MOBILEGL_SOURCE_DIR)"; \
+		cmake --build $(WORKINGDIR)/mobilegl --config $(CMAKE_BUILD_TYPE) -j$(JOBS) --target MobileGL -- -k; \
+		install_name_tool -change @rpath/MoltenVK.framework/MoltenVK @rpath/libMoltenVK.dylib $(WORKINGDIR)/mobilegl/libMobileGL.dylib; \
+		if otool -l $(WORKINGDIR)/mobilegl/libMobileGL.dylib | grep -q 'path $(SOURCEDIR)/Natives/resources/Frameworks '; then \
+			install_name_tool -delete_rpath $(SOURCEDIR)/Natives/resources/Frameworks $(WORKINGDIR)/mobilegl/libMobileGL.dylib; \
+		fi; \
+		if otool -l $(WORKINGDIR)/mobilegl/libMobileGL.dylib | grep -q 'path @loader_path '; then \
+			install_name_tool -delete_rpath @loader_path $(WORKINGDIR)/mobilegl/libMobileGL.dylib; \
+		fi; \
+		install_name_tool -add_rpath @loader_path $(WORKINGDIR)/mobilegl/libMobileGL.dylib; \
+		cp $(WORKINGDIR)/mobilegl/libMobileGL.dylib $(WORKINGDIR)/libMobileGL.dylib || exit 1; \
+		if [ "$(USE_PREBUILT_RENDERERS)" = "1" ]; then \
+			mkdir -p "$(PREBUILT_RENDERERS_DIR)"; \
+			cp $(WORKINGDIR)/libMobileGL.dylib "$(PREBUILT_RENDERERS_DIR)/libMobileGL.dylib" || exit 1; \
+		fi; \
 	fi
-	if [ -d "$(MOBILEGL_SOURCE_DIR)/3rdparty/glslang" ]; then \
-		cd $(MOBILEGL_SOURCE_DIR)/3rdparty/glslang && python3 update_glslang_sources.py; \
-	fi
-	python3 $(SOURCEDIR)/Natives/patch_mobilegl.py $(MOBILEGL_SOURCE_DIR)
-	mkdir -p $(WORKINGDIR)/mobilegl
-	cd $(WORKINGDIR)/mobilegl && cmake $(CMAKE_COMPILER_LAUNCHERS) \
-		-DCMAKE_BUILD_TYPE=$(CMAKE_BUILD_TYPE) \
-		-DCMAKE_CROSSCOMPILING=true \
-		-DCMAKE_SYSTEM_NAME=Darwin \
-		-DCMAKE_SYSTEM_PROCESSOR=aarch64 \
-		-DCMAKE_OSX_SYSROOT="$(SDKPATH)" \
-		-DCMAKE_OSX_ARCHITECTURES=arm64 \
-		-DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 \
-		-DCMAKE_C_FLAGS="-arch arm64" \
-		-DCMAKE_CXX_FLAGS="-arch arm64 -Wno-nullability-completeness -Wno-ignored-reference-qualifiers" \
-		-DMOBILEGL_IOS=ON \
-		-DMOBILEGL_BUILD_TEST=OFF \
-		-DMOBILEGL_BUILD_BENCHMARK=OFF \
-		-DMOBILEGL_BUILD_TRACE_REPLAY=OFF \
-		-DMOBILEGL_ENABLE_LTO=ON \
-		-DMOBILEGL_LOG_ACTIVE_LEVEL=$(MOBILEGL_LOG_LEVEL) \
-		-DMOBILEGL_VULKAN_LIBRARY="$(MOLTENVK_LIBRARY)" \
-		$(MOBILEGL_SOURCE_DIR)
-
-	cmake --build $(WORKINGDIR)/mobilegl --config $(CMAKE_BUILD_TYPE) -j$(JOBS) --target MobileGL -- -k
-	if [ -n "$(CCACHE_BIN)" ]; then "$(CCACHE_BIN)" --show-stats; fi
-	install_name_tool -change @rpath/MoltenVK.framework/MoltenVK @rpath/libMoltenVK.dylib $(WORKINGDIR)/mobilegl/libMobileGL.dylib
-	if otool -l $(WORKINGDIR)/mobilegl/libMobileGL.dylib | grep -q 'path $(SOURCEDIR)/Natives/resources/Frameworks '; then \
-		install_name_tool -delete_rpath $(SOURCEDIR)/Natives/resources/Frameworks $(WORKINGDIR)/mobilegl/libMobileGL.dylib; \
-	fi
-	if otool -l $(WORKINGDIR)/mobilegl/libMobileGL.dylib | grep -q 'path @loader_path '; then \
-		install_name_tool -delete_rpath @loader_path $(WORKINGDIR)/mobilegl/libMobileGL.dylib; \
-	fi
-	install_name_tool -add_rpath @loader_path $(WORKINGDIR)/mobilegl/libMobileGL.dylib
-	cp $(WORKINGDIR)/mobilegl/libMobileGL.dylib $(WORKINGDIR)/libMobileGL.dylib
 	echo '[Amethyst v$(VERSION)] dep_mobilegl - end'
 
 # mcopt's metal lib for ios, main_hook.m swaps it in
