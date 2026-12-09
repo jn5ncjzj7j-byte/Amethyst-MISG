@@ -1,3 +1,10 @@
+## Reliable Java runtime auto-selection (December 9, 2026)
+- Register a successfully extracted runtime synchronously in the shared runtime manager before looking it up in the installed-runtime list.
+- Avoid a timing race where the archive is valid but the UI/runtime registry has not refreshed yet, which could prevent Java 8, 17, or 21 from being selected after installation.
+- Save the runtime against its actual Java major version and refresh the runtime list/checkmark state.
+- Reject runtimes whose release metadata does not identify Darwin ARM64 before selecting them.
+- CI and physical iPad verification are pending.
+
 ## Background Game-Version Downloads (December 9, 2026)
 - Kept the profile selector visible during Vanilla, Fabric, Forge, and other game-version downloads.
 - The selected profile name remains visible instead of being replaced by the generic download label.
