@@ -2,19 +2,29 @@ name: Development build
 
 on:
   pull_request:
-    branches-ignore:
-      - 'l10n_main'
+    branches-ignore: ['l10n_main']
     types: [opened, synchronize, reopened]
+    paths-ignore: ['README.md', 'docs/**']
   push:
-    branches-ignore:
-      - 'l10n_main'
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
+    branches-ignore: ['l10n_main']
+    paths-ignore: ['README.md', 'docs/**']
   workflow_dispatch:
+    inputs:
+      outer_jobs:
+        description: gmake -j value (top-level targets built at once)
+        default: '1'
+        type: string
+      inner_jobs:
+        description: JOBS value (compiler jobs inside each target)
+        default: '2'
+        type: string
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: >-
+    ${{ github.workflow }}-${{
+    github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) ||
+    github.event_name == 'workflow_dispatch' && format('manual-{0}', github.run_id) ||
+    format('push-{0}', github.ref_name) }}
   cancel-in-progress: true
 
 permissions:
@@ -51,8 +61,80 @@ jobs:
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
           echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
 
+      - name: Runner info
+        run: |
+          echo "logical CPUs: $(sysctl -n hw.logicalcpu)"
+          echo "memory GB: $(( $(sysctl -n hw.memsize) / 1073741824 ))"
+          sw_vers
+          xcodebuild -version
+          "$JAVA_HOME/bin/javac" -version
+
       - name: Build iOS IPA
-        run: gmake -j"$(sysctl -n hw.ncpu)" package PLATFORM=2 BOOTJDK="$JAVA_HOME/bin"
+        env:
+          OUTER_JOBS: ${{ inputs.outer_jobs || '1' }}
+          INNER_JOBS: ${{ inputs.inner_jobs || '2' }}
+        run: |
+          set -euo pipefail
+          [[ "$OUTER_JOBS" =~ ^[1-9][0-9]*$ ]] || { echo "::error::outer_jobs must be a positive integer"; exit 1; }
+          [[ "$INNER_JOBS" =~ ^[1-9][0-9]*$ ]] || { echo "::error::inner_jobs must be a positive integer"; exit 1; }
+          echo "gmake -j$OUTER_JOBS JOBS=$INNER_JOBS"
+          start=$(date +%s)
+          gmake -j"$OUTER_JOBS" JOBS="$INNER_JOBS" package PLATFORM=2 BOOTJDK="$JAVA_HOME/bin" 2>&1 \
+            | perl -pe 'BEGIN{$|=1;$s=time}$_=sprintf("[%4ds] %s",time-$s,$_)' \
+            | tee "$RUNNER_TEMP/build.log"
+          echo "Build time: $(( $(date +%s) - start ))s" | tee -a "$RUNNER_TEMP/build.log"
+
+      - name: Validate IPA
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          ipas=(artifacts/com.misg.amethyst-*-ios.ipa)
+          test "${#ipas[@]}" -eq 1
+          rm -rf "$RUNNER_TEMP/ipa" && mkdir -p "$RUNNER_TEMP/ipa"
+          unzip -q "${ipas[0]}" -d "$RUNNER_TEMP/ipa"
+          apps=("$RUNNER_TEMP"/ipa/Payload/*.app)
+          test "${#apps[@]}" -eq 1
+          app="${apps[0]}"
+          plist="$app/Info.plist"
+          test "$(plutil -extract CFBundleIdentifier raw -o - "$plist")" = "com.misg.amethyst"
+          test "$(plutil -extract CFBundleExecutable raw -o - "$plist")" = "AngelAuraAmethyst"
+          test "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw -o - "$plist")" = "AppIcon-Light"
+          test "$(plutil -extract 'CFBundleIcons~ipad.CFBundlePrimaryIcon.CFBundleIconName' raw -o - "$plist")" = "AppIcon-Light"
+          test -x "$app/AngelAuraAmethyst"
+          built=Natives/build/compiled-assets
+          for f in Assets.car AppIcon-Light60x60@2x.png "AppIcon-Light76x76@2x~ipad.png" AppIcon-Dark60x60@2x.png "AppIcon-Dark76x76@2x~ipad.png"; do
+            test -s "$app/$f"
+            cmp "$app/$f" "$built/$f"
+          done
+          for lib in libMobileGL libmobileglues libmcmetal libame_vulkan libAFNetworking libawt_xawt libAmethystAccountJNI libtinygl4angle; do
+            test -s "$app/Frameworks/$lib.dylib"
+          done
+          test -s "$app/libs/launcher.jar"
+          test -s "$app/libs/patchjna_agent.jar"
+          while read -r ver sub _; do
+            case "$ver" in ''|\#*) continue ;; esac
+            test -s "$app/libs/$sub/lwjgl-$ver.jar"
+          done < Natives/resources/lwjgl_versions.txt
+          test -d "$app/Base.lproj/LaunchScreen.storyboardc"
+          test -s "$app/Changelog.md"
+          cmp "$app/Changelog.md" Changelog.md
+          if [ -d "$app/java_runtimes" ]; then
+            echo "java_runtimes entries: $(find "$app/java_runtimes" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')"
+          else
+            echo "java_runtimes not present"
+          fi
+          mkdir -p "$RUNNER_TEMP/icon-check"
+          cp Natives/Assets.xcassets/AppIcon-Light.appiconset/1024x1024.png "$RUNNER_TEMP/icon-check/source-1024.png"
+          cp "$app/AppIcon-Light60x60@2x.png" "$app/AppIcon-Light76x76@2x~ipad.png" "$RUNNER_TEMP/icon-check/"
+          xcrun assetutil --info "$app/Assets.car" > "$RUNNER_TEMP/icon-check/assetutil.json" || true
+
+      - name: Upload icon check
+        uses: actions/upload-artifact@v4
+        with:
+          name: icon-check
+          path: ${{ runner.temp }}/icon-check
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload iOS IPA
         uses: actions/upload-artifact@v4
@@ -62,3 +144,32 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+      - name: Build summary
+        if: always()
+        run: |
+          log="$RUNNER_TEMP/build.log"
+          {
+            if [ -f "$log" ]; then
+              echo '### Stages'
+              echo '```'
+              grep -E '\\[Amethyst v[0-9.]+\\] .* - (start|end)$' "$log" || true
+              grep -E '^Build time:' "$log" || true
+              echo '```'
+              echo '### Errors'
+              echo '```'
+              grep -nE 'error:|fatal error|Undefined symbols|\\*\\*\\* ' "$log" | head -60 || true
+              echo '```'
+            else
+              echo 'No build log produced; an earlier step failed.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
+          retention-days: 7
