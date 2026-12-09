@@ -1516,10 +1516,11 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
     strm.next_out = outbuf;
     strm.avail_out = sizeof(outbuf);
 
-    TarHeader currFileHeader;
-    NSString *currFileName;
-    NSOutputStream *currFileOut;
-    NSUInteger currFileOff, currFileSize;
+    TarHeader currFileHeader = {0};
+    NSString *currFileName = nil;
+    NSOutputStream *currFileOut = nil;
+    NSUInteger currFileOff = 0;
+    NSUInteger currFileSize = 0;
 
     while (!progress.cancelled) {
         if (strm.avail_in == 0 && inFile.hasBytesAvailable) {
@@ -1568,11 +1569,12 @@ styleForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration
                 }
                 NSString *relativePath = [NSString stringWithUTF8String:currFileHeader.name] ?: @"";
                 while ([relativePath hasPrefix:@"./"]) relativePath = [relativePath substringFromIndex:2];
+                if ([relativePath isEqualToString:@"."]) relativePath = @"";
                 NSString *rootPath = outPath.stringByStandardizingPath;
                 NSString *rootPrefix = [rootPath stringByAppendingString:@"/"];
                 NSString *absPath = [[rootPath stringByAppendingPathComponent:relativePath] stringByStandardizingPath];
                 BOOL isInsideRuntime = [absPath isEqualToString:rootPath] || [absPath hasPrefix:rootPrefix];
-                if ((!relativePath.length && currFileHeader.typeflag != '5') || !isInsideRuntime) {
+                if (((!relativePath.length && currFileHeader.typeflag != '5') || relativePath.isAbsolutePath) || !isInsideRuntime) {
                     msg = @"The runtime archive contains an invalid file path.";
                     goto cleanup;
                 }
