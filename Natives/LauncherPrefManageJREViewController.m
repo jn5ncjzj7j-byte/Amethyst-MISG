@@ -682,14 +682,26 @@ static __weak NEXAJavaRequirementViewController *NEXAActiveJavaRequirementScreen
                     if (nextIndex == runtimes.count && activeCount == 0 && !finished) {
                         finished = YES;
                         NSString *message = [NSString stringWithFormat:@"Installed: %lu\nFailed: %lu\n\nOpen Manage Java Runtimes to review the installed versions.", (unsigned long)completedSuccesses, (unsigned long)completedFailures];
-                        if (self.viewIfLoaded.window) {
-                            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Sync Finished" message:message preferredStyle:UIAlertControllerStyleAlert];
-                            [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
-                            [self presentViewController:alert animated:YES completion:nil];
+                        void (^presentSummary)(void) = ^{
+                            if (self.viewIfLoaded.window) {
+                                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Runtime Sync Finished" message:message preferredStyle:UIAlertControllerStyleAlert];
+                                [alert addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:nil]];
+                                [self presentViewController:alert animated:YES completion:nil];
+                            } else {
+                                NSLog(@"[JavaRuntime] %@", message);
+                            }
+                            [self.tableView reloadData];
+                        };
+                        NEXAJavaRequirementViewController *screen = NEXAActiveJavaRequirementScreen;
+                        if (screen.presentingViewController) {
+                            [screen dismissViewControllerAnimated:YES completion:^{
+                                NEXAActiveJavaRequirementScreen = nil;
+                                presentSummary();
+                            }];
                         } else {
-                            NSLog(@"[JavaRuntime] %@", message);
+                            NEXAActiveJavaRequirementScreen = nil;
+                            presentSummary();
                         }
-                        [self.tableView reloadData];
                     } else {
                         pump();
                     }
