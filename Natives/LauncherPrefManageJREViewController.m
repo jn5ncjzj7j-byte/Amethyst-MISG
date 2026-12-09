@@ -147,8 +147,7 @@ static WFWorkflowProgressView* currentProgressView;
         NSMutableArray *missing = [NSMutableArray new];
         NSString *root = [NSString stringWithFormat:@"%s/java_runtimes", getenv("AME_HOME")];
         for (NSDictionary *runtime in manager.catalogRuntimes) {
-            NSString *path = [root stringByAppendingPathComponent:runtime[@"id"]];
-            if (![NSFileManager.defaultManager fileExistsAtPath:path]) [missing addObject:runtime];
+            if (![manager isCatalogRuntimeInstalled:runtime]) [missing addObject:runtime];
         }
         if (missing.count) {
             [manager installMissingCatalogRuntimes:missing index:0];
@@ -198,10 +197,13 @@ static WFWorkflowProgressView* currentProgressView;
             return;
         }
         NSString *path = [root stringByAppendingPathComponent:match[@"id"]];
-        if ([NSFileManager.defaultManager fileExistsAtPath:path]) {
+        if ([manager isCatalogRuntimeInstalled:match]) {
             [manager addRuntimePath:path markInternal:NO];
             if (completion) completion(YES);
             return;
+        }
+        if ([NSFileManager.defaultManager fileExistsAtPath:path]) {
+            [NSFileManager.defaultManager removeItemAtPath:path error:nil];
         }
         NEXAJavaRequirementViewController *requirements = [[NEXAJavaRequirementViewController alloc] initWithRuntimes:manager.catalogRuntimes activeRuntimeID:match[@"id"]];
         UISplitViewController *split = (id)currentVC();
@@ -223,6 +225,19 @@ static WFWorkflowProgressView* currentProgressView;
             dispatch_async(dispatch_get_main_queue(), finish);
         }];
     }];
+}
+
+- (BOOL)isCatalogRuntimeInstalled:(NSDictionary *)runtime {
+    NSString *identifier = runtime[@"id"];
+    NSString *path = [NSString stringWithFormat:@"%s/java_runtimes/%@", getenv("AME_HOME"), identifier];
+    if (![NSFileManager.defaultManager fileExistsAtPath:path]) return NO;
+    NSDictionary *info = [LauncherPrefManageJREViewController parseRuntimeInfo:path];
+    NSString *version = info[@"JAVA_VERSION"];
+    NSInteger major = [self majorVersionForFullVersion:version ?: @""].integerValue;
+    return !info[@"Error"] &&
+        [info[@"OS_NAME"] isEqualToString:@"Darwin"] &&
+        [info[@"OS_ARCH"] isEqualToString:@"aarch64"] &&
+        major == [runtime[@"java_version"] integerValue];
 }
 
 - (void)installMissingCatalogRuntimes:(NSArray<NSDictionary *> *)runtimes index:(NSUInteger)index {
@@ -554,13 +569,24 @@ static WFWorkflowProgressView* currentProgressView;
     }
     NSString *runtimeDirectory = [NSString stringWithFormat:@"%s/java_runtimes/%@", getenv("AME_HOME"), identifier];
     if ([NSFileManager.defaultManager fileExistsAtPath:runtimeDirectory]) {
-        NSArray *callbacks;
-        @synchronized (runtimeWaiters) {
-            callbacks = [runtimeWaiters[identifier] copy];
-            [runtimeWaiters removeObjectForKey:identifier];
+        NSDictionary *info = [LauncherPrefManageJREViewController parseRuntimeInfo:runtimeDirectory];
+        NSString *version = info[@"JAVA_VERSION"];
+        NSInteger major = [self majorVersionForFullVersion:version ?: @""].integerValue;
+        BOOL valid = !info[@"Error"] &&
+            [info[@"OS_NAME"] isEqualToString:@"Darwin"] &&
+            [info[@"OS_ARCH"] isEqualToString:@"aarch64"] &&
+            major == [runtime[@"java_version"] integerValue];
+        if (valid) {
+            [self addRuntimePath:runtimeDirectory markInternal:NO];
+            NSArray *callbacks;
+            @synchronized (runtimeWaiters) {
+                callbacks = [runtimeWaiters[identifier] copy];
+                [runtimeWaiters removeObjectForKey:identifier];
+            }
+            for (void (^callback)(BOOL) in callbacks) callback(YES);
+            return;
         }
-        for (void (^callback)(BOOL) in callbacks) callback(YES);
-        return;
+        [NSFileManager.defaultManager removeItemAtPath:runtimeDirectory error:nil];
     }
     LauncherNavigationController *nav = (id)self.navigationController;
     if (!nav) {
