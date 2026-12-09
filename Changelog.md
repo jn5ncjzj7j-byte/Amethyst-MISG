@@ -1,4 +1,9 @@
 ## More flexible Modrinth modpack imports (December 9, 2026)
+
+## Download and progress fixes
+- Validate HTTP response status for shared downloads and report server errors clearly.
+- Compare SHA-1 hashes without case sensitivity to avoid rejecting valid files.
+- Hide the selected profile name while a download is active and show download progress in its version selector area; restore the selector when the operation finishes.
 - Find `modrinth.index.json` inside nested folders instead of requiring it at the archive root.
 - Detect the matching archive root and import `overrides` and `client-overrides` from that location.
 - Select a usable HTTPS download URL from the file's listed mirrors instead of blindly trusting the first entry.
