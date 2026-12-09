@@ -1,3 +1,15 @@
+<div align="center">
+  <img src="Natives/Assets.xcassets/AppIcon-Light.appiconset/1024x1024.png" alt="MISG LAUNCHER app icon" width="120" style="border-radius: 24px;">
+</div>
+<h1 align="center">MISG LAUNCHER</h1>
+<p align="center"><sub>MISG LAUNCHER is an unofficial Minecraft: Java Edition launcher for iOS and iPadOS.</sub></p>
+<div align="center">
+  <img alt="Build Status" src="https://github.com/jn5ncjzj7j-byte/Amethyst-MISG/actions/workflows/development.yml/badge.svg?branch=nexa%2Fmigrate-launcher-redesign-fixes">
+  <img alt="Downloads" src="https://img.shields.io/github/downloads/jn5ncjzj7j-byte/Amethyst-MISG/total?label=Downloads&style=flat">
+  <img alt="Release" src="https://img.shields.io/github/v/release/jn5ncjzj7j-byte/Amethyst-MISG?style=flat">
+  <img alt="License" src="https://img.shields.io/github/license/jn5ncjzj7j-byte/Amethyst-MISG?style=flat">
+</div>
+
 ## Recent fixes — December 9, 2026
 
 - **Launcher download-state crash:** Fixed the recursive `gameVersionDownloadInProgress` setter. The supplied crash report showed 5,787 recursive calls to `-[LauncherNavigationController setGameVersionDownloadInProgress:]`; the setter now writes directly to its backing instance variable. Source commit: `13195216a00ca13a97bb4f92f921d2f542ac5cc1`.
