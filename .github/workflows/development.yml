@@ -108,6 +108,7 @@ jobs:
           test -s "$archive"
           mkdir -p "$RUNNER_TEMP/lwjgl343" JavaApp/libs/lwjgl-3.4.3 Natives/resources/Frameworks/lwjgl343
           unzip -q "$archive" -d "$RUNNER_TEMP/lwjgl343"
+          (cd "$RUNNER_TEMP/lwjgl343" && shasum -a 256 -c SHA256SUMS)
           cp "$RUNNER_TEMP"/lwjgl343/java/*.jar JavaApp/libs/lwjgl-3.4.3/
           cp "$RUNNER_TEMP"/lwjgl343/native/*.dylib Natives/resources/Frameworks/lwjgl343/
           test -s Natives/resources/Frameworks/lwjgl343/libSPIRV-Tools.dylib
