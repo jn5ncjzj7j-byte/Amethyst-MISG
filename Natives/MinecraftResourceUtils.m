@@ -68,17 +68,20 @@
 }
 
 + (void)tweakVersionJson:(NSMutableDictionary *)json {
-    // Exclude some libraries
     for (NSMutableDictionary *library in json[@"libraries"]) {
-        library[@"skip"] = @(
-            // Exclude platform-dependant libraries
+        NSString *libraryName = library[@"name"];
+        NSArray<NSString *> *nameParts = [libraryName componentsSeparatedByString:@":"];
+        BOOL isFreetypeJavaArtifact = nameParts.count == 3
+            && [nameParts[0] isEqualToString:@"org.lwjgl"]
+            && [nameParts[1] isEqualToString:@"lwjgl-freetype"];
+        BOOL isLWJGL = [libraryName hasPrefix:@"org.lwjgl"];
+        library[@"skip"] = @(!isFreetypeJavaArtifact && (
             library[@"downloads"][@"classifiers"] != nil ||
             library[@"natives"] != nil ||
-            // Exclude LWJGL libraries
-            [library[@"name"] hasPrefix:@"org.lwjgl"]
-        );
+            isLWJGL
+        ));
 
-        NSString *versionStr = [library[@"name"] componentsSeparatedByString:@":"][2];
+        NSString *versionStr = nameParts.count > 2 ? nameParts[2] : @"";
         NSArray<NSString *> *version = [versionStr componentsSeparatedByString:@"."];
           if ([library[@"name"] hasPrefix:@"org.lwjgl:lwjgl:"]) {
            // Record actual LWJGL version for JavaLauncher.m to select the correct folder.
