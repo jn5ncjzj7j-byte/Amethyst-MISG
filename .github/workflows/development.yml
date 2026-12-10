@@ -73,11 +73,17 @@ jobs:
           path: Natives/build/prebuilt-renderers
           key: amethyst-mobilegl-ios-arm64-macos15-${{ steps.renderer-toolchain.outputs.xcode }}-${{ hashFiles('Natives/external/MobileGL/**', 'Natives/patch_mobilegl.py', 'Natives/resources/Frameworks/libMoltenVK.dylib', 'Makefile') }}
 
-      - name: Set up JDK 8
-        uses: actions/setup-java@v4
-        with:
-          distribution: zulu
-          java-version: '8'
+      - name: Install JDK 8
+        run: |
+          set -euo pipefail
+          if ! brew list --cask --versions zulu@8 >/dev/null 2>&1; then
+            brew install --cask zulu@8
+          fi
+          java_home="$(/usr/libexec/java_home -v 1.8)"
+          test -x "$java_home/bin/javac"
+          echo "JAVA_HOME=$java_home" >> "$GITHUB_ENV"
+          echo "$java_home/bin" >> "$GITHUB_PATH"
+          "$java_home/bin/javac" -version
 
       - name: Install build dependencies
         timeout-minutes: 10
