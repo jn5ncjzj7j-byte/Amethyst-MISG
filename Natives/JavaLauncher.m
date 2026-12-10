@@ -462,6 +462,9 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     }
     margv[++margc] = [NSString stringWithFormat:@"-Djava.library.path=%@", javaLibraryPath].UTF8String;
     margv[++margc] = [NSString stringWithFormat:@"-Dorg.lwjgl.librarypath=%@", javaLibraryPath].UTF8String;
+    if ([lwjgl.version isEqualToString:@"3.4.3"]) {
+        margv[++margc] = "-Dorg.lwjgl.shaderc.spirv_tools.libname=SPIRV-Tools";
+    }
 
     // video.resolution (percent) for the SDL path, java shrinks the pixel size it reports to minecraft
     margv[++margc] = [NSString stringWithFormat:@"-Damethyst.resolutionScale=%.3f", getPrefFloat(@"video.resolution") / 100.0].UTF8String;
