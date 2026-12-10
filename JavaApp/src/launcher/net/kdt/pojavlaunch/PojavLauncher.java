@@ -17,6 +17,11 @@ public class PojavLauncher {
     private static float currProgress, maxProgress;
 
     public static void main(String[] args) throws Throwable {
+        String bundlePath = System.getenv("BUNDLE_PATH");
+        if (bundlePath == null || bundlePath.isEmpty()) {
+            throw new UnsatisfiedLinkError("BUNDLE_PATH is not set; cannot load Amethyst native bridge");
+        }
+        System.load(bundlePath + "/AngelAuraAmethyst");
         // Skip calling to com.apple.eawt.Application.nativeInitializeApplicationDelegate()
         Beans.setDesignTime(true);
         try {
