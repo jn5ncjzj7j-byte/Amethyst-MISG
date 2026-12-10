@@ -15,6 +15,7 @@
 
 - **Launcher download-state crash:** Fixed the recursive `gameVersionDownloadInProgress` setter. The supplied crash report showed 5,787 recursive calls to `-[LauncherNavigationController setGameVersionDownloadInProgress:]`; the setter now writes directly to its backing instance variable. Source commit: `13195216a00ca13a97bb4f92f921d2f542ac5cc1`.
 - **Manual Java runtime installation UI:** Fixed the manual runtime-install flow so it creates and presents the Java requirement progress screen. Source commit: `aff53adc56e5a12ea5303adea22c730e1184955a`.
+- **LWJGL 3.4.3 native ABI matching:** The development workflow now takes VMA and NanoVG JNI libraries from the matching 3.4.3 runtime archive instead of copying 3.4.1 binaries into the 3.4.3 folder. The runtime builder now compiles and checks the 3.4.3 VMA/NanoVG JNI exports. CI compilation and iPad gameplay verification are pending.
 - These are source-code fixes. A new IPA still needs to be built and tested on the iPad; neither fix should be described as device-verified until that test succeeds.
 
 ### Forge and NeoForge version loading
