@@ -80,9 +80,21 @@ jobs:
           java-version: '8'
 
       - name: Install build dependencies
+        timeout-minutes: 10
         run: |
-          brew install make ldid ccache
-          brew list --versions cmake >/dev/null 2>&1 || brew install cmake
+          set -euo pipefail
+          missing=()
+          for formula in make ldid ccache cmake; do
+            if ! brew list --versions "$formula" >/dev/null 2>&1; then
+              missing+=("$formula")
+            fi
+          done
+          if (("${#missing[@]}")); then
+            brew install --force-bottle "${missing[@]}"
+          fi
+          command -v ldid
+          command -v ccache
+          command -v cmake
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
           echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
 
