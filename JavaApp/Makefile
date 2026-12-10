@@ -71,7 +71,7 @@ $$(OUTPUTDIR)/lwjgl-$(1).jar: $$(CLASSES) check_empty_classes
 	@echo "Creating $$@"
 	@mkdir -p $$(OUTPUTDIR)/lwjgl_lib_$(1)
 	@if [ "$(1)" = "3.4.3" ]; then \
-		cd $(OUTPUTDIR)/lwjgl_lib_$(1) && find ../../libs/lwjgl-$(1) -name 'lwjgl*.jar' ! -name 'lwjgl-freetype-*.jar' -exec $(BOOTJDK)/jar -xf {} \;; \
+		cd $(OUTPUTDIR)/lwjgl_lib_$(1) && find ../../libs/lwjgl-$(1) -name 'lwjgl*.jar' -exec $(BOOTJDK)/jar -xf {} \;; \
 	else \
 		cd $(OUTPUTDIR)/lwjgl_lib_$(1) && find ../../libs/lwjgl-$(1) -name 'lwjgl*.jar' -exec $(BOOTJDK)/jar -xf {} \;; \
 	fi
