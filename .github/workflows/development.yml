@@ -166,6 +166,25 @@ jobs:
           test "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw -o - "$plist")" = "AppIcon-Light"
           test "$(plutil -extract 'CFBundleIcons~ipad.CFBundlePrimaryIcon.CFBundleIconName' raw -o - "$plist")" = "AppIcon-Light"
           test -x "$app/AngelAuraAmethyst"
+          native_symbols="$(nm -gU "$app/AngelAuraAmethyst" | awk '{print $NF}')"
+          for symbol in \
+            Java_org_lwjgl_sdl_SDL3Bridge_nativePrepare \
+            Java_org_lwjgl_sdl_SDL3Bridge_nativeLoaded \
+            Java_org_lwjgl_sdl_SDL3Bridge_nativeInit \
+            Java_org_lwjgl_sdl_SDL3Bridge_nativeInitSubSystem \
+            Java_org_lwjgl_sdl_SDL3Bridge_nativeCreateWindow \
+            Java_org_lwjgl_sdl_SDL3Bridge_nativeCreateWindowWithProperties \
+            Java_org_lwjgl_sdl_SDL3Bridge_nativeRegisterInput \
+            Java_org_lwjgl_sdl_SDL3Bridge_nativeAttachWindow \
+            Java_org_lwjgl_sdl_SDL3Bridge_nativeSetGrabbing \
+            Java_org_lwjgl_sdl_SDL3Bridge_nativeSetControllerPassthrough \
+            Java_org_lwjgl_sdl_SDL3Bridge_nativeInvokeOnMain \
+            Java_org_lwjgl_sdl_SDL3Bridge_nativeLastMainError; do
+            if ! grep -Fxq "_$symbol" <<< "$native_symbols"; then
+              echo "::error::Missing exported JNI symbol: _$symbol"
+              exit 1
+            fi
+          done
           built=Natives/build/compiled-assets
           for f in Assets.car AppIcon-Light60x60@2x.png "AppIcon-Light76x76@2x~ipad.png" AppIcon-Dark60x60@2x.png "AppIcon-Dark76x76@2x~ipad.png"; do
             test -s "$app/$f"
