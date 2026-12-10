@@ -190,6 +190,10 @@
     NSMutableArray *tasks = [NSMutableArray new];
     for (NSDictionary *library in self.metadata[@"libraries"]) {
         NSString *name = library[@"name"];
+        if ([library[@"skip"] boolValue]) {
+            NSLog(@"[MDCL] Skipped library %@", name);
+            continue;
+        }
 
         NSMutableDictionary *artifact = library[@"downloads"][@"artifact"];
         if (artifact == nil && [name containsString:@":"]) {
@@ -206,11 +210,6 @@
         NSString *sha = artifact[@"sha1"];
         NSUInteger size = [artifact[@"size"] unsignedLongLongValue];
         NSString *url = artifact[@"url"];
-        if ([library[@"skip"] boolValue]) {
-            NSLog(@"[MDCL] Skipped library %@", name);
-            continue;
-        }
-
         NSURLSessionDownloadTask *task = [self createDownloadTask:url size:size sha:sha altName:name toPath:path success:nil];
         if (task) {
             [tasks addObject:task];
