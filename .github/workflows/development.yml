@@ -94,6 +94,30 @@ jobs:
           xcodebuild -version
           "$JAVA_HOME/bin/javac" -version
 
+      - name: Download LWJGL 3.4.3 iOS runtime
+        run: |
+          set -euo pipefail
+          url="https://github.com/jn5ncjzj7j-byte/java-ios-Runtime/releases/download/lwjgl-v3.4.3-ios-arm64/lwjgl-3.4.3-ios-arm64.zip"
+          archive="$RUNNER_TEMP/lwjgl-3.4.3-ios-arm64.zip"
+          for attempt in $(seq 1 60); do
+            if curl --fail --location --silent "$url" -o "$archive"; then
+              break
+            fi
+            sleep 30
+          done
+          test -s "$archive"
+          mkdir -p "$RUNNER_TEMP/lwjgl343" JavaApp/libs/lwjgl-3.4.3 Natives/resources/Frameworks/lwjgl343
+          unzip -q "$archive" -d "$RUNNER_TEMP/lwjgl343"
+          cp "$RUNNER_TEMP"/lwjgl343/java/*.jar JavaApp/libs/lwjgl-3.4.3/
+          cp "$RUNNER_TEMP"/lwjgl343/native/*.dylib Natives/resources/Frameworks/lwjgl343/
+          for lib in libSDL3.dylib libfreetype.dylib liblwjgl_nanovg.dylib liblwjgl_vma.dylib; do
+            test -s "Natives/resources/Frameworks/lwjgl34/$lib"
+            cp "Natives/resources/Frameworks/lwjgl34/$lib" Natives/resources/Frameworks/lwjgl343/
+          done
+          test -s Natives/resources/Frameworks/lwjgl343/libshaderc.dylib
+          test -s Natives/resources/Frameworks/lwjgl343/libspirv-cross.dylib
+          test -s JavaApp/libs/lwjgl-3.4.3/lwjgl-3.4.3.jar
+
       - name: Build iOS IPA
         env:
           OUTER_JOBS: ${{ inputs.outer_jobs || '1' }}
@@ -136,6 +160,10 @@ jobs:
           done
           test -s "$app/libs/launcher.jar"
           test -s "$app/libs/patchjna_agent.jar"
+          test -s "$app/Frameworks/lwjgl343/libshaderc.dylib"
+          test -s "$app/Frameworks/lwjgl343/libspirv-cross.dylib"
+          test -s "$app/Frameworks/lwjgl343/libSDL3.dylib"
+          test -s "$app/Frameworks/lwjgl343/libfreetype.dylib"
           while read -r ver sub _; do
             case "$ver" in ''|\#*) continue ;; esac
             test -s "$app/libs/$sub/lwjgl-$ver.jar"
