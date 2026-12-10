@@ -11,10 +11,11 @@
 </div>
 
 <details>
-<summary>🛠️ Recent fixes — December 9, 2026</summary>
+<summary>🛠️ Recent fixes — December 10, 2026</summary>
 
 - **Launcher download-state crash:** Fixed the recursive `gameVersionDownloadInProgress` setter. The supplied crash report showed 5,787 recursive calls to `-[LauncherNavigationController setGameVersionDownloadInProgress:]`; the setter now writes directly to its backing instance variable. Source commit: `13195216a00ca13a97bb4f92f921d2f542ac5cc1`.
 - **Manual Java runtime installation UI:** Fixed the manual runtime-install flow so it creates and presents the Java requirement progress screen. Source commit: `aff53adc56e5a12ea5303adea22c730e1184955a`.
+- **Minecraft 26.4 FreeType startup crash:** The LWJGL 3.4.3 fat-JAR build was explicitly excluding `lwjgl-freetype`, which removed `org.lwjgl.util.freetype.FreeType` from the runtime classpath. The exclusion is removed so the FreeType classes are packaged with the 3.4.3 runtime. Source commit: `3d4cf3533383bd69cbbc63318fb6479c0bcedfc2`. A fresh IPA and iPad retest are required.
 - **LWJGL 3.4.3 SDL compatibility:** Removed an obsolete single-struct validation call from `SDLVideo.java`; LWJGL 3.4.3 exposes array validation with a different signature. Source commit: `cb217c5c6752d4d82cfa0987d0b0cf63aa6564ab`. A fresh CI build is required to confirm this compiler fix and expose any subsequent errors.
 - **LWJGL 3.4.3 native ABI matching:** The development workflow now takes VMA and NanoVG JNI libraries from the matching 3.4.3 runtime archive instead of copying 3.4.1 binaries into the 3.4.3 folder. The runtime builder now compiles and checks the 3.4.3 VMA/NanoVG JNI exports. CI compilation and iPad gameplay verification are pending.
 - These are source-code fixes. A new IPA still needs to be built and tested on the iPad; neither fix should be described as device-verified until that test succeeds.
