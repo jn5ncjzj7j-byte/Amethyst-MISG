@@ -112,10 +112,12 @@ jobs:
           cp "$RUNNER_TEMP"/lwjgl343/java/*.jar JavaApp/libs/lwjgl-3.4.3/
           cp "$RUNNER_TEMP"/lwjgl343/native/*.dylib Natives/resources/Frameworks/lwjgl343/
           test -s Natives/resources/Frameworks/lwjgl343/libSPIRV-Tools.dylib
-          for lib in libSDL3.dylib libfreetype.dylib liblwjgl_nanovg.dylib liblwjgl_vma.dylib; do
+          for lib in libSDL3.dylib libfreetype.dylib; do
             test -s "Natives/resources/Frameworks/lwjgl34/$lib"
             cp "Natives/resources/Frameworks/lwjgl34/$lib" Natives/resources/Frameworks/lwjgl343/
           done
+          test -s Natives/resources/Frameworks/lwjgl343/liblwjgl_vma.dylib
+          test -s Natives/resources/Frameworks/lwjgl343/liblwjgl_nanovg.dylib
           test -s Natives/resources/Frameworks/lwjgl343/libshaderc.dylib
           test -s Natives/resources/Frameworks/lwjgl343/libspirv-cross.dylib
           test -s JavaApp/libs/lwjgl-3.4.3/lwjgl-3.4.3.jar
@@ -167,6 +169,8 @@ jobs:
           test -s "$app/Frameworks/lwjgl343/libspirv-cross.dylib"
           test -s "$app/Frameworks/lwjgl343/libSDL3.dylib"
           test -s "$app/Frameworks/lwjgl343/libfreetype.dylib"
+          test -s "$app/Frameworks/lwjgl343/liblwjgl_vma.dylib"
+          test -s "$app/Frameworks/lwjgl343/liblwjgl_nanovg.dylib"
           while read -r ver sub _; do
             case "$ver" in ''|\#*) continue ;; esac
             test -s "$app/libs/$sub/lwjgl-$ver.jar"
