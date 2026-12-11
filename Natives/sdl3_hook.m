@@ -528,14 +528,14 @@ void AmethystSDL3Loaded(void) {
 }
 
 JNIEXPORT void JNICALL
-Java_org_lwjgl_sdl_SDL3Bridge_nativePrepare(JNIEnv *env, jclass clazz) {
+Java_net_kdt_pojavlaunch_AmethystSDLNative_nativePrepare(JNIEnv *env, jclass clazz) {
     (void)env;
     (void)clazz;
     AmethystSDL3Prepare();
 }
 
 JNIEXPORT void JNICALL
-Java_org_lwjgl_sdl_SDL3Bridge_nativeLoaded(JNIEnv *env, jclass clazz) {
+Java_net_kdt_pojavlaunch_AmethystSDLNative_nativeLoaded(JNIEnv *env, jclass clazz) {
     (void)env;
     (void)clazz;
     AmethystSDL3Loaded();
@@ -566,7 +566,7 @@ static BOOL AMInvokeBoolOnMain(long long functionAddress, int flags) {
 }
 
 JNIEXPORT jboolean JNICALL
-Java_org_lwjgl_sdl_SDL3Bridge_nativeInit(JNIEnv *env, jclass clazz,
+Java_net_kdt_pojavlaunch_AmethystSDLNative_nativeInit(JNIEnv *env, jclass clazz,
                                          jlong functionAddress, jint flags) {
     (void)env;
     (void)clazz;
@@ -578,7 +578,7 @@ Java_org_lwjgl_sdl_SDL3Bridge_nativeInit(JNIEnv *env, jclass clazz,
 }
 
 JNIEXPORT jboolean JNICALL
-Java_org_lwjgl_sdl_SDL3Bridge_nativeInitSubSystem(JNIEnv *env, jclass clazz,
+Java_net_kdt_pojavlaunch_AmethystSDLNative_nativeInitSubSystem(JNIEnv *env, jclass clazz,
                                                   jlong functionAddress,
                                                   jint flags) {
     (void)env;
@@ -591,7 +591,7 @@ Java_org_lwjgl_sdl_SDL3Bridge_nativeInitSubSystem(JNIEnv *env, jclass clazz,
 }
 
 JNIEXPORT jlong JNICALL
-Java_org_lwjgl_sdl_SDL3Bridge_nativeCreateWindow(JNIEnv *env, jclass clazz,
+Java_net_kdt_pojavlaunch_AmethystSDLNative_nativeCreateWindow(JNIEnv *env, jclass clazz,
                                                  jlong functionAddress,
                                                  jlong title,
                                                  jint w, jint h,
@@ -622,7 +622,7 @@ Java_org_lwjgl_sdl_SDL3Bridge_nativeCreateWindow(JNIEnv *env, jclass clazz,
 }
 
 JNIEXPORT jlong JNICALL
-Java_org_lwjgl_sdl_SDL3Bridge_nativeCreateWindowWithProperties(
+Java_net_kdt_pojavlaunch_AmethystSDLNative_nativeCreateWindowWithProperties(
     JNIEnv *env, jclass clazz,
     jlong functionAddress, jint props) {
     (void)env;
@@ -705,12 +705,13 @@ void AmethystSDL3ForwardInput(int kind, int a, int b, int c, int d, float f1, fl
 }
 
 JNIEXPORT void JNICALL
-Java_org_lwjgl_sdl_SDL3Bridge_nativeRegisterInput(JNIEnv *env, jclass clazz) {
+Java_net_kdt_pojavlaunch_AmethystSDLNative_nativeRegisterInput(JNIEnv *env, jclass clazz, jclass callbackClass) {
+    (void)clazz;
     (*env)->GetJavaVM(env, &sSDLInputVM);
     if (sSDLInputClass == NULL) {
-        sSDLInputClass = (*env)->NewGlobalRef(env, clazz);
+        sSDLInputClass = (*env)->NewGlobalRef(env, callbackClass);
     }
-    sSDLInputMethod = (*env)->GetStaticMethodID(env, clazz, "onInput", "(IIIIIFF)V");
+    sSDLInputMethod = (*env)->GetStaticMethodID(env, callbackClass, "onInput", "(IIIIIFF)V");
     if (sSDLInputMethod == NULL) {
         (*env)->ExceptionDescribe(env);
         (*env)->ExceptionClear(env);
@@ -728,7 +729,7 @@ Java_org_lwjgl_glfw_CallbackBridge_nativeSetGrabbing(JNIEnv *env, jclass clazz,
                                                      jboolean grabbing, jfloat xset, jfloat yset);
 
 JNIEXPORT void JNICALL
-Java_org_lwjgl_sdl_SDL3Bridge_nativeSetGrabbing(JNIEnv *env, jclass clazz, jboolean grabbing) {
+Java_net_kdt_pojavlaunch_AmethystSDLNative_nativeSetGrabbing(JNIEnv *env, jclass clazz, jboolean grabbing) {
     AMTrace(@"[SDL3 TRACE] setGrabbing %d", (int)grabbing);
     Java_org_lwjgl_glfw_CallbackBridge_nativeSetGrabbing(env, clazz, grabbing, 0.0f, 0.0f);
 }
@@ -736,7 +737,7 @@ Java_org_lwjgl_sdl_SDL3Bridge_nativeSetGrabbing(JNIEnv *env, jclass clazz, jbool
 extern volatile bool AMControllerPassthrough;
 
 JNIEXPORT void JNICALL
-Java_org_lwjgl_sdl_SDL3Bridge_nativeSetControllerPassthrough(JNIEnv *env, jclass clazz, jboolean passthrough) {
+Java_net_kdt_pojavlaunch_AmethystSDLNative_nativeSetControllerPassthrough(JNIEnv *env, jclass clazz, jboolean passthrough) {
     (void)env;
     (void)clazz;
     AMControllerPassthrough = passthrough;
@@ -744,7 +745,7 @@ Java_org_lwjgl_sdl_SDL3Bridge_nativeSetControllerPassthrough(JNIEnv *env, jclass
 }
 
 JNIEXPORT jlong JNICALL
-Java_org_lwjgl_sdl_SDL3Bridge_nativeInvokeOnMain(JNIEnv *env,
+Java_net_kdt_pojavlaunch_AmethystSDLNative_nativeInvokeOnMain(JNIEnv *env,
                                                  jclass clazz,
                                                  jlong functionAddress,
                                                  jlong a0,
@@ -790,7 +791,7 @@ Java_org_lwjgl_sdl_SDL3Bridge_nativeInvokeOnMain(JNIEnv *env,
 }
 
 JNIEXPORT jstring JNICALL
-Java_org_lwjgl_sdl_SDL3Bridge_nativeLastMainError(JNIEnv *env, jclass clazz) {
+Java_net_kdt_pojavlaunch_AmethystSDLNative_nativeLastMainError(JNIEnv *env, jclass clazz) {
     (void)clazz;
 
     char copy[sizeof(sMainError)];
@@ -802,7 +803,7 @@ Java_org_lwjgl_sdl_SDL3Bridge_nativeLastMainError(JNIEnv *env, jclass clazz) {
 }
 
 JNIEXPORT jboolean JNICALL
-Java_org_lwjgl_sdl_SDL3Lifecycle_nativeIsBackground(JNIEnv *env, jclass clazz) {
+Java_net_kdt_pojavlaunch_AmethystSDLNative_nativeIsBackground(JNIEnv *env, jclass clazz) {
     (void)env;
     (void)clazz;
     return sAppBackground ? JNI_TRUE : JNI_FALSE;
@@ -834,7 +835,7 @@ static void AMScheduleEmbedRetry(int attempt) {
 }
 
 JNIEXPORT void JNICALL
-Java_org_lwjgl_sdl_SDL3Bridge_nativeAttachWindow(JNIEnv *env,
+Java_net_kdt_pojavlaunch_AmethystSDLNative_nativeAttachWindow(JNIEnv *env,
                                                  jclass clazz,
                                                  jlong sdlWindow,
                                                  jlong uiWindow) {
