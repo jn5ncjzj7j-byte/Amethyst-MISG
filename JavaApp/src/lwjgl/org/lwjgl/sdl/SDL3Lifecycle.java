@@ -1,12 +1,16 @@
 package org.lwjgl.sdl;
 
+import net.kdt.pojavlaunch.AmethystSDLNative;
+
 import org.lwjgl.system.MemoryStack;
 
 final class SDL3Lifecycle {
     private SDL3Lifecycle() {
     }
 
-    static native boolean nativeIsBackground();
+    static boolean nativeIsBackground() {
+        return AmethystSDLNative.nativeIsBackground();
+    }
 
     private static boolean enabled = SDL3Config.BACKGROUND_PAUSE;
     private static boolean wasBackground;
