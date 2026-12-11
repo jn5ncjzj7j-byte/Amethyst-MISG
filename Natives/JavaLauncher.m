@@ -176,7 +176,6 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
 
     init_loadDefaultEnv();
     init_loadCustomEnv();
-    unsetenv("AME_VSYNC");
 
     DeviceGetJITFlags(YES); // refresh JIT flags right after loading env
     BOOL requiresTXMWorkaround = DeviceHasJITFlags(JIT_FLAG_FORCE_MIRRORED | JIT_FLAG_HAS_TXM);
@@ -453,6 +452,14 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         NSLog(@"[JavaLauncher] preferredGraphicsBackend=%@", graphicsBackend ?: @"(untouched)");
     }
     [MinecraftOptionUtils setupOptionsAtGameDir:gameDir graphicsBackend:graphicsBackend];
+    NSString *optionsPath = [gameDir stringByAppendingPathComponent:@"options.txt"];
+    [[MinecraftOptionUtils sharedInstance] loadFromPath:optionsPath];
+    NSString *vsyncPreference = [[MinecraftOptionUtils sharedInstance] getValueForKey:@"enableVsync"];
+    BOOL vsyncEnabled = !vsyncPreference ||
+        ([vsyncPreference caseInsensitiveCompare:@"false"] != NSOrderedSame && ![vsyncPreference isEqualToString:@"0"]);
+    setenv("AME_GAME_DIR", gameDir.fileSystemRepresentation, 1);
+    setenv("AME_VSYNC", vsyncEnabled ? "1" : "0", 1);
+    NSLog(@"[Vulkan] Minecraft VSync preference: %@", vsyncEnabled ? @"on" : @"off");
     
     int margc = -1;
     const char *margv[1000];
