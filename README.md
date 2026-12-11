@@ -49,6 +49,17 @@ The latest development workflow was restarted after its earlier job was cancelle
 
 </details>
 
+<details>
+<summary>🎮 Vulkan VSync loader fix — December 11, 2026</summary>
+
+- Found that the Amethyst Vulkan presentation shim was built as `libame_vulkan.dylib`, but LWJGL was not explicitly configured to load it.
+- The development branch now passes the absolute shim path using LWJGL's `org.lwjgl.vulkan.libname` property for native Vulkan sessions.
+- The shim can then apply Minecraft's `enableVsync` preference when creating the Vulkan swapchain. VSync ON selects FIFO when MoltenVK reports it as supported.
+- Added CI checks for the shim's exported Vulkan functions and the LWJGL loader configuration.
+- **Status: pending CI build and physical iPad verification.** The fix is not yet confirmed to work on-device.
+
+</details>
+
 ## Project Progress — MISG Development
 
 > **Estimated project completion: 66% · Estimated remaining work: 34%**
