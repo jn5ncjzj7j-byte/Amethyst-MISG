@@ -1,6 +1,7 @@
 package org.lwjgl.sdl;
 
 import java.nio.ByteBuffer;
+import net.kdt.pojavlaunch.AmethystSDLNative;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
@@ -84,18 +85,53 @@ final class SDL3Bridge {
         return inputWindowId;
     }
 
-    static native void nativePrepare();
-    static native void nativeLoaded();
-    static native boolean nativeInit(long functionAddress, int flags);
-    static native boolean nativeInitSubSystem(long functionAddress, int flags);
-    static native long nativeCreateWindow(long functionAddress, long title, int w, int h, long flags);
-    static native long nativeCreateWindowWithProperties(long functionAddress, int props);
-    static native void nativeAttachWindow(long sdlWindow, long uiWindow);
-    static native long nativeInvokeOnMain(long functionAddress, long a0, long a1, long a2, long a3);
-    static native void nativeRegisterInput();
-    static native void nativeSetGrabbing(boolean grabbing);
-    static native void nativeSetControllerPassthrough(boolean passthrough);
-    static native String nativeLastMainError();
+    static void nativePrepare() {
+        AmethystSDLNative.nativePrepare();
+    }
+
+    static void nativeLoaded() {
+        AmethystSDLNative.nativeLoaded();
+    }
+
+    static boolean nativeInit(long functionAddress, int flags) {
+        return AmethystSDLNative.nativeInit(functionAddress, flags);
+    }
+
+    static boolean nativeInitSubSystem(long functionAddress, int flags) {
+        return AmethystSDLNative.nativeInitSubSystem(functionAddress, flags);
+    }
+
+    static long nativeCreateWindow(long functionAddress, long title, int w, int h, long flags) {
+        return AmethystSDLNative.nativeCreateWindow(functionAddress, title, w, h, flags);
+    }
+
+    static long nativeCreateWindowWithProperties(long functionAddress, int props) {
+        return AmethystSDLNative.nativeCreateWindowWithProperties(functionAddress, props);
+    }
+
+    static void nativeAttachWindow(long sdlWindow, long uiWindow) {
+        AmethystSDLNative.nativeAttachWindow(sdlWindow, uiWindow);
+    }
+
+    static long nativeInvokeOnMain(long functionAddress, long a0, long a1, long a2, long a3) {
+        return AmethystSDLNative.nativeInvokeOnMain(functionAddress, a0, a1, a2, a3);
+    }
+
+    static void nativeRegisterInput() {
+        AmethystSDLNative.nativeRegisterInput(SDL3Bridge.class);
+    }
+
+    static void nativeSetGrabbing(boolean grabbing) {
+        AmethystSDLNative.nativeSetGrabbing(grabbing);
+    }
+
+    static void nativeSetControllerPassthrough(boolean passthrough) {
+        AmethystSDLNative.nativeSetControllerPassthrough(passthrough);
+    }
+
+    static String nativeLastMainError() {
+        return AmethystSDLNative.nativeLastMainError();
+    }
 
     // runs an SDL function on the iOS main thread. integer/pointer args only, returns raw x0
     static long invokeOnMain(long functionAddress, long a0, long a1, long a2, long a3) {
