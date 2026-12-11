@@ -105,13 +105,43 @@ static VkPresentModeKHR choosePresentMode(VkPresentModeKHR requested, int vsyncE
     return requested;
 }
 
+static int readVsyncPreference(void) {
+    const char *gameDir = getenv("AME_GAME_DIR");
+    if (gameDir && *gameDir) {
+        char path[4096];
+        int pathLength = snprintf(path, sizeof(path), "%s/options.txt", gameDir);
+        if (pathLength > 0 && (size_t)pathLength < sizeof(path)) {
+            FILE *file = fopen(path, "r");
+            if (file) {
+                char line[256];
+                int preference = -1;
+                while (fgets(line, sizeof(line), file)) {
+                    if (strncmp(line, "enableVsync:", 12) == 0) {
+                        const char *value = line + 12;
+                        if (strncmp(value, "false", 5) == 0 || value[0] == '0') preference = 0;
+                        if (strncmp(value, "true", 4) == 0 || value[0] == '1') preference = 1;
+                        break;
+                    }
+                }
+                fclose(file);
+                if (preference >= 0) return preference;
+            }
+        }
+    }
+    const char *vsyncValue = getenv("AME_VSYNC");
+    if (!vsyncValue || !*vsyncValue) return -1;
+    return strcmp(vsyncValue, "0") != 0 && strcmp(vsyncValue, "false") != 0;
+}
+
 static VkResult VKAPI_CALL wrappedCreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR *createInfo, const VkAllocationCallbacks *allocator, VkSwapchainKHR *swapchain) {
     PFN_vkCreateSwapchainKHR create = __atomic_load_n(&realCreateSwapchain, __ATOMIC_ACQUIRE);
     if (!create) return VK_ERROR_INITIALIZATION_FAILED;
     if (!createInfo) return create(device, createInfo, allocator, swapchain);
-    const char *vsyncValue = getenv("AME_VSYNC");
-    if (!vsyncValue || !*vsyncValue) return create(device, createInfo, allocator, swapchain);
-    int vsyncEnabled = strcmp(vsyncValue, "0") != 0 && strcmp(vsyncValue, "false") != 0;
+    int vsyncEnabled = readVsyncPreference();
+    if (vsyncEnabled < 0) {
+        fprintf(stderr, "[AmethystVulkan] VSync preference unavailable; preserving requested present mode %d\n", createInfo->presentMode);
+        return create(device, createInfo, allocator, swapchain);
+    }
     VkPresentModeKHR selected = choosePresentMode(createInfo->presentMode, vsyncEnabled);
     VkSwapchainCreateInfoKHR adjusted;
     const VkSwapchainCreateInfoKHR *effectiveInfo = createInfo;
