@@ -3,10 +3,33 @@
 #import "UIKit+hook.h"
 #import "config.h"
 #import "utils.h"
+#import <sys/sysctl.h>
 
 @interface PLPreferences()
 @end
 
+NSInteger AMRecommendedResolutionForCurrentDevice(NSString **chipName) {
+    char machine[128] = {0};
+    size_t size = sizeof(machine);
+    if (sysctlbyname("hw.machine", machine, &size, NULL, 0) != 0) {
+        if (chipName) *chipName = @"Unknown chip";
+        return 100;
+    }
+    NSString *model = [NSString stringWithUTF8String:machine];
+    NSString *chip = @"Unknown chip";
+    NSInteger resolution = 100;
+    if ([model hasPrefix:@"iPad13,4"] || [model hasPrefix:@"iPad13,5"] || [model hasPrefix:@"iPad13,6"] || [model hasPrefix:@"iPad13,7"] || [model hasPrefix:@"iPad13,8"] || [model hasPrefix:@"iPad13,9"] || [model hasPrefix:@"iPad13,10"] || [model hasPrefix:@"iPad13,11"] || [model hasPrefix:@"iPad13,16"] || [model hasPrefix:@"iPad13,17"]) { chip = @"M1"; resolution = 75; }
+    else if ([model hasPrefix:@"iPad14,3"] || [model hasPrefix:@"iPad14,4"] || [model hasPrefix:@"iPad14,8"] || [model hasPrefix:@"iPad14,9"]) { chip = @"M2"; resolution = 75; }
+    else if ([model hasPrefix:@"iPad15,3"] || [model hasPrefix:@"iPad15,4"] || [model hasPrefix:@"iPad15,5"] || [model hasPrefix:@"iPad15,6"]) { chip = @"M3"; resolution = 100; }
+    else if ([model hasPrefix:@"iPad16,3"] || [model hasPrefix:@"iPad16,4"] || [model hasPrefix:@"iPad16,5"] || [model hasPrefix:@"iPad16,6"]) { chip = @"M4"; resolution = 100; }
+    else if ([model hasPrefix:@"iPhone11,"] || [model isEqualToString:@"iPhone12,8"] || [model hasPrefix:@"iPad12,"]) { chip = @"A13"; resolution = 37; }
+    else if ([model hasPrefix:@"iPhone12,"] || [model isEqualToString:@"iPad13,1"] || [model isEqualToString:@"iPad13,2"] || [model isEqualToString:@"iPad13,18"] || [model isEqualToString:@"iPad13,19"]) { chip = @"A14"; resolution = 45; }
+    else if ([model hasPrefix:@"iPhone13,"] || [model isEqualToString:@"iPhone14,2"] || [model isEqualToString:@"iPhone14,3"] || [model isEqualToString:@"iPhone14,4"] || [model isEqualToString:@"iPhone14,5"] || [model isEqualToString:@"iPhone14,7"] || [model isEqualToString:@"iPhone14,8"] || [model isEqualToString:@"iPad14,1"] || [model isEqualToString:@"iPad14,2"]) { chip = @"A15"; resolution = 55; }
+    else if ([model isEqualToString:@"iPhone15,4"] || [model isEqualToString:@"iPhone15,5"] || [model isEqualToString:@"iPad15,7"] || [model isEqualToString:@"iPad15,8"]) { chip = @"A16"; resolution = 60; }
+    else if ([model isEqualToString:@"iPhone15,3"] || [model hasPrefix:@"iPhone16,"] || [model isEqualToString:@"iPad16,1"] || [model isEqualToString:@"iPad16,2"]) { chip = @"A17"; resolution = 70; }
+    if (chipName) *chipName = chip;
+    return resolution;
+}
 @implementation PLPreferences
 
 + (id)defaultPrefForGlobal:(BOOL)global {
@@ -169,6 +192,15 @@
                 }
             }
         }
+    }
+
+    NSString *detectedChip = nil;
+    NSInteger recommendedResolution = AMRecommendedResolutionForCurrentDevice(&detectedChip);
+    NSMutableDictionary *internalPreferences = self.globalPref[@"internal"];
+    if (![internalPreferences[@"resolution_recommendation_version"] boolValue]) {
+        self.globalPref[@"video"][@"resolution"] = @(recommendedResolution);
+        internalPreferences[@"resolution_recommendation_version"] = @1;
+        NSLog(@"[Resolution] Applied %@ recommended render resolution: %ld%%", detectedChip, (long)recommendedResolution);
     }
 
     [self saveGlobalPref];
