@@ -129,7 +129,7 @@ void init_loadCustomJvmFlags(int* argc, const char** argv) {
 
 static BOOL versionNeedsLegacyOpenGL(NSString *versionId) {
     if (![versionId isKindOfClass:NSString.class]) return NO;
-    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"(?<![\\\\d.])(\\\\d+)\\\\.(\\\\d+)(?:\\\\.(\\\\d+))?" options:0 error:nil];
+    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"(?<![\\d.])(\\d+)\\.(\\d+)(?:\\.(\\d+))?" options:0 error:nil];
     NSTextCheckingResult *match = [re firstMatchInString:versionId options:0 range:NSMakeRange(0, versionId.length)];
     if (!match) return NO;
     NSInteger major = [[versionId substringWithRange:[match rangeAtIndex:1]] integerValue];
