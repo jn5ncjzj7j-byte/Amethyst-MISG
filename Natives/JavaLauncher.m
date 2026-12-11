@@ -498,6 +498,11 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     }
     margv[++margc] = [NSString stringWithFormat:@"-Djava.library.path=%@", javaLibraryPath].UTF8String;
     margv[++margc] = [NSString stringWithFormat:@"-Dorg.lwjgl.librarypath=%@", javaLibraryPath].UTF8String;
+    if (ame_renderer_is_vulkan_native(ame_renderer_from_name(getenv("AME_RENDERER")))) {
+        NSString *vulkanShimPath = [frameworksPath stringByAppendingPathComponent:@"libame_vulkan.dylib"];
+        margv[++margc] = [NSString stringWithFormat:@"-Dorg.lwjgl.vulkan.libname=%@", vulkanShimPath].UTF8String;
+        NSLog(@"[Vulkan] LWJGL Vulkan loader set to Amethyst presentation shim: %@", vulkanShimPath);
+    }
     if ([lwjgl.version isEqualToString:@"3.4.3"]) {
         margv[++margc] = "-Dorg.lwjgl.shaderc.spirv_tools.libname=SPIRV-Tools";
     }
