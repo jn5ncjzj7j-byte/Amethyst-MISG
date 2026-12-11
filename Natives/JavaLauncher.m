@@ -407,6 +407,15 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     setenv("JAVA_HOME", javaHome.UTF8String, 1);
     NSLog(@"[JavaLauncher] JAVA_HOME has been set to %@", javaHome);
 
+    NSString *libjlipath8 = [NSString stringWithFormat:@"%@/lib/jli/libjli.dylib", javaHome];
+    NSString *libjlipath11 = [NSString stringWithFormat:@"%@/lib/libjli.dylib", javaHome];
+    char resolvedJLIPath[PATH_MAX] = {0};
+    struct stat jliStat = {0};
+    BOOL isJava8 = realpath(libjlipath8.fileSystemRepresentation, resolvedJLIPath) != NULL
+        && stat(resolvedJLIPath, &jliStat) == 0
+        && S_ISREG(jliStat.st_mode)
+        && jliStat.st_size > 0;
+
     int allocmem;
     NSString *profileRAM = [PLProfiles resolveKeyForCurrentProfile:@"ramAllocation"];
     if (profileRAM.length > 0 && ![profileRAM isEqualToString:@"auto"]) {
@@ -582,14 +591,6 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     margv[++margc] = "-Dfml.earlyprogresswindow=false";
 
     // Load java
-    NSString *libjlipath8 = [NSString stringWithFormat:@"%@/lib/jli/libjli.dylib", javaHome];
-    NSString *libjlipath11 = [NSString stringWithFormat:@"%@/lib/libjli.dylib", javaHome];
-    char resolvedJLIPath[PATH_MAX] = {0};
-    struct stat jliStat = {0};
-    BOOL isJava8 = realpath(libjlipath8.fileSystemRepresentation, resolvedJLIPath) != NULL
-        && stat(resolvedJLIPath, &jliStat) == 0
-        && S_ISREG(jliStat.st_mode)
-        && jliStat.st_size > 0;
     if (!isJava8) {
         memset(resolvedJLIPath, 0, sizeof(resolvedJLIPath));
         if (realpath(libjlipath11.fileSystemRepresentation, resolvedJLIPath) == NULL
