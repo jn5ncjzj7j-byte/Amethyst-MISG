@@ -1,3 +1,10 @@
+## SDL3 JNI class-loader fix (December 11, 2026)
+- Moved SDL3 native method declarations to a launcher-owned Java bridge so JNI resolution does not depend on the Minecraft/Fabric LWJGL class loader.
+- Kept the SDL3 Java API as wrappers and pass the SDL3 callback class explicitly to native input registration.
+- Added the SDL background lifecycle hook to the same launcher-owned bridge.
+- Updated IPA validation to check the new JNI exports.
+- CI build and iPad runtime verification are pending.
+
 ## Legacy Minecraft Compatibility (December 11, 2026)
 - Route Minecraft 1.12.x and older to the GL4ES compatibility renderer when using MISG Rendered, instead of starting the Zink/MoltenVK translation path.
 - Limit Java 8 compiler concurrency and tiering for legacy versions to reduce native-memory pressure during startup.
