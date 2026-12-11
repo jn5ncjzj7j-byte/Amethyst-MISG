@@ -200,6 +200,16 @@ jobs:
           for lib in libMobileGL libmobileglues libmcmetal libame_vulkan libAFNetworking libawt_xawt libAmethystAccountJNI libtinygl4angle; do
             test -s "$app/Frameworks/$lib.dylib"
           done
+          vulkan_shim_symbols="$(nm -gU "$app/Frameworks/libame_vulkan.dylib" | awk '{print $NF}')"
+          for symbol in _vkCreateInstance _vkGetInstanceProcAddr _vkGetDeviceProcAddr _vkEnumerateInstanceVersion _vkEnumerateInstanceExtensionProperties; do
+            if ! grep -Fxq "$symbol" <<< "$vulkan_shim_symbols"; then
+              echo "::error::Missing Vulkan shim export: $symbol"
+              exit 1
+            fi
+          done
+          executable_strings="$(strings "$app/AngelAuraAmethyst")"
+          grep -Fq "org.lwjgl.vulkan.libname" <<< "$executable_strings"
+          grep -Fq "libame_vulkan.dylib" <<< "$executable_strings"
           test -s "$app/libs/launcher.jar"
           bridge_bytecode="$("$JAVA_HOME/bin/javap" -classpath "$app/libs/launcher.jar" -c -p net.kdt.pojavlaunch.AmethystSDLNative)"
           grep -Fq "java/lang/System.load" <<< "$bridge_bytecode"
