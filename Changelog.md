@@ -1,8 +1,8 @@
 ## SDL3 JNI class-loader fix (December 11, 2026)
-- Moved SDL3 native method declarations to a launcher-owned Java bridge so JNI resolution does not depend on the Minecraft/Fabric LWJGL class loader.
-- Kept the SDL3 Java API as wrappers and pass the SDL3 callback class explicitly to native input registration.
-- Added the SDL background lifecycle hook to the same launcher-owned bridge.
-- Updated IPA validation to check the new JNI exports.
+- Load `AngelAuraAmethyst` from `AmethystSDLNative`'s static initializer so the JNI library is associated with the exact class loader that defines the native methods.
+- Removed the earlier load from `PojavLauncher`, which could load the library in a parent class loader while Fabric's Knot class loader defined `AmethystSDLNative`.
+- Keep the SDL3 Java API as wrappers and pass the SDL3 callback class explicitly to native input registration.
+- Keep IPA checks for every exported SDL JNI method and add a bytecode check that the bridge performs its class-local library load.
 - CI build and iPad runtime verification are pending.
 
 ## Legacy Minecraft Compatibility (December 11, 2026)
