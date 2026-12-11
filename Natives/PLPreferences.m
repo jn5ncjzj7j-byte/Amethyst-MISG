@@ -24,9 +24,10 @@ NSInteger AMRecommendedResolutionForCurrentDevice(NSString **chipName) {
     else if ([model hasPrefix:@"iPad16,3"] || [model hasPrefix:@"iPad16,4"] || [model hasPrefix:@"iPad16,5"] || [model hasPrefix:@"iPad16,6"]) { chip = @"M4"; resolution = 100; }
     else if ([model hasPrefix:@"iPhone11,"] || [model isEqualToString:@"iPhone12,8"] || [model hasPrefix:@"iPad12,"]) { chip = @"A13"; resolution = 37; }
     else if ([model hasPrefix:@"iPhone12,"] || [model isEqualToString:@"iPad13,1"] || [model isEqualToString:@"iPad13,2"] || [model isEqualToString:@"iPad13,18"] || [model isEqualToString:@"iPad13,19"]) { chip = @"A14"; resolution = 45; }
-    else if ([model hasPrefix:@"iPhone13,"] || [model isEqualToString:@"iPhone14,2"] || [model isEqualToString:@"iPhone14,3"] || [model isEqualToString:@"iPhone14,4"] || [model isEqualToString:@"iPhone14,5"] || [model isEqualToString:@"iPhone14,7"] || [model isEqualToString:@"iPhone14,8"] || [model isEqualToString:@"iPad14,1"] || [model isEqualToString:@"iPad14,2"]) { chip = @"A15"; resolution = 55; }
-    else if ([model isEqualToString:@"iPhone15,4"] || [model isEqualToString:@"iPhone15,5"] || [model isEqualToString:@"iPad15,7"] || [model isEqualToString:@"iPad15,8"]) { chip = @"A16"; resolution = 60; }
-    else if ([model isEqualToString:@"iPhone15,3"] || [model hasPrefix:@"iPhone16,"] || [model isEqualToString:@"iPad16,1"] || [model isEqualToString:@"iPad16,2"]) { chip = @"A17"; resolution = 70; }
+    else if ([model hasPrefix:@"iPhone13,"]) { chip = @"A14"; resolution = 45; }
+    else if ([model isEqualToString:@"iPhone14,2"] || [model isEqualToString:@"iPhone14,3"] || [model isEqualToString:@"iPhone14,4"] || [model isEqualToString:@"iPhone14,5"] || [model isEqualToString:@"iPhone14,7"] || [model isEqualToString:@"iPhone14,8"] || [model isEqualToString:@"iPad14,1"] || [model isEqualToString:@"iPad14,2"]) { chip = @"A15"; resolution = 55; }
+    else if ([model isEqualToString:@"iPhone15,2"] || [model isEqualToString:@"iPhone15,3"] || [model isEqualToString:@"iPhone15,4"] || [model isEqualToString:@"iPhone15,5"] || [model isEqualToString:@"iPad15,7"] || [model isEqualToString:@"iPad15,8"]) { chip = @"A16"; resolution = 60; }
+    else if ([model hasPrefix:@"iPhone16,"] || [model isEqualToString:@"iPad16,1"] || [model isEqualToString:@"iPad16,2"]) { chip = @"A17"; resolution = 70; }
     if (chipName) *chipName = chip;
     return resolution;
 }
