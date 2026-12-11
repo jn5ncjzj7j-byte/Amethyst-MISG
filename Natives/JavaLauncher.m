@@ -127,6 +127,16 @@ void init_loadCustomJvmFlags(int* argc, const char** argv) {
     }
 }
 
+static BOOL versionNeedsLegacyOpenGL(NSString *versionId) {
+    if (![versionId isKindOfClass:NSString.class]) return NO;
+    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"(?<![\\\\d.])(\\\\d+)\\\\.(\\\\d+)(?:\\\\.(\\\\d+))?" options:0 error:nil];
+    NSTextCheckingResult *match = [re firstMatchInString:versionId options:0 range:NSMakeRange(0, versionId.length)];
+    if (!match) return NO;
+    NSInteger major = [[versionId substringWithRange:[match rangeAtIndex:1]] integerValue];
+    NSInteger minor = [[versionId substringWithRange:[match rangeAtIndex:2]] integerValue];
+    return major == 1 && minor <= 12;
+}
+
 static BOOL versionIsMinecraft261OrNewer(NSString *versionId) {
     if (![versionId isKindOfClass:NSString.class]) return NO;
     NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"(?<![\\d.])(\\d{2})\\.(\\d+)" options:0 error:nil];
@@ -259,8 +269,13 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
             renderer = @"auto";
         }
         if ([renderer isEqualToString:@"misg-rendered"]) {
-            NSString *selectedBackend = gameHasVulkanBackend ? @RENDERER_NAME_MOLTENVK : @RENDERER_NAME_VK_ZINK;
-            NSLog(@"[MISG RENDERER] Selected backend: %@ for %@", selectedBackend, launchTarget[@"id"] ?: launchTarget[@"inheritsFrom"] ?: @"unknown version");
+            NSString *versionForRenderer = launchTarget[@"id"] ?: launchTarget[@"inheritsFrom"] ?: @"unknown version";
+            BOOL needsLegacyGL = versionNeedsLegacyOpenGL(versionForRenderer) ||
+                versionNeedsLegacyOpenGL(launchTarget[@"inheritsFrom"]);
+            NSString *selectedBackend = gameHasVulkanBackend ? @RENDERER_NAME_MOLTENVK :
+                (needsLegacyGL ? @RENDERER_NAME_GL4ES : @RENDERER_NAME_VK_ZINK);
+            NSLog(@"[MISG RENDERER] Selected backend: %@ for %@%@", selectedBackend, versionForRenderer,
+                  needsLegacyGL ? @" (legacy OpenGL compatibility)" : @"");
             renderer = selectedBackend;
         }
         if (ame_renderer_from_name(renderer.UTF8String) == AME_RENDERER_UNKNOWN) {
@@ -449,6 +464,11 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     }
     margv[++margc] = "-Xms128M";
     margv[++margc] = [NSString stringWithFormat:@"-Xmx%dM", allocmem].UTF8String;
+    if (isJava8 && [launchTarget isKindOfClass:NSDictionary.class] &&
+        (versionNeedsLegacyOpenGL(launchTarget[@"id"]) || versionNeedsLegacyOpenGL(launchTarget[@"inheritsFrom"]))) {
+        margv[++margc] = "-XX:CICompilerCount=1";
+        margv[++margc] = "-XX:TieredStopAtLevel=1";
+    }
     
     NSString *frameworksPath = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks"];
     NSString *lwjglNativeSubfolder = lwjgl.nativeSubfolder;
