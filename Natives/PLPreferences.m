@@ -21,7 +21,6 @@
             @"renderer": @"misg-rendered",
             @"resolution": @(100),
             @"max_framerate": @YES,
-            @"vsync_enabled": @YES,
             @"performance_hud": @NO,
             @"mobilegl_fast_shader_load": @NO,
             @"mobilegl_buffer_compat": @NO,
