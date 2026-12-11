@@ -1,3 +1,10 @@
+## Vulkan VSync loader wiring — 2026-12-11
+- Fixed the missing connection between LWJGL and the Amethyst Vulkan presentation shim. The shim was built and packaged as `libame_vulkan.dylib`, but LWJGL was not explicitly told to load it.
+- Native Vulkan sessions now pass the absolute shim path through LWJGL's `org.lwjgl.vulkan.libname` configuration before Minecraft initializes Vulkan.
+- Added CI validation for the shim's Vulkan exports and the launcher's LWJGL loader configuration.
+- The shim reads Minecraft's `enableVsync` preference and selects FIFO when enabled, subject to the present modes exposed by MoltenVK.
+- CI build and physical iPad verification are pending. Actual VSync behavior must be tested on-device before this is considered fixed.
+
 ## Legacy Minecraft iPad Display Sizing — 2026-12-11
 - Added legacy-version detection for Minecraft 1.12.x and older supported 1.x releases.
 - Uses a full-size framebuffer and native display scale for these versions instead of applying the launcher render-resolution percentage to the EGL surface dimensions.
