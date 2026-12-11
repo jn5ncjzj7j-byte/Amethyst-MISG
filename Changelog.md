@@ -468,3 +468,10 @@ You're helping to shape our future while we work to build a release.
 
 - Hardened runtime release metadata parsing and reject archives with missing or unsupported Java version information.
 - Verify that the installed archive's Java major version matches the version declared in the resource catalog before keeping it installed.
+
+
+### Vulkan VSync preference bridge — 2026-12-11
+- Restored the connection between Minecraft's saved `enableVsync` option and the Vulkan swapchain shim.
+- The shim reads the current `options.txt` value when a swapchain is created, selecting FIFO when VSync is enabled and an unsynchronized mode when disabled and supported.
+- Preserves the game's requested present mode when the preference cannot be read.
+- Build and on-device verification are pending.
