@@ -1,3 +1,10 @@
+## Version Profile Editing and Automatic Paths (December 11, 2026)
+- Fixed profile editing so changing an existing profile updates its existing entry instead of creating a second profile.
+- Automatically names a profile after the selected Minecraft version.
+- Automatically assigns the profile directory as `vanilla/<profile-name>`, preserving version dots in folder names.
+- Updates the automatic directory when the selected version changes while leaving manually customized directories intact.
+- Build and iPad profile-editing verification are pending.
+
 ## Device-based recommended render resolution (December 11, 2026)
 - Detect the Apple device model and choose a default render resolution based on its chip family.
 - Added recommended defaults: A13 37%, A14 45%, A15 55%, A16 60%, A17 70%, M1–M2 75%, and M3 or newer 100%.
