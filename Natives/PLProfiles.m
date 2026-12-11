@@ -23,7 +23,6 @@ NSNotificationName const PLProfilesDidChangeNotification = @"PLProfilesDidChange
 }
 
 + (NSString *)defaultGameDirectoryForProfileName:(NSString *)name versionID:(NSString *)versionID {
-    NSString *version = [versionID.lowercaseString stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     NSString *folder = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"] invertedSet];
     folder = [[folder componentsSeparatedByCharactersInSet:invalid] componentsJoinedByString:@"_"];
