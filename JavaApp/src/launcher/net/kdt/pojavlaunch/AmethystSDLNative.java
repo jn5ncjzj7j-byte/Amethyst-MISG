@@ -1,6 +1,14 @@
 package net.kdt.pojavlaunch;
 
 public final class AmethystSDLNative {
+    static {
+        String bundlePath = System.getenv("BUNDLE_PATH");
+        if (bundlePath == null || bundlePath.isEmpty()) {
+            throw new UnsatisfiedLinkError("BUNDLE_PATH is not set; cannot load Amethyst native bridge");
+        }
+        System.load(bundlePath + "/AngelAuraAmethyst");
+    }
+
     private AmethystSDLNative() {
     }
 
