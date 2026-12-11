@@ -18,6 +18,8 @@ void importLauncherConfigFromDictionary(NSDictionary *config);
 
 void resetWarnings();
 
+NSInteger AMRecommendedResolutionForCurrentDevice(NSString **chipName);
+
 BOOL getEntitlementValue(NSString *key);
 
 UIEdgeInsets getDefaultSafeArea();
