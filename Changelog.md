@@ -1,3 +1,10 @@
+## Legacy Minecraft iPad Display Sizing — 2026-12-11
+- Added legacy-version detection for Minecraft 1.12.x and older supported 1.x releases.
+- Uses a full-size framebuffer and native display scale for these versions instead of applying the launcher render-resolution percentage to the EGL surface dimensions.
+- Prevents the reduced-resolution GL4ES framebuffer from appearing as a small image in the lower-left corner rather than filling the iPad display.
+- This compatibility path intentionally prioritizes correct full-screen presentation; the normal resolution preference remains unchanged for modern Minecraft versions.
+- CI build and physical iPad verification are pending.
+
 ## SDL3 JNI class-loader fix (December 11, 2026)
 - Load `AngelAuraAmethyst` from `AmethystSDLNative`'s static initializer so the JNI library is associated with the exact class loader that defines the native methods.
 - Removed the earlier load from `PojavLauncher`, which could load the library in a parent class loader while Fabric's Knot class loader defined `AmethystSDLNative`.
