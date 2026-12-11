@@ -40,6 +40,17 @@ int memorystatus_control(uint32_t command, int32_t pid, uint32_t flags, void *bu
 static int currentHotbarSlot = -1;
 static GameSurfaceView* pojavWindow;
 
+static BOOL AMVersionNeedsLegacyFullscreen(NSDictionary *metadata) {
+    NSString *versionId = [metadata[@"id"] isKindOfClass:NSString.class] ? metadata[@"id"] : nil;
+    if (!versionId.length) return NO;
+    NSRegularExpression *expression = [NSRegularExpression regularExpressionWithPattern:@"(?<![\\d.])(\\d+)\\.(\\d+)(?:\\.(\\d+))?" options:0 error:nil];
+    NSTextCheckingResult *match = [expression firstMatchInString:versionId options:0 range:NSMakeRange(0, versionId.length)];
+    if (!match) return NO;
+    NSInteger major = [[versionId substringWithRange:[match rangeAtIndex:1]] integerValue];
+    NSInteger minor = [[versionId substringWithRange:[match rangeAtIndex:2]] integerValue];
+    return major == 1 && minor <= 12;
+}
+
 static dispatch_semaphore_t AMDisplayRefreshSemaphore(void) {
     static dispatch_semaphore_t semaphore;
     static dispatch_once_t onceToken;
@@ -584,18 +595,25 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
     }
 
     resolutionScale = getPrefFloat(@"video.resolution") / 100.0;
-    // ANGLE sizes its drawable from bounds * contentsScale and ignores drawableSize, MoltenVK compares the two
     ame_renderer_t renderer = ame_renderer_from_name(getenv("AME_RENDERER"));
     BOOL vulkanNative = ame_renderer_is_vulkan_native(renderer) || AMVulkanNativeActive();
+    BOOL legacyFullscreen = AMVersionNeedsLegacyFullscreen(self.metadata);
     BOOL scaledByLayer = ame_renderer_uses_angle(renderer) || vulkanNative;
-    self.surfaceView.layer.contentsScale = scaledByLayer ? self.screenScale * resolutionScale : self.screenScale;
+    CGFloat effectiveResolutionScale = legacyFullscreen ? 1.0 : resolutionScale;
+    self.surfaceView.layer.contentsScale = scaledByLayer && !legacyFullscreen
+        ? self.screenScale * resolutionScale
+        : self.screenScale;
 
-    physicalWidth = roundf(self.surfaceView.frame.size.width * self.screenScale);
-    physicalHeight = roundf(self.surfaceView.frame.size.height * self.screenScale);
+    physicalWidth = roundf(self.surfaceView.bounds.size.width * self.screenScale);
+    physicalHeight = roundf(self.surfaceView.bounds.size.height * self.screenScale);
 
-    // Minecraft's internal render resolution.
-    windowWidth = roundf(physicalWidth * resolutionScale);
-    windowHeight = roundf(physicalHeight * resolutionScale);
+    windowWidth = roundf(physicalWidth * effectiveResolutionScale);
+    windowHeight = roundf(physicalHeight * effectiveResolutionScale);
+
+    if (legacyFullscreen) {
+        NSLog(@"[LegacyDisplay] Minecraft %@ uses a full-size framebuffer to prevent the GL4ES surface from rendering in a corner (resolution preference %@%%).",
+              self.metadata[@"id"] ?: @"legacy version", @(getPrefFloat(@"video.resolution")));
+    }
 
     // Resolution should not be odd.
     if ((windowWidth % 2) != 0) {
