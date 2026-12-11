@@ -1,3 +1,9 @@
+## Use Minecraft's in-game VSync setting (December 11, 2026)
+- Removed the duplicate launcher-level VSync toggle from Video settings.
+- Stopped forcing Vulkan swapchain present mode from the launcher preference so Minecraft's own VSync option controls presentation.
+- Vulkan now receives the present mode requested by the game; FIFO remains the synchronized mode when Minecraft enables VSync.
+- Build and on-device verification are pending.
+
 ## App icon packaging fix (December 9, 2026)
 - Confirmed the uploaded planet artwork is present in the primary AppIcon-Light asset catalog.
 - Found that the pre-rendered AppIcon-Light PNGs in Natives/resources still contained the previous cube logo.
