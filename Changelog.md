@@ -1,3 +1,8 @@
+## Legacy Minecraft Compatibility (December 11, 2026)
+- Route Minecraft 1.12.x and older to the GL4ES compatibility renderer when using MISG Rendered, instead of starting the Zink/MoltenVK translation path.
+- Limit Java 8 compiler concurrency and tiering for legacy versions to reduce native-memory pressure during startup.
+- Build and device verification are pending.
+
 ## Version Profile Editing and Automatic Paths (December 11, 2026)
 - Fixed profile editing so changing an existing profile updates its existing entry instead of creating a second profile.
 - Automatically names a profile after the selected Minecraft version.
