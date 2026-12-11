@@ -201,6 +201,8 @@ jobs:
             test -s "$app/Frameworks/$lib.dylib"
           done
           test -s "$app/libs/launcher.jar"
+          bridge_bytecode="$("$JAVA_HOME/bin/javap" -classpath "$app/libs/launcher.jar" -c -p net.kdt.pojavlaunch.AmethystSDLNative)"
+          grep -Fq "java/lang/System.load" <<< "$bridge_bytecode"
           test -s "$app/libs/patchjna_agent.jar"
           test -s "$app/Frameworks/lwjgl343/libSPIRV-Tools.dylib"
           test -s "$app/Frameworks/lwjgl343/libshaderc.dylib"
