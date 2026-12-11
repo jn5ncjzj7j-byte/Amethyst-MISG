@@ -254,12 +254,10 @@
     };
 
     // Obtain all the lists
-    self.oldName = self.getPreference(nil, @"name");
-    if ([self.oldName length] == 0) {
-        self.setPreference(nil, @"name", @"New Profile");
-    }
-    NSString *initialName = self.profile[@"name"] ?: @"New Profile";
-    NSString *initialVersion = self.profile[@"lastVersionId"] ?: @"latest-release";
+    self.oldName = [self.profile[@"name"] isKindOfClass:NSString.class] ? self.profile[@"name"] : @"";
+    NSString *initialVersion = [self.profile[@"lastVersionId"] isKindOfClass:NSString.class] ? self.profile[@"lastVersionId"] : @"latest-release";
+    if (!self.oldName.length) self.profile[@"name"] = initialVersion;
+    NSString *initialName = self.profile[@"name"];
     NSString *currentGameDir = self.profile[@"gameDir"];
     NSString *defaultGameDir = [PLProfiles defaultGameDirectoryForProfileName:initialName versionID:initialVersion];
     if (!currentGameDir.length || [currentGameDir isEqualToString:@"."]) {
@@ -380,24 +378,21 @@
         self.profile[@"gameDir"] = [PLProfiles defaultGameDirectoryForProfileName:self.profile[@"name"] versionID:self.profile[@"lastVersionId"]];
     }
 
-    if ([self.oldName isEqualToString:self.profile[@"name"]]) {
-        // Not a rename, directly create/replace
-        PLProfiles.current.profiles[self.oldName] = self.profile;
-    } else if (!PLProfiles.current.profiles[self.profile[@"name"]]) {
-        // A rename, remove then re-add to update its key name
-        if (self.oldName.length > 0) {
-            [PLProfiles.current.profiles removeObjectForKey:self.oldName];
-        }
-        PLProfiles.current.profiles[self.profile[@"name"]] = self.profile;
-        // Update selected name
-        if ([PLProfiles.current.selectedProfileName isEqualToString:self.oldName]) {
-            PLProfiles.current.selectedProfileName = self.profile[@"name"];
-        }
-    } else {
-        // Cancel rename since a profile with the same name already exists
+    NSString *newName = [self.profile[@"name"] isKindOfClass:NSString.class] ? [self.profile[@"name"] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] : @"";
+    if (!newName.length) newName = self.profile[@"lastVersionId"] ?: @"latest-release";
+    self.profile[@"name"] = newName;
+    NSString *existingName = self.oldName ?: @"";
+    BOOL isExistingProfile = existingName.length > 0 && PLProfiles.current.profiles[existingName] != nil;
+    if (isExistingProfile && ![existingName isEqualToString:newName] && PLProfiles.current.profiles[newName]) {
         showDialog(localize(@"Error", nil), localize(@"profile.error.name_exists", nil));
-        // Skip dismissing this view controller
         return;
+    }
+    if (isExistingProfile && ![existingName isEqualToString:newName]) {
+        [PLProfiles.current.profiles removeObjectForKey:existingName];
+    }
+    PLProfiles.current.profiles[newName] = self.profile;
+    if (isExistingProfile && [PLProfiles.current.selectedProfileName isEqualToString:existingName]) {
+        PLProfiles.current.selectedProfileName = newName;
     }
 
     [PLProfiles.current save];
@@ -449,6 +444,10 @@
     NEXAMinecraftVersionPickerController *picker = [[NEXAMinecraftVersionPickerController alloc] initWithCurrentVersion:sender.text selectionHandler:^(NSString *version) {
         sender.text = version;
         [self textFieldDidEndEditing:sender];
+        self.profile[@"name"] = version;
+        self.profile[@"gameDir"] = [PLProfiles defaultGameDirectoryForProfileName:version versionID:version];
+        self.initialAutoGameDir = self.profile[@"gameDir"];
+        [self.tableView reloadData];
     }];
     UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:picker];
     navigation.modalPresentationStyle = UIModalPresentationFormSheet;
