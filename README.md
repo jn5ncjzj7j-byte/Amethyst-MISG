@@ -34,6 +34,21 @@ Java 8, Java 17, Java 21, and Java 25 are downloaded through the MISG-Resources 
 This split allows catalog metadata and package links to change without rebuilding the app. Native launcher changes still require a new app build. Downloading a package does not make an arbitrary desktop Java distribution compatible with iOS; each package must be validated for the target iOS execution and signing environment.
 
 </details>
+<details>
+<summary>🧩 Recent compatibility work — December 11, 2026</summary>
+
+The following changes are committed to the `nexa/migrate-launcher-redesign-fixes` development branch. They are not yet confirmed by a completed build and physical iPad testing.
+
+- **Legacy Minecraft display sizing:** Minecraft 1.12.x and older supported 1.x versions use a full-size framebuffer so the game can fill the iPad display instead of appearing in a small lower-left area. This compatibility path currently uses an effective **100% framebuffer scale** for legacy versions. It does not change the saved resolution preference.
+- **A14 resolution recommendation:** The normal resolution setting's recommended value for an A14 device remains **45%**. The legacy full-screen compatibility path temporarily overrides the effective render scale to 100% for the affected old versions; modern versions continue to use the selected resolution setting.
+- **Minecraft 1.12.2 startup:** The supplied test reaches Java 8, GL4ES, GLFW/EGL context creation, resource reload, and sound initialization, then exits with code 0. The reason it exits before reaching the title screen is still under investigation.
+- **SDL3 JNI loading:** The native bridge is now loaded from the static initializer of `AmethystSDLNative`, so the library is associated with the class loader that defines the native methods.
+- **Vulkan VSync:** The preference bridge is implemented, but actual FIFO presentation and the observed VSync behavior are not yet confirmed on-device. Do not consider Vulkan VSync fixed yet.
+
+The latest development workflow was restarted after its earlier job was cancelled. Build and device verification are still pending.
+
+</details>
+
 ## Project Progress — MISG Development
 
 > **Estimated project completion: 66% · Estimated remaining work: 34%**
