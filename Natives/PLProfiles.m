@@ -24,19 +24,13 @@ NSNotificationName const PLProfilesDidChangeNotification = @"PLProfilesDidChange
 
 + (NSString *)defaultGameDirectoryForProfileName:(NSString *)name versionID:(NSString *)versionID {
     NSString *version = [versionID.lowercaseString stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    NSString *type = @"vanilla";
-    if ([version hasPrefix:@"fabric-loader-"]) type = @"fabric";
-    else if ([version hasPrefix:@"quilt-loader-"]) type = @"quilt";
-    else if ([version containsString:@"neoforge"] || [version hasPrefix:@"neoforge-"]) type = @"neoforge";
-    else if ([version containsString:@"forge"] || [version hasPrefix:@"forge-"]) type = @"forge";
-    NSString *folder = [name.lowercaseString stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    folder = [folder stringByReplacingOccurrencesOfString:@" " withString:@"_"];
-    NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyz0123456789-_"] invertedSet];
+    NSString *folder = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"] invertedSet];
     folder = [[folder componentsSeparatedByCharactersInSet:invalid] componentsJoinedByString:@"_"];
     while ([folder containsString:@"__"]) folder = [folder stringByReplacingOccurrencesOfString:@"__" withString:@"_"];
-    folder = [folder stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"_-"]];
+    folder = [folder stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"_"]];
     if (!folder.length) folder = @"instance";
-    return [NSString stringWithFormat:@"%@/%@", type, folder];
+    return [NSString stringWithFormat:@"vanilla/%@", folder];
 }
 
 + (PLProfiles *)current {
