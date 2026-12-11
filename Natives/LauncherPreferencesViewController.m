@@ -664,6 +664,7 @@ static void AmethystRefreshLauncherFont(void) {
               @"pickList": self.rendererList
             },
             @{@"key": @"resolution",
+              @"title": [NSString stringWithFormat:@"Resolution · %ld%% recommended", (long)AMRecommendedResolutionForCurrentDevice(nil)],
               @"hasDetail": @YES,
               @"icon": @"viewfinder",
               @"type": self.typeSlider,
