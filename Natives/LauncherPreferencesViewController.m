@@ -675,12 +675,6 @@ static void AmethystRefreshLauncherFont(void) {
               @"icon": @"timelapse",
               @"type": self.typeSwitch
             },
-            @{@"key": @"vsync_enabled",
-              @"title": @"VSync",
-              @"icon": @"display.2",
-              @"type": self.typeSwitch,
-              @"enableCondition": whenNotInGame
-            },
             @{@"key": @"performance_hud",
               @"hasDetail": @YES,
               @"icon": @"waveform.path.ecg",
