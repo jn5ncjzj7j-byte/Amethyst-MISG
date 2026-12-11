@@ -1,3 +1,10 @@
+## Device-based recommended render resolution (December 11, 2026)
+- Detect the Apple device model and choose a default render resolution based on its chip family.
+- Added recommended defaults: A13 37%, A14 45%, A15 55%, A16 60%, A17 70%, M1–M2 75%, and M3 or newer 100%.
+- Display the recommended percentage in the existing Resolution setting; users can still adjust the slider manually.
+- Apply the recommendation once during preference migration so existing saved settings are not repeatedly overwritten.
+- CI and physical-device verification are pending.
+
 ## Use Minecraft's in-game VSync setting (December 11, 2026)
 - Removed the duplicate launcher-level VSync toggle from Video settings.
 - Stopped forcing Vulkan swapchain present mode from the launcher preference so Minecraft's own VSync option controls presentation.
