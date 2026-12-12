@@ -444,6 +444,11 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         && S_ISREG(jliStat.st_mode)
         && jliStat.st_size > 0;
 
+    uint64_t physicalMemoryBytes = NSProcessInfo.processInfo.physicalMemory;
+    BOOL lowMemoryDevice = physicalMemoryBytes <= (6ULL * 1024ULL * 1024ULL * 1024ULL);
+    setenv("AME_LOW_MEMORY_DEVICE", lowMemoryDevice ? "1" : "0", 1);
+    NSLog(@"[JavaLauncher] Device memory tier: %@ (physicalMemoryMB=%llu)", lowMemoryDevice ? @"low-memory" : @"standard", (unsigned long long)(physicalMemoryBytes / (1024ULL * 1024ULL));
+
     int allocmem;
     NSString *profileRAM = [PLProfiles resolveKeyForCurrentProfile:@"ramAllocation"];
     if (profileRAM.length > 0 && ![profileRAM isEqualToString:@"auto"]) {
