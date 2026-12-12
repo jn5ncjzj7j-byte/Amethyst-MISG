@@ -1,3 +1,9 @@
+## VSync frame-pacing and presentation latency — 2026-12-12
+- Limit native Vulkan's in-flight Metal drawables to two when the layer exposes a larger queue, reducing the number of older frames that can wait ahead of the newest frame.
+- Set the input/FPS display link from the actual screen refresh capability instead of requesting 120 Hz on a 60 Hz iPad.
+- This improves queue depth and refresh-rate alignment; it does not create 120 Hz capability or guarantee perfectly even frame times on every backend.
+- CI and physical iPad verification are required, including motion smoothness and input latency.
+
 ## Hidden touch-control input fix — 2026-12-12
 - Release active joystick movement keys when a touch control becomes hidden, preventing movement from remaining active after opening an inventory or menu.
 - Cancel active button interactions when controls are hidden, including drawer child buttons.

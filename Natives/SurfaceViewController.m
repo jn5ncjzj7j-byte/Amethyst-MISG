@@ -314,11 +314,11 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
     };
     CADisplayLink *displayLink = [CADisplayLink displayLinkWithTarget:tickInput selector:@selector(invoke)];
     if (@available(iOS 15.0, tvOS 15.0, *)) {
-        if(getPrefBool(@"video.max_framerate")) {
-            displayLink.preferredFrameRateRange = CAFrameRateRangeMake(30, 120, 120);
-        } else {
-            displayLink.preferredFrameRateRange = CAFrameRateRangeMake(30, 60, 60);
-        }
+        NSInteger displayMaximum = MAX(30, UIScreen.mainScreen.maximumFramesPerSecond);
+        NSInteger targetMaximum = getPrefBool(@"video.max_framerate")
+            ? displayMaximum
+            : MIN(60, displayMaximum);
+        displayLink.preferredFrameRateRange = CAFrameRateRangeMake(30, targetMaximum, targetMaximum);
     }
     [displayLink addToRunLoop:NSRunLoop.currentRunLoop forMode:NSRunLoopCommonModes];
 

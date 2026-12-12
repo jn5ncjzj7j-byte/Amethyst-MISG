@@ -34,6 +34,15 @@ void *AMVulkanSurfaceLayer(void) {
     if (![layer isKindOfClass:CAMetalLayer.class]) {
         NSLog(@"[VulkanBridge] surface layer is %@, vkCreateMetalSurfaceEXT needs a CAMetalLayer", layer.class);
     }
+    if ([layer isKindOfClass:CAMetalLayer.class]) {
+        CAMetalLayer *metalLayer = (CAMetalLayer *)layer;
+        if (@available(iOS 11.0, *)) {
+            if (metalLayer.maximumDrawableCount > 2) {
+                metalLayer.maximumDrawableCount = 2;
+                NSLog(@"[VulkanBridge] limited in-flight Metal drawables to 2 for lower presentation latency");
+            }
+        }
+    }
     if (!atomic_exchange_explicit(&vulkanNative, true, memory_order_acq_rel)) {
         NSLog(@"[VulkanBridge] game renders through Vulkan, syncing drawable size");
         syncGeometry();
