@@ -150,5 +150,5 @@ void* pojavCreateContext(basic_render_window_t* contextSrc) {
 
 void pojavSwapInterval(int interval) {
     if (!br_swap_interval) return;
-    br_swap_interval(getPrefBool(@"video.vsync_enabled") ? interval : 0);
+    br_swap_interval(interval);
 }
