@@ -40,6 +40,15 @@ int memorystatus_control(uint32_t command, int32_t pid, uint32_t flags, void *bu
 static int currentHotbarSlot = -1;
 static GameSurfaceView* pojavWindow;
 
+static dispatch_queue_t AMDiagnosticMemoryQueue(void) {
+    static dispatch_queue_t queue;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        queue = dispatch_queue_create("com.amethyst.renderer-memory-diagnostics", DISPATCH_QUEUE_SERIAL);
+    });
+    return queue;
+}
+
 static BOOL AMVersionNeedsLegacyFullscreen(NSDictionary *metadata) {
     NSRegularExpression *expression = [NSRegularExpression regularExpressionWithPattern:@"(?<![\\d.])(\\d+)\\.(\\d+)(?:\\.(\\d+))?" options:0 error:nil];
     for (id candidate in @[metadata[@"id"] ?: NSNull.null, metadata[@"inheritsFrom"] ?: NSNull.null]) {
@@ -291,8 +300,10 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
         static NSUInteger accumulatedFrames = 0;
         accumulatedFrames += amethystTakeRenderedFrames();
         CFTimeInterval now = CACurrentMediaTime();
-        if (lastDiagnosticMemoryUpdate == 0 || now - lastDiagnosticMemoryUpdate >= 2.0) {
-            [RendererCrashTracker recordMemorySnapshot];
+        if (lastDiagnosticMemoryUpdate == 0 || now - lastDiagnosticMemoryUpdate >= 10.0) {
+            dispatch_async(AMDiagnosticMemoryQueue(), ^{
+                [RendererCrashTracker recordMemorySnapshot];
+            });
             lastDiagnosticMemoryUpdate = now;
         }
         if (lastFPSUpdate == 0) lastFPSUpdate = now;
