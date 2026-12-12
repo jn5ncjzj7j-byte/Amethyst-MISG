@@ -231,6 +231,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
 
     BOOL launchJar = NO;
     NSString *gameDir;
+    NSString *rendererName = @"unknown";
     NSString *defaultJRETag;
     AMLWJGLVersion *lwjgl = nil;
     BOOL vulkanUnavailable = NO;
@@ -388,7 +389,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
             }
         }
         ame_renderer_t activeRenderer = ame_renderer_from_name(getenv("AME_RENDERER"));
-        NSString *rendererName = [NSString stringWithUTF8String:getenv("AME_RENDERER") ?: "unknown"];
+        rendererName = [NSString stringWithUTF8String:getenv("AME_RENDERER") ?: "unknown"];
         NSString *versionName = [launchTarget isKindOfClass:NSDictionary.class] ? (launchTarget[@"id"] ?: @"unknown") : @"unknown";
         [RendererCrashTracker beginGameSessionWithDetails:[NSString stringWithFormat:@"version=%@; renderer=%@; GGTU_or_ResolutionScaler=%@; gameDir=%@", versionName, rendererName, hasGGTU ? @"yes" : @"no", gameDir]];
         [RendererCrashTracker recordCheckpoint:@"renderer environment and game directory prepared"];
