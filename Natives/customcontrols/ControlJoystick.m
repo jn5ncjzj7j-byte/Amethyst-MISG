@@ -52,6 +52,19 @@ NSMutableDictionary* createButton(NSString* name, int* keycodes, NSString* dynam
     return instance;
 }
 
+- (void)cancelActiveInput {
+    self.activeTouch = nil;
+    lastXValue = 0;
+    lastYValue = 0;
+    self.thumb.center = self.mCenter;
+    self.fwdLockView.hidden = YES;
+    CallbackBridge_nativeSendKey(GLFW_KEY_W, 0, 0, 0);
+    CallbackBridge_nativeSendKey(GLFW_KEY_A, 0, 0, 0);
+    CallbackBridge_nativeSendKey(GLFW_KEY_S, 0, 0, 0);
+    CallbackBridge_nativeSendKey(GLFW_KEY_D, 0, 0, 0);
+    self.lastDirection = -2;
+}
+
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     if (isControlModifiable || self.activeTouch) return;
     UITouch *touch = touches.anyObject;

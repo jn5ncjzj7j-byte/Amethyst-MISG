@@ -666,7 +666,8 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
                 [(ControlDrawer *)button restoreButtonVisibility];
             }
         } else if (hidden) {
-            button.hidden = hidden;
+            if (!button.hidden) [button cancelActiveInput];
+            button.hidden = YES;
         }
     }
 }

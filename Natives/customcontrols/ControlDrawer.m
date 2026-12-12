@@ -27,7 +27,9 @@
 
 - (void)restoreButtonVisibility {
     for (ControlButton *button in self.buttons) {
-        button.hidden = !self.areButtonsVisible;
+        BOOL hidden = !self.areButtonsVisible;
+        if (hidden && !button.hidden) [button cancelActiveInput];
+        button.hidden = hidden;
     }
 }
 
@@ -99,6 +101,11 @@
     super
 }
 */
+
+- (void)cancelActiveInput {
+    [super cancelActiveInput];
+    for (ControlButton *button in self.buttons) [button cancelActiveInput];
+}
 
 - (void)touchesEnded:(NSSet *)touches withEvent:(UIEvent *)event
 {

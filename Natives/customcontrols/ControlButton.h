@@ -25,5 +25,6 @@
 - (void)snapAndAlignX:(CGFloat)x Y:(CGFloat)y;
 - (void)preProcessProperties;
 - (void)update;
+- (void)cancelActiveInput;
 
 @end

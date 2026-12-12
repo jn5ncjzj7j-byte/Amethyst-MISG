@@ -103,6 +103,10 @@
     }
 }
 
+- (void)cancelActiveInput {
+    [self sendActionsForControlEvents:UIControlEventTouchCancel];
+}
+
 - (void)preProcessProperties {
     CGFloat currentScale = [((ControlLayout *)self.superview).layoutDictionary[@"scaledAt"] floatValue];
     CGFloat savedScale = getPrefFloat(@"control.button_scale");

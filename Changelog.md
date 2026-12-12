@@ -1,3 +1,9 @@
+## Hidden touch-control input fix — 2026-12-12
+- Release active joystick movement keys when a touch control becomes hidden, preventing movement from remaining active after opening an inventory or menu.
+- Cancel active button interactions when controls are hidden, including drawer child buttons.
+- Reset joystick touch tracking and visual state when its control is hidden.
+- CI and physical iPad verification are required.
+
 ## First-toggle VSync reliability — 2026-12-12
 - Made Minecraft's in-game VSync interval authoritative in the native OpenGL bridge instead of clamping it through the retired launcher-level preference.
 - Keep interval changes pending until EGL confirms that the driver accepted them.
