@@ -23,6 +23,7 @@ static PFN_vkCreateSwapchainKHR realCreateSwapchain;
 static PFN_vkGetPhysicalDeviceSurfacePresentModesKHR realGetPresentModes;
 static uint32_t supportedPresentModes;
 static uint32_t surfaceMinImageCount;
+static uint32_t surfaceMaxImageCount;
 static int presentResultLogs;
 static uint64_t presentTimingSamples;
 static uint64_t presentTimingTotalNs;
@@ -183,18 +184,22 @@ static VkResult VKAPI_CALL wrappedCreateSwapchain(VkDevice device, const VkSwapc
     VkSwapchainCreateInfoKHR adjusted;
     const VkSwapchainCreateInfoKHR *effectiveInfo = createInfo;
     uint32_t surfaceMinimum = __atomic_load_n(&surfaceMinImageCount, __ATOMIC_ACQUIRE);
-    int reduceImageCount = selected == VK_PRESENT_MODE_FIFO_KHR && createInfo->minImageCount > 2 && surfaceMinimum > 0 && surfaceMinimum <= 2;
-    int adjustedSwapchain = selected != createInfo->presentMode || reduceImageCount;
-    if (selected == VK_PRESENT_MODE_FIFO_KHR && createInfo->minImageCount > 2 && surfaceMinimum > 2) {
-        fprintf(stderr, "[AmethystVulkan] Keeping %u swapchain images because surface minimum is %u\n", createInfo->minImageCount, surfaceMinimum);
+    uint32_t desiredImageCount = createInfo->minImageCount;
+    uint32_t surfaceMaximum = __atomic_load_n(&surfaceMaxImageCount, __ATOMIC_ACQUIRE);
+    if (selected == VK_PRESENT_MODE_FIFO_KHR && surfaceMinimum > 0 && surfaceMinimum <= 3 &&
+        desiredImageCount < 3 && (surfaceMaximum == 0 || surfaceMaximum >= 3)) {
+        desiredImageCount = 3;
     }
+    int adjustImageCount = desiredImageCount != createInfo->minImageCount;
+    int adjustedSwapchain = selected != createInfo->presentMode || adjustImageCount;
     if (adjustedSwapchain) {
         adjusted = *createInfo;
         adjusted.presentMode = selected;
-        if (reduceImageCount) adjusted.minImageCount = 2;
+        adjusted.minImageCount = desiredImageCount;
         effectiveInfo = &adjusted;
-        if (reduceImageCount) {
-            fprintf(stderr, "[AmethystVulkan] Low-latency FIFO: requesting 2 swapchain images instead of %u\n", createInfo->minImageCount);
+        if (adjustImageCount) {
+            fprintf(stderr, "[AmethystVulkan] Smooth FIFO buffering: requesting 3 swapchain images instead of %u (surface min=%u max=%u)\n",
+                    createInfo->minImageCount, surfaceMinimum, surfaceMaximum);
         }
     }
     VkResult result = create(device, effectiveInfo, allocator, swapchain);
@@ -202,7 +207,8 @@ static VkResult VKAPI_CALL wrappedCreateSwapchain(VkDevice device, const VkSwapc
         fprintf(stderr, "[AmethystVulkan] Adjusted swapchain failed with %d; retrying original mode=%d imageCount=%u\n", result, createInfo->presentMode, createInfo->minImageCount);
         result = create(device, createInfo, allocator, swapchain);
     }
-    fprintf(stderr, "[AmethystVulkan] Swapchain requestedVSync=%s effectivePresentMode=%d requestedImages=%u lowLatencyImages=%s result=%d\n", vsyncEnabled ? "on" : "off", selected, createInfo->minImageCount, reduceImageCount ? "2" : "unchanged", result);
+    fprintf(stderr, "[AmethystVulkan] Swapchain requestedVSync=%s effectivePresentMode=%d requestedImages=%u effectiveImages=%u result=%d\n",
+            vsyncEnabled ? "on" : "off", selected, createInfo->minImageCount, desiredImageCount, result);
     return result;
 }
 
@@ -227,6 +233,7 @@ static VkResult VKAPI_CALL wrappedGetSurfaceCapabilities(VkPhysicalDevice physic
     VkResult result = query(physicalDevice, surface, capabilities);
     if (result == VK_SUCCESS && capabilities) {
         __atomic_store_n(&surfaceMinImageCount, capabilities->minImageCount, __ATOMIC_RELEASE);
+        __atomic_store_n(&surfaceMaxImageCount, capabilities->maxImageCount, __ATOMIC_RELEASE);
         fprintf(stderr, "[AmethystVulkan] Surface image limits min=%u max=%u\n", capabilities->minImageCount, capabilities->maxImageCount);
     }
     return result;
