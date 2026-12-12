@@ -265,8 +265,6 @@
         currentGameDir = defaultGameDir;
     }
     self.initialAutoGameDir = [currentGameDir isEqualToString:defaultGameDir] ? defaultGameDir : nil;
-    NSArray *rendererKeys = getRendererKeys(YES);
-    NSArray *rendererList = getRendererNames(YES);
     NSArray *touchControlList = [self listFilesAtPath:[NSString stringWithFormat:@"%s/controlmap", getenv("AME_HOME")]];
     NSArray *gamepadControlList = [self listFilesAtPath:[NSString stringWithFormat:@"%s/controlmap/gamepads", getenv("AME_HOME")]];
     NSMutableArray<NSString *> *javaList = [NSMutableArray new];
@@ -310,12 +308,6 @@
               @"placeholder": [NSString stringWithFormat:@". -> /Documents/instances/%@", getPrefObject(@"general.game_directory")]
             },
             // Video and renderer settings
-            @{@"key": @"renderer",
-              @"icon": @"cpu",
-              @"type": self.typePickField,
-              @"pickKeys": rendererKeys,
-              @"pickList": rendererList
-            },
             // Control settings
             @{@"key": @"defaultTouchCtrl",
               @"icon": @"hand.tap",
