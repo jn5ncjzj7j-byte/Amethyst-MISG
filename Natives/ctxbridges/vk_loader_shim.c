@@ -186,9 +186,13 @@ static VkResult VKAPI_CALL wrappedCreateSwapchain(VkDevice device, const VkSwapc
     uint32_t surfaceMinimum = __atomic_load_n(&surfaceMinImageCount, __ATOMIC_ACQUIRE);
     uint32_t desiredImageCount = createInfo->minImageCount;
     uint32_t surfaceMaximum = __atomic_load_n(&surfaceMaxImageCount, __ATOMIC_ACQUIRE);
-    if (selected == VK_PRESENT_MODE_FIFO_KHR && surfaceMinimum > 0 && surfaceMinimum <= 3 &&
+    const char *lowMemoryValue = getenv("AME_LOW_MEMORY_DEVICE");
+    int lowMemoryDevice = lowMemoryValue && (!strcmp(lowMemoryValue, "1") || !strcmp(lowMemoryValue, "true"));
+    if (!lowMemoryDevice && selected == VK_PRESENT_MODE_FIFO_KHR && surfaceMinimum > 0 && surfaceMinimum <= 3 &&
         desiredImageCount < 3 && (surfaceMaximum == 0 || surfaceMaximum >= 3)) {
         desiredImageCount = 3;
+    } else if (lowMemoryDevice && selected == VK_PRESENT_MODE_FIFO_KHR) {
+        fprintf(stderr, "[AmethystVulkan] Low-memory device; preserving requested swapchain image count=%u\\n", desiredImageCount);
     }
     int adjustImageCount = desiredImageCount != createInfo->minImageCount;
     int adjustedSwapchain = selected != createInfo->presentMode || adjustImageCount;
