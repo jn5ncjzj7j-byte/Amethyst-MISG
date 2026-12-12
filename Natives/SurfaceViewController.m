@@ -41,14 +41,23 @@ static int currentHotbarSlot = -1;
 static GameSurfaceView* pojavWindow;
 
 static BOOL AMVersionNeedsLegacyFullscreen(NSDictionary *metadata) {
-    NSString *versionId = [metadata[@"id"] isKindOfClass:NSString.class] ? metadata[@"id"] : nil;
-    if (!versionId.length) return NO;
     NSRegularExpression *expression = [NSRegularExpression regularExpressionWithPattern:@"(?<![\\d.])(\\d+)\\.(\\d+)(?:\\.(\\d+))?" options:0 error:nil];
-    NSTextCheckingResult *match = [expression firstMatchInString:versionId options:0 range:NSMakeRange(0, versionId.length)];
-    if (!match) return NO;
-    NSInteger major = [[versionId substringWithRange:[match rangeAtIndex:1]] integerValue];
-    NSInteger minor = [[versionId substringWithRange:[match rangeAtIndex:2]] integerValue];
-    return major == 1 && minor <= 12;
+    for (id candidate in @[metadata[@"id"] ?: NSNull.null, metadata[@"inheritsFrom"] ?: NSNull.null]) {
+        if (![candidate isKindOfClass:NSString.class]) continue;
+        NSString *versionId = candidate;
+        __block BOOL legacy = NO;
+        [expression enumerateMatchesInString:versionId options:0 range:NSMakeRange(0, versionId.length)
+                                   usingBlock:^(NSTextCheckingResult *match, NSMatchingFlags flags, BOOL *stop) {
+            NSInteger major = [[versionId substringWithRange:[match rangeAtIndex:1]] integerValue];
+            NSInteger minor = [[versionId substringWithRange:[match rangeAtIndex:2]] integerValue];
+            if (major == 1 && minor <= 12) {
+                legacy = YES;
+                *stop = YES;
+            }
+        }];
+        if (legacy) return YES;
+    }
+    return NO;
 }
 
 static dispatch_semaphore_t AMDisplayRefreshSemaphore(void) {
