@@ -67,7 +67,7 @@ void init_loadDefaultEnv() {
     // MoltenVK 1.4.3 performance defaults for Apple GPUs.
     // Use setenv(..., 0) so per-profile/user Java environment overrides win.
     setenv("MVK_CONFIG_FAST_MATH_ENABLED", "2", 0);
-    setenv("MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS", "1", 0);
+    setenv("MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS", "0", 0);
     setenv("MVK_CONFIG_PREFILL_METAL_COMMAND_BUFFERS", "0", 0);
     setenv("MVK_CONFIG_USE_COMMAND_POOLING", "1", 0);
     setenv("MVK_CONFIG_USE_MTLHEAP", "1", 0);
@@ -433,14 +433,14 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     if (profileRAM.length > 0 && ![profileRAM isEqualToString:@"auto"]) {
         allocmem = profileRAM.intValue;
     } else if (getPrefBool(@"java.auto_ram")) {
-        CGFloat autoRatio = getEntitlementValue(@"com.apple.private.memorystatus") ? 0.4 : 0.25;
+        CGFloat autoRatio = getEntitlementValue(@"com.apple.private.memorystatus") ? 0.35 : 0.20;
         allocmem = roundf((NSProcessInfo.processInfo.physicalMemory >> 20) * autoRatio);
     } else {
         allocmem = getPrefInt(@"java.allocated_memory");
     }
     int requestedAllocmem = allocmem;
     BOOL hasIncreasedMemoryLimit = getEntitlementValue(@"com.apple.developer.kernel.increased-memory-limit");
-    int safeHeapLimit = (int)roundf((NSProcessInfo.processInfo.physicalMemory >> 20) * 0.45);
+    int safeHeapLimit = (int)roundf((NSProcessInfo.processInfo.physicalMemory >> 20) * 0.35);
     if (!hasIncreasedMemoryLimit && allocmem > safeHeapLimit) {
         allocmem = safeHeapLimit;
         [RendererCrashTracker recordDiagnosticEvent:[NSString stringWithFormat:@"MEMORY_SAFETY_LIMIT requestedHeapMB=%d cappedHeapMB=%d reason=no increased-memory-limit entitlement", requestedAllocmem, allocmem]];
