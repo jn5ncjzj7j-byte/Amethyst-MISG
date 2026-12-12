@@ -1,3 +1,9 @@
+## First-toggle VSync reliability — 2026-12-12
+- Made Minecraft's in-game VSync interval authoritative in the native OpenGL bridge instead of clamping it through the retired launcher-level preference.
+- Keep interval changes pending until EGL confirms that the driver accepted them.
+- Retry a failed interval update from the render loop so a missed first call does not require toggling VSync a second time.
+- CI and physical iPad verification are required; first-toggle behavior is not yet confirmed on-device.
+
 ## Automatic MISG Rendering and Legacy Java Compatibility — 2026-12-12
 - Removed renderer selection from global Video settings and individual profile editing.
 - Force the MISG Rendered identity during launch, ignoring older saved renderer selections while retaining internal rendering backends for automatic compatibility.
