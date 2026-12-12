@@ -4,6 +4,7 @@
 
 #include <dlfcn.h>
 #include <limits.h>
+#include <stdatomic.h>
 #include <string.h>
 #include "bridge_tbl.h"
 #include "environ.h"
@@ -178,8 +179,19 @@ gl_render_window_t* gl_init_context(gl_render_window_t *share) {
     return bundle;
 }
 
-// last interval handed to the driver, the new surface starts out unknown
 static int gl_last_swap_interval = INT_MIN;
+static _Atomic int gl_requested_swap_interval = INT_MIN;
+
+static void gl_apply_swap_interval(void) {
+    int interval = atomic_load_explicit(&gl_requested_swap_interval, memory_order_acquire);
+    if (interval == INT_MIN || interval == gl_last_swap_interval || !currentBundle) return;
+    if (handle.eglSwapInterval(g_EglDisplay, interval)) {
+        gl_last_swap_interval = interval;
+        NSLog(@"EGLBridge: applied Minecraft VSync interval %d", interval);
+    } else {
+        NSLog(@"EGLBridge: eglSwapInterval(%d) failed: 0x%x; will retry", interval, handle.eglGetError());
+    }
+}
 
 void gl_make_current(gl_render_window_t* bundle) {
     // already bound on this thread, nothing for EGL to do
@@ -205,6 +217,7 @@ void gl_swap_buffers() {
     // submission) is never called from the background.
     pojavWaitForAppForeground();
     if (!currentBundle) return;
+    gl_apply_swap_interval();
     if (handle.eglSwapBuffers(g_EglDisplay, currentBundle->gl.surface)) {
         amethystRecordRenderedFrame();
     } else if (handle.eglGetError() == EGL_BAD_SURFACE) {
@@ -215,9 +228,8 @@ void gl_swap_buffers() {
 }
 
 void gl_swap_interval(int swapInterval) {
-    if (swapInterval == gl_last_swap_interval) return;
-    gl_last_swap_interval = swapInterval;
-    handle.eglSwapInterval(g_EglDisplay, swapInterval);
+    atomic_store_explicit(&gl_requested_swap_interval, swapInterval, memory_order_release);
+    gl_apply_swap_interval();
 }
 
 void gl_terminate() {
