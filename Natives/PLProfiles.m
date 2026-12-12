@@ -45,6 +45,7 @@ NSNotificationName const PLProfilesDidChangeNotification = @"PLProfilesDidChange
 }
 
 + (id)profile:(NSMutableDictionary *)profile resolveKey:(id)key {
+    if ([key isEqual:@"renderer"]) return @"misg-rendered";
     NSString *value = profile[key];
     if (value.length > 0) {
         //NSDebugLog(@"[PLProfiles] Applying %@: \"%@\"", key, value);
