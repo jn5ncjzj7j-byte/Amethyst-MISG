@@ -42,7 +42,6 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
 }
 
 @interface LauncherPreferencesViewController()<UIDocumentPickerDelegate, UIColorPickerViewControllerDelegate, PHPickerViewControllerDelegate>
-@property(nonatomic) NSArray<NSString*> *rendererKeys, *rendererList;
 @property(nonatomic, weak) UIImageView *cursorPreviewImageView;
 @property(nonatomic, weak) UIViewController *cursorPreviewController;
 @property(nonatomic) BOOL importingLauncherConfiguration;
@@ -515,8 +514,6 @@ static void AmethystRefreshLauncherFont(void) {
     
     self.prefSections = @[@"general", @"video", @"control", @"java", @"debug"];
 
-    self.rendererKeys = getRendererKeys(NO);
-    self.rendererList = getRendererNames(NO);
     
     BOOL(^whenNotInGame)() = ^BOOL(){
         return self.navigationController != nil;
@@ -655,14 +652,6 @@ static void AmethystRefreshLauncherFont(void) {
         ], @[
             // Video and renderer settings
             @{@"icon": @"video"},
-            @{@"key": @"renderer",
-              @"hasDetail": @YES,
-              @"icon": @"cpu",
-              @"type": self.typePickField,
-              @"enableCondition": whenNotInGame,
-              @"pickKeys": self.rendererKeys,
-              @"pickList": self.rendererList
-            },
             @{@"key": @"resolution",
               @"title": [NSString stringWithFormat:@"Resolution · %ld%% recommended", (long)AMRecommendedResolutionForCurrentDevice(nil)],
               @"hasDetail": @YES,
