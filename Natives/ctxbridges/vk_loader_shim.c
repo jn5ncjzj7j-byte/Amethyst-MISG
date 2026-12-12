@@ -46,7 +46,32 @@ static void resolveFrameCounter(void) {
 static VkResult VKAPI_CALL wrappedQueuePresent(VkQueue queue, const VkPresentInfoKHR *presentInfo) {
     PFN_vkQueuePresentKHR present = __atomic_load_n(&realQueuePresent, __ATOMIC_ACQUIRE);
     if (!present) return VK_ERROR_INITIALIZATION_FAILED;
+    struct timespec startTime;
+    struct timespec endTime;
+    clock_gettime(CLOCK_MONOTONIC, &startTime);
     VkResult result = present(queue, presentInfo);
+    clock_gettime(CLOCK_MONOTONIC, &endTime);
+    uint64_t elapsedNs = (uint64_t)(endTime.tv_sec - startTime.tv_sec) * 1000000000ULL;
+    if (endTime.tv_nsec >= startTime.tv_nsec) {
+        elapsedNs += (uint64_t)(endTime.tv_nsec - startTime.tv_nsec);
+    } else {
+        elapsedNs -= (uint64_t)(startTime.tv_nsec - endTime.tv_nsec);
+    }
+    __atomic_add_fetch(&presentTimingTotalNs, elapsedNs, __ATOMIC_RELAXED);
+    if (elapsedNs > 8000000ULL) __atomic_add_fetch(&presentTimingOver8Ms, 1, __ATOMIC_RELAXED);
+    if (elapsedNs > 16000000ULL) __atomic_add_fetch(&presentTimingOver16Ms, 1, __ATOMIC_RELAXED);
+    uint64_t previousMax = __atomic_load_n(&presentTimingMaxNs, __ATOMIC_RELAXED);
+    while (elapsedNs > previousMax && !__atomic_compare_exchange_n(&presentTimingMaxNs, &previousMax, elapsedNs, 1, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {}
+    uint64_t sample = __atomic_add_fetch(&presentTimingSamples, 1, __ATOMIC_RELAXED);
+    if (sample % 120 == 0) {
+        uint64_t totalNs = __atomic_exchange_n(&presentTimingTotalNs, 0, __ATOMIC_RELAXED);
+        uint64_t maxNs = __atomic_exchange_n(&presentTimingMaxNs, 0, __ATOMIC_RELAXED);
+        uint64_t over8Ms = __atomic_exchange_n(&presentTimingOver8Ms, 0, __ATOMIC_RELAXED);
+        uint64_t over16Ms = __atomic_exchange_n(&presentTimingOver16Ms, 0, __ATOMIC_RELAXED);
+        fprintf(stderr, "[AmethystVulkan] Present timing last120 avg=%.2fms max=%.2fms over8ms=%llu over16ms=%llu\\n",
+                totalNs / 120000000.0, maxNs / 1000000.0,
+                (unsigned long long)over8Ms, (unsigned long long)over16Ms);
+    }
     int logIndex = __atomic_add_fetch(&presentResultLogs, 1, __ATOMIC_RELAXED);
     if (logIndex <= 5) {
         fprintf(stderr, "[AmethystVulkan] vkQueuePresentKHR result=%d\n", result);
