@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define VK_EXPORT __attribute__((visibility("default")))
 
@@ -21,6 +22,7 @@ static PFN_vkQueuePresentKHR realQueuePresent;
 static PFN_vkCreateSwapchainKHR realCreateSwapchain;
 static PFN_vkGetPhysicalDeviceSurfacePresentModesKHR realGetPresentModes;
 static uint32_t supportedPresentModes;
+static uint32_t surfaceMinImageCount;
 static int presentResultLogs;
 
 typedef void (*PFN_recordRenderedFrame)(void);
@@ -83,6 +85,7 @@ static VkResult VKAPI_CALL wrappedGetPresentModes(VkPhysicalDevice physicalDevic
         if (mask & (1u << VK_PRESENT_MODE_FIFO_KHR)) fputs(" FIFO", stderr);
         if (mask & (1u << VK_PRESENT_MODE_IMMEDIATE_KHR)) fputs(" IMMEDIATE", stderr);
         if (mask & (1u << VK_PRESENT_MODE_MAILBOX_KHR)) fputs(" MAILBOX", stderr);
+        if (mask & (1u << VK_PRESENT_MODE_FIFO_RELAXED_KHR)) fputs(" FIFO_RELAXED", stderr);
         fputc('\n', stderr);
     }
     return result;
@@ -97,6 +100,10 @@ static VkPresentModeKHR choosePresentMode(VkPresentModeKHR requested, int vsyncE
     }
     if (modes & (1u << VK_PRESENT_MODE_IMMEDIATE_KHR)) return VK_PRESENT_MODE_IMMEDIATE_KHR;
     if (modes & (1u << VK_PRESENT_MODE_MAILBOX_KHR)) return VK_PRESENT_MODE_MAILBOX_KHR;
+    if (modes & (1u << VK_PRESENT_MODE_FIFO_RELAXED_KHR)) {
+        fputs("[AmethystVulkan] VSync off requested; using FIFO_RELAXED when supported\n", stderr);
+        return VK_PRESENT_MODE_FIFO_RELAXED_KHR;
+    }
     if (modes & (1u << VK_PRESENT_MODE_FIFO_KHR)) {
         fputs("[AmethystVulkan] VSync off is unavailable on this surface; FIFO remains synchronized to display refresh\n", stderr);
         return VK_PRESENT_MODE_FIFO_KHR;
@@ -145,8 +152,12 @@ static VkResult VKAPI_CALL wrappedCreateSwapchain(VkDevice device, const VkSwapc
     VkPresentModeKHR selected = choosePresentMode(createInfo->presentMode, vsyncEnabled);
     VkSwapchainCreateInfoKHR adjusted;
     const VkSwapchainCreateInfoKHR *effectiveInfo = createInfo;
-    int reduceImageCount = selected == VK_PRESENT_MODE_FIFO_KHR && createInfo->minImageCount > 2;
+    uint32_t surfaceMinimum = __atomic_load_n(&surfaceMinImageCount, __ATOMIC_ACQUIRE);
+    int reduceImageCount = selected == VK_PRESENT_MODE_FIFO_KHR && createInfo->minImageCount > 2 && surfaceMinimum > 0 && surfaceMinimum <= 2;
     int adjustedSwapchain = selected != createInfo->presentMode || reduceImageCount;
+    if (selected == VK_PRESENT_MODE_FIFO_KHR && createInfo->minImageCount > 2 && surfaceMinimum > 2) {
+        fprintf(stderr, "[AmethystVulkan] Keeping %u swapchain images because surface minimum is %u\n", createInfo->minImageCount, surfaceMinimum);
+    }
     if (adjustedSwapchain) {
         adjusted = *createInfo;
         adjusted.presentMode = selected;
@@ -178,10 +189,27 @@ static PFN_vkVoidFunction wrapDeviceProc(PFN_vkVoidFunction fn, const char *name
     return fn;
 }
 
+static PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR realGetSurfaceCapabilities;
+
+static VkResult VKAPI_CALL wrappedGetSurfaceCapabilities(VkPhysicalDevice physicalDevice, VkSurfaceKHR surface, VkSurfaceCapabilitiesKHR *capabilities) {
+    PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR query = __atomic_load_n(&realGetSurfaceCapabilities, __ATOMIC_ACQUIRE);
+    if (!query) return VK_ERROR_INITIALIZATION_FAILED;
+    VkResult result = query(physicalDevice, surface, capabilities);
+    if (result == VK_SUCCESS && capabilities) {
+        __atomic_store_n(&surfaceMinImageCount, capabilities->minImageCount, __ATOMIC_RELEASE);
+        fprintf(stderr, "[AmethystVulkan] Surface image limits min=%u max=%u\n", capabilities->minImageCount, capabilities->maxImageCount);
+    }
+    return result;
+}
+
 static PFN_vkVoidFunction wrapInstanceProc(PFN_vkVoidFunction fn, const char *name) {
     if (fn && name && !strcmp(name, "vkGetPhysicalDeviceSurfacePresentModesKHR")) {
         __atomic_store_n(&realGetPresentModes, (PFN_vkGetPhysicalDeviceSurfacePresentModesKHR)(uintptr_t)fn, __ATOMIC_RELEASE);
         return (PFN_vkVoidFunction)wrappedGetPresentModes;
+    }
+    if (fn && name && !strcmp(name, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR")) {
+        __atomic_store_n(&realGetSurfaceCapabilities, (PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR)(uintptr_t)fn, __ATOMIC_RELEASE);
+        return (PFN_vkVoidFunction)wrappedGetSurfaceCapabilities;
     }
     return wrapDeviceProc(fn, name);
 }
