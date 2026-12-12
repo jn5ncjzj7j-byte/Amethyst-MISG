@@ -33,13 +33,6 @@ extern unsigned int amethystTakeRenderedFrames(void);
 
 #include <dlfcn.h>
 #include <math.h>
-#include <stdatomic.h>
-
-static _Atomic unsigned int AMVulkanPresentedFrames;
-
-__attribute__((visibility("default"))) void amethystRecordRenderedFrame(void) {
-    atomic_fetch_add_explicit(&AMVulkanPresentedFrames, 1, memory_order_relaxed);
-}
 
 int memorystatus_control(uint32_t command, int32_t pid, uint32_t flags, void *buffer, size_t buffersize);
 #define MEMORYSTATUS_CMD_SET_JETSAM_TASK_LIMIT        6
@@ -296,9 +289,7 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
         static CFTimeInterval lastFPSUpdate = 0;
         static CFTimeInterval lastDiagnosticMemoryUpdate = 0;
         static NSUInteger accumulatedFrames = 0;
-        accumulatedFrames += AMVulkanNativeActive()
-            ? atomic_exchange_explicit(&AMVulkanPresentedFrames, 0, memory_order_acq_rel)
-            : amethystTakeRenderedFrames();
+        accumulatedFrames += amethystTakeRenderedFrames();
         CFTimeInterval now = CACurrentMediaTime();
         if (lastDiagnosticMemoryUpdate == 0 || now - lastDiagnosticMemoryUpdate >= 2.0) {
             [RendererCrashTracker recordMemorySnapshot];
