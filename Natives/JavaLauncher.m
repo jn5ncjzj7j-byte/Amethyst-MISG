@@ -361,6 +361,21 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
             gameDir = [[instanceRoot stringByAppendingPathComponent:profileGameDirectory ?: @"."] stringByStandardizingPath];
         }
 
+        NSError *gameDirectoryError = nil;
+        if (![fm createDirectoryAtPath:gameDir withIntermediateDirectories:YES attributes:nil error:&gameDirectoryError]) {
+            NSString *message = [NSString stringWithFormat:@"Unable to prepare Minecraft game directory: %@", gameDirectoryError.localizedDescription ?: @"unknown error"];
+            NSLog(@"[JavaLauncher] %@", message);
+            showDialog(localize(@"Error", nil), message);
+            return -1;
+        }
+        for (NSString *directoryName in @[@"logs", @"crash-reports", @"screenshots", @"resourcepacks", @"saves"]) {
+            NSString *directoryPath = [gameDir stringByAppendingPathComponent:directoryName];
+            NSError *directoryError = nil;
+            if (![fm createDirectoryAtPath:directoryPath withIntermediateDirectories:YES attributes:nil error:&directoryError]) {
+                NSLog(@"[JavaLauncher] Could not prepare %@: %@", directoryName, directoryError.localizedDescription ?: @"unknown error");
+            }
+        }
+
         NSString *modsDirectory = [gameDir stringByAppendingPathComponent:@"mods"];
         NSArray<NSString *> *modFiles = [fm contentsOfDirectoryAtPath:modsDirectory error:nil];
         BOOL hasGGTU = NO;
@@ -735,6 +750,17 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     NSLog(@"[Init] Calling JLI_Launch");
     [RendererCrashTracker recordCheckpoint:@"JLI_Launch entered; Java and native renderer initialization follows"];
 
+    char previousWorkingDirectory[PATH_MAX] = {0};
+    BOOL canRestoreWorkingDirectory = getcwd(previousWorkingDirectory, sizeof(previousWorkingDirectory)) != NULL;
+    if (chdir(gameDir.fileSystemRepresentation) == 0) {
+        NSLog(@"[JavaLauncher] Process working directory set to %@", gameDir);
+        [RendererCrashTracker recordCheckpoint:@"process working directory set to selected game directory"];
+    } else {
+        int workingDirectoryError = errno;
+        NSLog(@"[JavaLauncher] Could not switch process working directory to %@: %s", gameDir, strerror(workingDirectoryError));
+        [RendererCrashTracker recordDiagnosticEvent:[NSString stringWithFormat:@"GAME_DIRECTORY_CHDIR_FAILED errno=%d path=%@", workingDirectoryError, gameDir]];
+    }
+
     // Cr4shed known issue: exit after crash dump,
     // reset signal handler so that JVM can catch them
     signal(SIGSEGV, SIG_DFL);
@@ -755,5 +781,8 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
                    JNI_FALSE,
                    JNI_TRUE, JNI_FALSE, JNI_TRUE);
     [RendererCrashTracker endGameSessionWithExitCode:exitCode];
+    if (canRestoreWorkingDirectory && chdir(previousWorkingDirectory) != 0) {
+        NSLog(@"[JavaLauncher] Could not restore process working directory: %s", strerror(errno));
+    }
     return exitCode;
 }
