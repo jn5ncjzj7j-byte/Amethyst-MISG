@@ -1,3 +1,9 @@
+## Automatic MISG Rendering and Legacy Java Compatibility — 2026-12-12
+- Removed renderer selection from global Video settings and individual profile editing.
+- Force the MISG Rendered identity during launch, ignoring older saved renderer selections while retaining internal rendering backends for automatic compatibility.
+- Automatically use Java 8 for Minecraft 1.12.x and older legacy versions, rather than allowing a newer profile Java preference to override the legacy runtime.
+- Minecraft 1.12.2 Vanilla startup and Vulkan VSync still require physical-device verification; this change does not claim either issue is fully resolved.
+
 ## Vulkan VSync loader wiring — 2026-12-11
 - Fixed the missing connection between LWJGL and the Amethyst Vulkan presentation shim. The shim was built and packaged as `libame_vulkan.dylib`, but LWJGL was not explicitly told to load it.
 - Native Vulkan sessions now pass the absolute shim path through LWJGL's `org.lwjgl.vulkan.libname` configuration before Minecraft initializes Vulkan.
