@@ -24,6 +24,11 @@ static PFN_vkGetPhysicalDeviceSurfacePresentModesKHR realGetPresentModes;
 static uint32_t supportedPresentModes;
 static uint32_t surfaceMinImageCount;
 static int presentResultLogs;
+static uint64_t presentTimingSamples;
+static uint64_t presentTimingTotalNs;
+static uint64_t presentTimingMaxNs;
+static uint64_t presentTimingOver8Ms;
+static uint64_t presentTimingOver16Ms;
 
 typedef void (*PFN_recordRenderedFrame)(void);
 
