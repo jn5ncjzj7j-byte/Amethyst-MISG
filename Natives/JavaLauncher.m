@@ -453,7 +453,12 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     } else {
         allocmem = getPrefInt(@"java.allocated_memory");
     }
+    BOOL usesLowMemoryZinkRenderer = isJava8 && [rendererName isEqualToString:@"libOSMesa.8.dylib"];
     int requestedAllocmem = allocmem;
+    if (usesLowMemoryZinkRenderer && allocmem > 768) {
+        allocmem = 768;
+        [RendererCrashTracker recordDiagnosticEvent:[NSString stringWithFormat:@"LEGACY_ZINK_HEAP_LIMIT requestedHeapMB=%d cappedHeapMB=%d", requestedAllocmem, allocmem]];
+    }
     BOOL hasIncreasedMemoryLimit = getEntitlementValue(@"com.apple.developer.kernel.increased-memory-limit");
     int safeHeapLimit = (int)roundf((NSProcessInfo.processInfo.physicalMemory >> 20) * 0.35);
     if (!hasIncreasedMemoryLimit && allocmem > safeHeapLimit) {
@@ -505,9 +510,13 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     if (!launchJar) {
         margv[++margc] = "-Djava.system.class.loader=net.kdt.pojavlaunch.PojavClassLoader";
     }
-    margv[++margc] = "-Xms128M";
+    margv[++margc] = usesLowMemoryZinkRenderer ? "-Xms64M" : "-Xms128M";
     margv[++margc] = [NSString stringWithFormat:@"-Xmx%dM", allocmem].UTF8String;
-    if (isJava8 && [launchTarget isKindOfClass:NSDictionary.class] &&
+    if (usesLowMemoryZinkRenderer) {
+        margv[++margc] = "-XX:+UseSerialGC";
+        margv[++margc] = "-XX:CICompilerCount=1";
+        margv[++margc] = "-XX:TieredStopAtLevel=1";
+    } else if (isJava8 && [launchTarget isKindOfClass:NSDictionary.class] &&
         (versionNeedsLegacyOpenGL(launchTarget[@"id"]) || versionNeedsLegacyOpenGL(launchTarget[@"inheritsFrom"]))) {
         margv[++margc] = "-XX:CICompilerCount=1";
         margv[++margc] = "-XX:TieredStopAtLevel=1";
