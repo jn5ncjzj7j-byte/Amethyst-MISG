@@ -238,14 +238,20 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     BOOL lwjglVersionMismatch = NO;
     NSCAssert(launchTarget, @"Unexpected nil launchTarget");
     if ([launchTarget isKindOfClass:NSDictionary.class]) {
-        // Get preferred Java version from current profile
-        int preferredJavaVersion = [PLProfiles resolveKeyForCurrentProfile:@"javaVersion"].intValue;
-        if (preferredJavaVersion > 0) {
-            if (minVersion > preferredJavaVersion) {
-                NSLog(@"[JavaLauncher] Profile's preferred Java version (%d) does not meet the minimum version (%d), dropping request", preferredJavaVersion, minVersion);
-            } else {
-                NSDebugLog(@"[PLProfiles] Applying javaVersion");
-                minVersion = preferredJavaVersion;
+        BOOL legacyMinecraftVersion = versionNeedsLegacyOpenGL(launchTarget[@"id"]) ||
+            versionNeedsLegacyOpenGL(launchTarget[@"inheritsFrom"]);
+        if (legacyMinecraftVersion) {
+            minVersion = 8;
+            NSLog(@"[MISG RENDERER] Using the Java 8 runtime for legacy Minecraft compatibility");
+        } else {
+            int preferredJavaVersion = [PLProfiles resolveKeyForCurrentProfile:@"javaVersion"].intValue;
+            if (preferredJavaVersion > 0) {
+                if (minVersion > preferredJavaVersion) {
+                    NSLog(@"[JavaLauncher] Profile's preferred Java version (%d) does not meet the minimum version (%d), dropping request", preferredJavaVersion, minVersion);
+                } else {
+                    NSDebugLog(@"[PLProfiles] Applying javaVersion");
+                    minVersion = preferredJavaVersion;
+                }
             }
         }
         if (minVersion <= 8) {
@@ -267,7 +273,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         }
 
         // Setup AME_RENDERER
-        NSString *renderer = [PLProfiles resolveKeyForCurrentProfile:@"renderer"];
+        NSString *renderer = @"misg-rendered";
         gameHasVulkanBackend = versionHasVulkanBackend(launchTarget[@"id"]) || versionHasVulkanBackend(launchTarget[@"inheritsFrom"]);
         if (![renderer isKindOfClass:NSString.class]) {
             NSLog(@"[JavaLauncher] Invalid renderer preference; using a supported default");
