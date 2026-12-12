@@ -68,7 +68,7 @@ static VkResult VKAPI_CALL wrappedQueuePresent(VkQueue queue, const VkPresentInf
         uint64_t maxNs = __atomic_exchange_n(&presentTimingMaxNs, 0, __ATOMIC_RELAXED);
         uint64_t over8Ms = __atomic_exchange_n(&presentTimingOver8Ms, 0, __ATOMIC_RELAXED);
         uint64_t over16Ms = __atomic_exchange_n(&presentTimingOver16Ms, 0, __ATOMIC_RELAXED);
-        fprintf(stderr, "[AmethystVulkan] Present timing last120 avg=%.2fms max=%.2fms over8ms=%llu over16ms=%llu\\n",
+        fprintf(stderr, "[AmethystVulkan] Present timing last120 avg=%.2fms max=%.2fms over8ms=%llu over16ms=%llu\n",
                 totalNs / 120000000.0, maxNs / 1000000.0,
                 (unsigned long long)over8Ms, (unsigned long long)over16Ms);
     }
