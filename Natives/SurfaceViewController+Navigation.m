@@ -183,9 +183,16 @@ static CGPoint lastCenterPoint;
     if (cell == nil) {
         cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"cell"];
     }
-    cell.backgroundColor = UIColor.systemFillColor;
-
+    cell.backgroundColor = [UIColor colorWithRed:18.0/255.0 green:16.0/255.0 blue:35.0/255.0 alpha:0.98];
+    cell.contentView.backgroundColor = UIColor.clearColor;
     cell.textLabel.text = localize(self.menuArray[indexPath.row], nil);
+    cell.textLabel.textColor = UIColor.whiteColor;
+    cell.textLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightSemibold];
+    cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.82 alpha:1.0];
+    cell.tintColor = [UIColor colorWithRed:190.0/255.0 green:145.0/255.0 blue:255.0/255.0 alpha:1.0];
+    UIView *selectedBackground = [[UIView alloc] initWithFrame:cell.bounds];
+    selectedBackground.backgroundColor = [UIColor colorWithRed:57.0/255.0 green:39.0/255.0 blue:91.0/255.0 alpha:1.0];
+    cell.selectedBackgroundView = selectedBackground;
 
     return cell;
 }
