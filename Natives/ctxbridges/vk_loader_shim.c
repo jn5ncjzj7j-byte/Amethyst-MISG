@@ -98,7 +98,7 @@ static VkPresentModeKHR choosePresentMode(VkPresentModeKHR requested, int vsyncE
     if (modes & (1u << VK_PRESENT_MODE_IMMEDIATE_KHR)) return VK_PRESENT_MODE_IMMEDIATE_KHR;
     if (modes & (1u << VK_PRESENT_MODE_MAILBOX_KHR)) return VK_PRESENT_MODE_MAILBOX_KHR;
     if (modes & (1u << VK_PRESENT_MODE_FIFO_KHR)) {
-        fputs("[AmethystVulkan] VSync is off, but the driver exposes no unsynchronized present mode; using FIFO\n", stderr);
+        fputs("[AmethystVulkan] VSync off is unavailable on this surface; FIFO remains synchronized to display refresh\n", stderr);
         return VK_PRESENT_MODE_FIFO_KHR;
     }
     fprintf(stderr, "[AmethystVulkan] Present modes were not available to the shim; keeping requested mode %d\n", requested);
@@ -145,17 +145,23 @@ static VkResult VKAPI_CALL wrappedCreateSwapchain(VkDevice device, const VkSwapc
     VkPresentModeKHR selected = choosePresentMode(createInfo->presentMode, vsyncEnabled);
     VkSwapchainCreateInfoKHR adjusted;
     const VkSwapchainCreateInfoKHR *effectiveInfo = createInfo;
-    if (selected != createInfo->presentMode) {
+    int reduceImageCount = selected == VK_PRESENT_MODE_FIFO_KHR && createInfo->minImageCount > 2;
+    int adjustedSwapchain = selected != createInfo->presentMode || reduceImageCount;
+    if (adjustedSwapchain) {
         adjusted = *createInfo;
         adjusted.presentMode = selected;
+        if (reduceImageCount) adjusted.minImageCount = 2;
         effectiveInfo = &adjusted;
+        if (reduceImageCount) {
+            fprintf(stderr, "[AmethystVulkan] Low-latency FIFO: requesting 2 swapchain images instead of %u\n", createInfo->minImageCount);
+        }
     }
     VkResult result = create(device, effectiveInfo, allocator, swapchain);
-    if (result != VK_SUCCESS && selected != createInfo->presentMode) {
-        fprintf(stderr, "[AmethystVulkan] Swapchain mode %d failed with %d; retrying requested mode %d\n", selected, result, createInfo->presentMode);
+    if (result != VK_SUCCESS && adjustedSwapchain) {
+        fprintf(stderr, "[AmethystVulkan] Adjusted swapchain failed with %d; retrying original mode=%d imageCount=%u\n", result, createInfo->presentMode, createInfo->minImageCount);
         result = create(device, createInfo, allocator, swapchain);
     }
-    fprintf(stderr, "[AmethystVulkan] Swapchain VSync=%s requested=%d selected=%d result=%d\n", vsyncEnabled ? "on" : "off", createInfo->presentMode, selected, result);
+    fprintf(stderr, "[AmethystVulkan] Swapchain requestedVSync=%s effectivePresentMode=%d requestedImages=%u lowLatencyImages=%s result=%d\n", vsyncEnabled ? "on" : "off", selected, createInfo->minImageCount, reduceImageCount ? "2" : "unchanged", result);
     return result;
 }
 
