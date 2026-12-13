@@ -269,6 +269,7 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
 
 - (void)dealloc {
     [self.displayLink invalidate];
+    if (pojavWindow == self.surfaceView) pojavWindow = nil;
 }
 
 - (void)viewDidLoad
