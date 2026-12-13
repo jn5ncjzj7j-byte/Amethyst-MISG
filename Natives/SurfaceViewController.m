@@ -109,6 +109,7 @@ void amethystWaitForDisplayRefresh(int interval) {
 @property(nonatomic) id controllerConnectCallback, controllerDisconnectCallback;
 
 @property(nonatomic) CGFloat screenScale;
+@property(nonatomic) CADisplayLink *displayLink;
 @property(nonatomic) CGFloat mouseSpeed;
 @property(nonatomic) CGRect clickRange;
 @property(nonatomic) BOOL isMacCatalystApp, shouldHideControlsFromRecording,
@@ -266,6 +267,10 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
     self.mousePointerView.contentMode = UIViewContentModeScaleAspectFit;
 }
 
+- (void)dealloc {
+    [self.displayLink invalidate];
+}
+
 - (void)viewDidLoad
 {
     [super viewDidLoad];
@@ -291,7 +296,10 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
     }
 
     // Perform Gamepad joystick ticking, while also controlling frame rate?
+    __weak typeof(self) weakSelf = self;
     id tickInput = ^{
+        SurfaceViewController *strongSelf = weakSelf;
+        if (!strongSelf) return;
         amethystSignalDisplayRefresh();
         [GyroInput tick];
         [ControllerInput tick];
@@ -309,7 +317,7 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
         if (lastFPSUpdate == 0) lastFPSUpdate = now;
         else if (now - lastFPSUpdate >= 1.0) {
             NSInteger fps = (NSInteger)round((double)accumulatedFrames / (now - lastFPSUpdate));
-            for (UIView *view in self.ctrlView.subviews) {
+            for (UIView *view in strongSelf.ctrlView.subviews) {
                 if (![view isKindOfClass:ControlButton.class]) continue;
                 ControlButton *button = (ControlButton *)view;
                 BOOL isFPSButton = NO;
@@ -323,15 +331,15 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
             lastFPSUpdate = now;
         }
     };
-    CADisplayLink *displayLink = [CADisplayLink displayLinkWithTarget:tickInput selector:@selector(invoke)];
+    self.displayLink = [CADisplayLink displayLinkWithTarget:tickInput selector:@selector(invoke)];
     if (@available(iOS 15.0, tvOS 15.0, *)) {
         NSInteger displayMaximum = MAX(30, UIScreen.mainScreen.maximumFramesPerSecond);
         NSInteger targetMaximum = getPrefBool(@"video.max_framerate")
             ? displayMaximum
             : MIN(60, displayMaximum);
-        displayLink.preferredFrameRateRange = CAFrameRateRangeMake(30, targetMaximum, targetMaximum);
+        self.displayLink.preferredFrameRateRange = CAFrameRateRangeMake(30, targetMaximum, targetMaximum);
     }
-    [displayLink addToRunLoop:NSRunLoop.currentRunLoop forMode:NSRunLoopCommonModes];
+    [self.displayLink addToRunLoop:NSRunLoop.currentRunLoop forMode:NSRunLoopCommonModes];
 
     CGFloat screenScale = UIScreen.mainScreen.scale;
 
