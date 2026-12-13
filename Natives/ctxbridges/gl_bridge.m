@@ -247,6 +247,10 @@ void gl_terminate() {
 
 void set_gl_bridge_tbl() {
     gl_renderer = ame_renderer_from_name(getenv("AME_RENDERER"));
+    const char *vsyncPreference = getenv("AME_VSYNC");
+    int defaultSwapInterval = (!vsyncPreference || (strcmp(vsyncPreference, "0") != 0 && strcmp(vsyncPreference, "false") != 0)) ? 1 : 0;
+    atomic_store_explicit(&gl_requested_swap_interval, defaultSwapInterval, memory_order_release);
+    NSLog(@"EGLBridge: default Minecraft VSync interval %d", defaultSwapInterval);
     br_init = gl_init;
     br_init_context = (br_init_context_t) gl_init_context;
     br_make_current = (br_make_current_t) gl_make_current;
