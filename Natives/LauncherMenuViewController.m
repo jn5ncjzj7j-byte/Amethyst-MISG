@@ -603,10 +603,7 @@
 @property(nonatomic) int lastSelectedIndex;
 @property(nonatomic) NSUInteger activeOptionIndex;
 @property(nonatomic) UIView *nexaFooterView;
-@property(nonatomic) UILabel *clockLabel;
-@property(nonatomic) UILabel *dateLabel;
 @property(nonatomic) UILabel *jitStatusLabel;
-@property(nonatomic) NSTimer *clockTimer;
 @end
 
 @implementation LauncherMenuViewController
@@ -709,19 +706,11 @@
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.backgroundColor = [UIColor colorWithRed:13.0/255.0 green:16.0/255.0 blue:25.0/255.0 alpha:1.0];
     self.tableView.rowHeight = 64;
-    self.tableView.contentInset = UIEdgeInsetsMake(0, 0, 164, 0);
+    self.tableView.contentInset = UIEdgeInsetsMake(0, 0, 104, 0);
     self.tableView.scrollIndicatorInsets = self.tableView.contentInset;
 
     self.nexaFooterView = [[UIView alloc] init];
     self.nexaFooterView.backgroundColor = [UIColor colorWithRed:13.0/255.0 green:16.0/255.0 blue:25.0/255.0 alpha:1.0];
-    self.clockLabel = [UILabel new];
-    self.clockLabel.textColor = UIColor.whiteColor;
-    self.clockLabel.font = [UIFont monospacedDigitSystemFontOfSize:22 weight:UIFontWeightSemibold];
-    self.dateLabel = [UILabel new];
-    self.dateLabel.textColor = [UIColor colorWithWhite:0.65 alpha:1.0];
-    self.dateLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-    [self.nexaFooterView addSubview:self.clockLabel];
-    [self.nexaFooterView addSubview:self.dateLabel];
     self.jitStatusLabel = [UILabel new];
     self.jitStatusLabel.text = @"JIT ON";
     self.jitStatusLabel.textColor = [UIColor colorWithRed:190.0/255.0 green:156.0/255.0 blue:255.0/255.0 alpha:1.0];
@@ -749,8 +738,6 @@
         [self.nexaFooterView addSubview:shortcut];
     }
     [self.view addSubview:self.nexaFooterView];
-    [self updateNexaClock];
-    self.clockTimer = [NSTimer scheduledTimerWithTimeInterval:30 target:self selector:@selector(updateNexaClock) userInfo:nil repeats:YES];
 
     
     self.navigationController.toolbarHidden = YES;
@@ -826,10 +813,6 @@
     return self.accountBtnItem;
 }
 
-- (void)dealloc {
-    [self.clockTimer invalidate];
-}
-
 - (void)restoreHighlightedSelection {
     // Restore the selected row when the view appears again
     NSIndexPath *indexPath = [NSIndexPath indexPathForRow:self.lastSelectedIndex inSection:0];
@@ -847,23 +830,21 @@
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    CGFloat footerHeight = 194;
+    CGFloat footerHeight = 100;
     CGFloat sidebarWidth = CGRectGetWidth(self.view.bounds);
     CGFloat footerBottom = CGRectGetHeight(self.view.bounds) - self.view.safeAreaInsets.bottom;
     self.nexaFooterView.frame = CGRectMake(0, footerBottom - footerHeight, sidebarWidth, footerHeight);
-    self.clockLabel.frame = CGRectMake(34, 18, MAX(0, sidebarWidth - 46), 28);
-    self.dateLabel.frame = CGRectMake(34, 46, MAX(0, sidebarWidth - 46), 18);
     CGFloat buttonGap = 10;
     CGFloat buttonWidth = MIN(50, MAX(42, (sidebarWidth - 64 - buttonGap * 2) / 3.0));
     CGFloat totalWidth = buttonWidth * 3 + buttonGap * 2;
     CGFloat centeredStartX = (sidebarWidth - totalWidth) / 2.0 + 14;
     CGFloat maximumStartX = MAX(12, sidebarWidth - totalWidth - 12);
     CGFloat startX = MIN(MAX(16, centeredStartX), maximumStartX);
-    self.jitStatusLabel.frame = CGRectMake(startX, 90, totalWidth, 22);
+    self.jitStatusLabel.frame = CGRectMake(startX, 8, totalWidth, 22);
     for (UIView *view in self.nexaFooterView.subviews) {
         if (![view isKindOfClass:UIButton.class]) continue;
         UIButton *button = (UIButton *)view;
-        button.frame = CGRectMake(startX + button.tag * (buttonWidth + buttonGap), 122, buttonWidth, 52);
+        button.frame = CGRectMake(startX + button.tag * (buttonWidth + buttonGap), 36, buttonWidth, 52);
         button.imageView.contentMode = UIViewContentModeScaleAspectFit;
     }
 }
@@ -899,15 +880,6 @@
         [leftEye fill];
         [rightEye fill];
     }];
-}
-
-- (void)updateNexaClock {
-    NSDateFormatter *timeFormatter = [NSDateFormatter new];
-    timeFormatter.dateFormat = @"HH:mm";
-    NSDateFormatter *dateFormatter = [NSDateFormatter new];
-    dateFormatter.dateFormat = @"EEE, d MMM";
-    self.clockLabel.text = [timeFormatter stringFromDate:NSDate.date];
-    self.dateLabel.text = [dateFormatter stringFromDate:NSDate.date];
 }
 
 - (void)nexaShortcutTapped:(UIButton *)sender {
