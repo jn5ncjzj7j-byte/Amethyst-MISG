@@ -278,6 +278,10 @@ void osm_terminate(void) {
 }
 
 void set_osm_bridge_tbl(void) {
+    const char *vsyncPreference = getenv("AME_VSYNC");
+    int defaultSwapInterval = (!vsyncPreference || (strcmp(vsyncPreference, "0") != 0 && strcmp(vsyncPreference, "false") != 0)) ? 1 : 0;
+    atomic_store(&osm_swap_interval_value, defaultSwapInterval);
+    NSLog(@"OSMesaBridge: default Minecraft VSync interval %d", defaultSwapInterval);
     br_init = osm_init;
     br_init_context = (br_init_context_t)osm_init_context;
     br_make_current = (br_make_current_t)osm_make_current;
