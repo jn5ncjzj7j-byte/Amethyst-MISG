@@ -128,6 +128,7 @@ void UIKit_returnToSplitView() {
     // Researching memory-safe ways to return from SurfaceViewController to the split view
     // so that the app doesn't close when quitting the game (similar behaviour to Android)
     dispatch_async(dispatch_get_main_queue(), ^{
+        UIApplication.sharedApplication.idleTimerDisabled = NO;
         UIWindow *window = UIWindow.mainWindow;
 
         // Return from JavaGUIViewController
