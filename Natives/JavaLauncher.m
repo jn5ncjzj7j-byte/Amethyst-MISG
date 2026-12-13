@@ -818,5 +818,6 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     if (canRestoreWorkingDirectory && chdir(previousWorkingDirectory) != 0) {
         NSLog(@"[JavaLauncher] Could not restore process working directory: %s", strerror(errno));
     }
+    UIKit_returnToSplitView();
     return exitCode;
 }
