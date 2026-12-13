@@ -815,6 +815,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
                    JNI_FALSE,
                    JNI_TRUE, JNI_FALSE, JNI_TRUE);
     [RendererCrashTracker endGameSessionWithExitCode:exitCode];
+    NSLog(@"[JavaLauncher] JVM returned with exit code %d; returning to launcher", exitCode);
     if (canRestoreWorkingDirectory && chdir(previousWorkingDirectory) != 0) {
         NSLog(@"[JavaLauncher] Could not restore process working directory: %s", strerror(errno));
     }
