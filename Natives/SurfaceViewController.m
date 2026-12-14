@@ -110,6 +110,9 @@ void amethystWaitForDisplayRefresh(int interval) {
 
 @property(nonatomic) CGFloat screenScale;
 @property(nonatomic) CADisplayLink *displayLink;
+@property(nonatomic) CFTimeInterval fpsLastUpdate;
+@property(nonatomic) CFTimeInterval lastDiagnosticMemoryUpdate;
+@property(nonatomic) NSUInteger accumulatedFrames;
 @property(nonatomic) CGFloat mouseSpeed;
 @property(nonatomic) CGRect clickRange;
 @property(nonatomic) BOOL isMacCatalystApp, shouldHideControlsFromRecording,
@@ -305,20 +308,19 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
         amethystSignalDisplayRefresh();
         [GyroInput tick];
         [ControllerInput tick];
-        static CFTimeInterval lastFPSUpdate = 0;
-        static CFTimeInterval lastDiagnosticMemoryUpdate = 0;
-        static NSUInteger accumulatedFrames = 0;
-        accumulatedFrames += amethystTakeRenderedFrames();
+        strongSelf.accumulatedFrames += amethystTakeRenderedFrames();
         CFTimeInterval now = CACurrentMediaTime();
-        if (lastDiagnosticMemoryUpdate == 0 || now - lastDiagnosticMemoryUpdate >= 10.0) {
+        if (strongSelf.lastDiagnosticMemoryUpdate == 0 || now - strongSelf.lastDiagnosticMemoryUpdate >= 10.0) {
             dispatch_async(AMDiagnosticMemoryQueue(), ^{
                 [RendererCrashTracker recordMemorySnapshot];
             });
-            lastDiagnosticMemoryUpdate = now;
+            strongSelf.lastDiagnosticMemoryUpdate = now;
         }
-        if (lastFPSUpdate == 0) lastFPSUpdate = now;
-        else if (now - lastFPSUpdate >= 1.0) {
-            NSInteger fps = (NSInteger)round((double)accumulatedFrames / (now - lastFPSUpdate));
+        if (strongSelf.fpsLastUpdate == 0) strongSelf.fpsLastUpdate = now;
+        else if (now - strongSelf.fpsLastUpdate >= 1.0) {
+            NSInteger displayMaximum = MAX(30, UIScreen.mainScreen.maximumFramesPerSecond);
+            NSInteger measuredFPS = (NSInteger)round((double)strongSelf.accumulatedFrames / (now - strongSelf.fpsLastUpdate));
+            NSInteger fps = MIN(displayMaximum, measuredFPS);
             for (UIView *view in strongSelf.ctrlView.subviews) {
                 if (![view isKindOfClass:ControlButton.class]) continue;
                 ControlButton *button = (ControlButton *)view;
@@ -329,8 +331,8 @@ static UIImage *AMOutlinedCursorImage(UIImage *image, UIColor *tintColor, CGFloa
                     [button update];
                 }
             }
-            accumulatedFrames = 0;
-            lastFPSUpdate = now;
+            strongSelf.accumulatedFrames = 0;
+            strongSelf.fpsLastUpdate = now;
         }
     };
     self.displayLink = [CADisplayLink displayLinkWithTarget:tickInput selector:@selector(invoke)];
