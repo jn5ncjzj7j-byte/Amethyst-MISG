@@ -36,10 +36,14 @@ void JNI_LWJGL_changeRenderer(const char* value_c) {
     (*env)->CallStaticObjectMethod(env, clazz, method, key, value);
 }
 
+static BOOL gRendererInitialized = NO;
+
 void pojavTerminate() {
     CallbackBridge_nativeSetInputReady(NO);
-    if (!br_terminate) return;
-    br_terminate();
+    if (gRendererInitialized && br_terminate) {
+        br_terminate();
+    }
+    gRendererInitialized = NO;
 }
 
 void* pojavGetCurrentContext() {
@@ -126,14 +130,13 @@ void* pojavCreateContext(basic_render_window_t* contextSrc) {
         return AMVulkanSurfaceLayer();
     }
 
-    static BOOL inited = NO;
-    if (!inited) {
+    if (!gRendererInitialized) {
         if (pojavInitOpenGL() != JNI_FALSE) {
             NSLog(@"pojavCreateContext: renderer initialization failed for %s",
                   getenv("AME_RENDERER") ?: "<unset>");
             return NULL;
         }
-        inited = YES;
+        gRendererInitialized = YES;
     }
 
     if (!br_init_context) {
