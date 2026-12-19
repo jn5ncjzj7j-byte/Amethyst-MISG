@@ -160,6 +160,13 @@ typedef void(^XSTSCallback)(NSString *xsts, NSString *uhs);
     manager.requestSerializer = AFJSONRequestSerializer.serializer;
     [manager POST:@"https://api.minecraftservices.com/authentication/login_with_xbox" parameters:data headers:nil progress:nil success:^(NSURLSessionDataTask *task, NSDictionary *response) {
         self.authData[@"accessToken"] = response[@"access_token"];
+        id expiresInValue = response[@"expires_in"];
+        NSTimeInterval expiresIn = [expiresInValue respondsToSelector:@selector(doubleValue)] ? [expiresInValue doubleValue] : 0;
+        if (!isfinite(expiresIn) || expiresIn <= 0) {
+            NSDebugLog(@"[MicrosoftAuthenticator] Minecraft token response did not contain a valid expires_in value");
+            expiresIn = 86400;
+        }
+        self.authData[@"expiresAt"] = @((long)([NSDate.date timeIntervalSince1970] + MAX(0, expiresIn - 300)));
         [self checkMCProfile:response[@"access_token"] callback:callback];
     } failure:^(NSURLSessionDataTask *task, NSError *error) {
         callback(error, NO);
@@ -167,8 +174,6 @@ typedef void(^XSTSCallback)(NSString *xsts, NSString *uhs);
 }
 
 - (void)checkMCProfile:(NSString *)mcAccessToken callback:(Callback)callback {
-    self.authData[@"expiresAt"] = @((long)[NSDate.date timeIntervalSince1970] + 86400);
-
     callback(localize(@"login.msa.progress.checkMCProfile", nil), YES);
 
     NSDictionary *headers = @{
