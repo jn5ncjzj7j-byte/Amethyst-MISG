@@ -159,9 +159,13 @@
     [archive performOnFilesInArchive:^(UZKFileInfo *fileInfo, BOOL *stop) {
         NSString *filename = [fileInfo.filename isKindOfClass:NSString.class] ? fileInfo.filename : @"";
         if (![[filename.lastPathComponent lowercaseString] isEqualToString:@"modrinth.index.json"]) return;
+        if (fileInfo.isDirectory || fileInfo.uncompressedSize > 4194304) {
+            indexError = @"The modrinth.index.json file exceeds the safe size limit.";
+            return;
+        }
         NSError *readError;
         NSData *candidateData = [archive extractData:fileInfo error:&readError];
-        if (!candidateData.length) {
+        if (!candidateData.length || candidateData.length > 4194304) {
             indexError = readError.localizedDescription;
             return;
         }
