@@ -464,26 +464,47 @@
 
 - (BOOL)completeModpackInstallation {
     if (!self.modpackStagingPath.length || !self.modpackFinalPath.length) return YES;
-    NSFileManager *manager = NSFileManager.defaultManager;
-    NSError *error;
-    if ([manager fileExistsAtPath:self.modpackFinalPath] || ![manager moveItemAtPath:self.modpackStagingPath toPath:self.modpackFinalPath error:&error]) {
-        [manager removeItemAtPath:self.modpackStagingPath error:nil];
+
+    @synchronized (self) {
+        if (!self.modpackDownloadQueueSealed ||
+            self.modpackCompletedDownloadCount < self.modpackPendingDownloadCount ||
+            !self.modpackProgressFinalized) {
+            return NO;
+        }
+
+        NSFileManager *manager = NSFileManager.defaultManager;
+        NSString *stagingPath = self.modpackStagingPath;
+        NSString *finalPath = self.modpackFinalPath;
+        NSError *error;
+        if ([manager fileExistsAtPath:finalPath]) {
+            error = [NSError errorWithDomain:NSCocoaErrorDomain
+                                        code:NSFileWriteFileExistsError
+                                    userInfo:@{NSLocalizedDescriptionKey: @"A modpack with this folder name already exists."}];
+        } else if (![manager moveItemAtPath:stagingPath toPath:finalPath error:&error]) {
+            error = error ?: [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileWriteUnknownError userInfo:nil];
+        }
+
+        if (error) {
+            [manager removeItemAtPath:stagingPath error:nil];
+            self.modpackStagingPath = nil;
+            self.modpackFinalPath = nil;
+            [self finishDownloadWithErrorString:error.localizedDescription ?: @"Unable to finalize the modpack installation."];
+            return NO;
+        }
+
+        PLProfiles *profiles = PLProfiles.current;
+        NSString *baseName = self.pendingProfileName.length ? self.pendingProfileName : finalPath.lastPathComponent;
+        NSString *profileName = baseName;
+        NSUInteger suffix = 2;
+        while (profiles.profiles[profileName]) profileName = [NSString stringWithFormat:@"%@ (%lu)", baseName, (unsigned long)suffix++];
+        NSMutableDictionary *profile = [@{@"gameDir": [NSString stringWithFormat:@"modpack/%@", finalPath.lastPathComponent], @"name": profileName, @"lastVersionId": self.pendingVersionID ?: @""} mutableCopy];
+        if (self.pendingIconData.length) profile[@"icon"] = [NSString stringWithFormat:@"data:image/png;base64,%@", [self.pendingIconData base64EncodedStringWithOptions:0]];
+        profiles.profiles[profileName] = profile;
+        profiles.selectedProfileName = profileName;
         self.modpackStagingPath = nil;
-        [self finishDownloadWithErrorString:error.localizedDescription ?: @"Unable to finalize the modpack installation."];
-        return NO;
+        self.modpackFinalPath = nil;
+        return YES;
     }
-    PLProfiles *profiles = PLProfiles.current;
-    NSString *baseName = self.pendingProfileName.length ? self.pendingProfileName : self.modpackFinalPath.lastPathComponent;
-    NSString *profileName = baseName;
-    NSUInteger suffix = 2;
-    while (profiles.profiles[profileName]) profileName = [NSString stringWithFormat:@"%@ (%lu)", baseName, (unsigned long)suffix++];
-    NSMutableDictionary *profile = [@{@"gameDir": [NSString stringWithFormat:@"modpack/%@", self.modpackFinalPath.lastPathComponent], @"name": profileName, @"lastVersionId": self.pendingVersionID ?: @""} mutableCopy];
-    if (self.pendingIconData.length) profile[@"icon"] = [NSString stringWithFormat:@"data:image/png;base64,%@", [self.pendingIconData base64EncodedStringWithOptions:0]];
-    profiles.profiles[profileName] = profile;
-    profiles.selectedProfileName = profileName;
-    self.modpackStagingPath = nil;
-    self.modpackFinalPath = nil;
-    return YES;
 }
 
 #pragma mark - Utilities
