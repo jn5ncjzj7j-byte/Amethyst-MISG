@@ -177,12 +177,10 @@ NSInteger AMRecommendedResolutionForCurrentDevice(NSString **chipName) {
     NSString *oldPath = [@(getenv("AME_HOME")) stringByAppendingPathComponent:@"launcher_preferences.plist"];
     NSMutableDictionary *oldPref = [NSMutableDictionary dictionaryWithContentsOfFile:oldPath];
 
-    if (pref || !oldPref[@"env_vars"]) {
-        // Initialize or load existing v2 layout
+    if (pref) {
         self.globalPref = pref;
-    } else {
+    } else if ([oldPref isKindOfClass:NSDictionary.class]) {
         NSDebugLog(@"[PLPreferences] Migrating to %@", self.globalPath.lastPathComponent);
-        // Perform migration from v1 layout
         self.globalPref = [NSMutableDictionary new];
         for (NSString *section in self.globalPref.allKeys) {
             for (NSString *key in self.globalPref[section].allKeys) {
@@ -192,6 +190,8 @@ NSInteger AMRecommendedResolutionForCurrentDevice(NSString **chipName) {
                 }
             }
         }
+    } else {
+        self.globalPref = nil;
     }
 
     NSString *detectedChip = nil;
