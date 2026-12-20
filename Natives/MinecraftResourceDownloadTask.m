@@ -365,10 +365,16 @@
     NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyz0123456789-_"] invertedSet];
     name = [[name componentsSeparatedByCharactersInSet:invalid] componentsJoinedByString:@"_"];
     if (!name.length) name = @"imported_modpack";
-    NSString *packagePath = [NSTemporaryDirectory() stringByAppendingFormat:@"/%@.zip", name];
+    NSString *modpackRoot = [NSString stringWithFormat:@"%s/modpack", getenv("GAME_DIR")];
+    NSString *baseName = name;
+    NSUInteger suffix = 2;
+    while ([NSFileManager.defaultManager fileExistsAtPath:[modpackRoot stringByAppendingPathComponent:name]]) {
+        name = [NSString stringWithFormat:@"%@_%lu", baseName, (unsigned long)suffix++];
+    }
+    NSString *packagePath = [NSTemporaryDirectory() stringByAppendingFormat:@"/%@-%@.zip", name, NSUUID.UUID.UUIDString];
 
     NSURLSessionDownloadTask *task = [self createDownloadTask:url size:sizeValue.unsignedLongLongValue sha:sha altName:nil toPath:packagePath success:^{
-        NSString *path = [NSString stringWithFormat:@"%s/modpack/%@", getenv("GAME_DIR"), name];
+        NSString *path = [modpackRoot stringByAppendingPathComponent:name];
         [api downloader:self submitDownloadTasksFromPackage:packagePath toPath:path];
     }];
     [task resume];
