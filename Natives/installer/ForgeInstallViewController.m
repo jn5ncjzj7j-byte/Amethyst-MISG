@@ -1133,10 +1133,10 @@ static void *ForgeMetadataLegacyKey = &ForgeMetadataLegacyKey;
             BOOL vaIsSnapshot = [self isSnapshotVersion:va];
             BOOL vbIsSnapshot = [self isSnapshotVersion:vb];
             if (vaIsSnapshot != vbIsSnapshot) {
-
+                return vaIsSnapshot ? NSOrderedDescending : NSOrderedAscending;
             }
             if (vaIsSnapshot && vbIsSnapshot) {
-
+                return [vb compare:va options:NSNumericSearch];
             }
 
             NSArray *pa = [va componentsSeparatedByString:@"."];
