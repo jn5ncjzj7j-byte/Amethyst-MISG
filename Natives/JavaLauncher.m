@@ -101,16 +101,29 @@ void init_loadCustomEnv() {
 }
 
 static BOOL AMAppendJVMArg(const char ***argv, int *argc, size_t *capacity, const char *argument) {
-    if (!argv || !argc || !capacity || !argument) return NO;
-    if ((size_t)(*argc + 1) >= *capacity) {
-        size_t newCapacity = *capacity ? *capacity * 2 : 128;
-        if (newCapacity <= (size_t)(*argc + 1) || newCapacity > SIZE_MAX / sizeof(const char *)) return NO;
+    if (!argv || !argc || !capacity || !argument || *argc < -1 || *argc == INT_MAX) return NO;
+
+    size_t requiredCapacity = (size_t)*argc + 2;
+    if (requiredCapacity > *capacity) {
+        size_t newCapacity = *capacity;
+        if (newCapacity == 0) newCapacity = 128;
+        while (newCapacity < requiredCapacity) {
+            if (newCapacity > SIZE_MAX / 2) {
+                newCapacity = requiredCapacity;
+                break;
+            }
+            newCapacity *= 2;
+        }
+        if (newCapacity > SIZE_MAX / sizeof(const char *)) return NO;
+
         const char **newArgv = realloc((void *)*argv, newCapacity * sizeof(const char *));
         if (!newArgv) return NO;
         *argv = newArgv;
         *capacity = newCapacity;
     }
+
     (*argv)[++(*argc)] = argument;
+    (*argv)[*argc + 1] = NULL;
     return YES;
 }
 
