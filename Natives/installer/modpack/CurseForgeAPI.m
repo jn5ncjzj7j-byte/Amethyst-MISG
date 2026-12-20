@@ -259,15 +259,6 @@ static NSNumber *CFLoader(NSDictionary *filters) {
         [downloader finishDownloadWithErrorString:error.localizedDescription];
         return;
     }
-    if (downloader.progressList.count) {
-        downloader.progress.totalUnitCount--;
-        downloader.textProgress.totalUnitCount--;
-    } else {
-        downloader.progress.totalUnitCount = 1;
-        downloader.progress.completedUnitCount = 1;
-        downloader.textProgress.totalUnitCount = 1;
-        downloader.textProgress.completedUnitCount = 1;
-    }
     NSDictionary *minecraft = [manifest[@"minecraft"] isKindOfClass:NSDictionary.class] ? manifest[@"minecraft"] : @{};
     NSString *gameVersion = CFString(minecraft[@"version"]);
     NSArray *loaders = [minecraft[@"modLoaders"] isKindOfClass:NSArray.class] ? minecraft[@"modLoaders"] : @[];
@@ -278,6 +269,7 @@ static NSNumber *CFLoader(NSDictionary *filters) {
     else if ([loaderID hasPrefix:@"quilt-"]) versionID = [NSString stringWithFormat:@"quilt-loader-%@-%@", [loaderID substringFromIndex:6], gameVersion];
     [downloader setPendingModpackProfileName:name versionID:versionID iconData:nil];
     [NSFileManager.defaultManager removeItemAtPath:packagePath error:nil];
+    [downloader finishModpackDownloadScheduling];
 }
 
 - (NSDictionary *)versionForID:(NSString *)versionID projectID:(NSString *)projectID {
