@@ -389,6 +389,7 @@
 
     NSURLSessionDownloadTask *task = [self createDownloadTask:url size:sizeValue.unsignedLongLongValue sha:sha altName:nil toPath:packagePath success:^{
         [api downloader:self submitDownloadTasksFromPackage:packagePath toPath:stagingPath];
+        [NSFileManager.defaultManager removeItemAtPath:packagePath error:nil];
     }];
     [task resume];
 }
