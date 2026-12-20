@@ -134,21 +134,27 @@ jobs:
             gmake -j$(sysctl -n hw.ncpu) dsym package PLATFORM=${{ matrix.platform }}
           fi
 
-      - name: Upload regular ipa
+      - name: Upload Amethyst package
         uses: actions/upload-artifact@v4
         with:
-          name: net.kdt.pojavlauncher-${{ matrix.platform_name }}.ipa
-          path: artifacts/net.kdt.pojavlauncher-*-${{ matrix.platform_name }}.ipa
+          name: Amethyst-${{ matrix.platform_name }}-package
+          path: artifacts/com.misg.amethyst-*-${{ matrix.platform_name }}.ipa
+          if-no-files-found: error
+          compression-level: 0
 
-      - name: Upload regular tipa
+      - name: Upload Amethyst TrollStore package
         uses: actions/upload-artifact@v4
+        if: matrix.platform_name == 'ios' || matrix.platform_name == 'tvos'
         with:
-          name: net.kdt.pojavlauncher-${{ matrix.platform_name }}.tipa
-          path: artifacts/net.kdt.pojavlauncher-*-${{ matrix.platform_name }}-trollstore.tipa
+          name: Amethyst-${{ matrix.platform_name }}-trollstore
+          path: artifacts/com.misg.amethyst-*-${{ matrix.platform_name }}-trollstore.tipa
+          if-no-files-found: error
+          compression-level: 0
 
-      - name: Upload PojavLauncher.dSYM
+      - name: Upload Amethyst dSYM
         uses: actions/upload-artifact@v4
         if: matrix.platform_name == 'ios'
         with:
-          name: PojavLauncher.dSYM
-          path: artifacts/PojavLauncher.dSYM
+          name: Amethyst-iOS-dSYM
+          path: artifacts/AngelAuraAmethyst.dSYM
+          if-no-files-found: error
