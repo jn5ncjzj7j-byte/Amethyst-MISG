@@ -14,5 +14,8 @@
 - (void)downloadVersion:(NSDictionary *)version;
 - (void)downloadModpackFromAPI:(ModpackAPI *)api detail:(NSDictionary *)modDetail atIndex:(NSUInteger)selectedVersion;
 - (void)importModpackArchiveAtPath:(NSString *)archivePath;
+- (NSString *)beginModpackTransactionWithName:(NSString *)name;
+- (void)setPendingModpackProfileName:(NSString *)name versionID:(NSString *)versionID iconData:(NSData *)iconData;
+- (BOOL)completeModpackInstallation;
 
 @end
