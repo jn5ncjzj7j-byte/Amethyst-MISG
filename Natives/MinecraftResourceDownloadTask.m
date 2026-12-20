@@ -8,12 +8,18 @@
 #import "LauncherNavigationController.h"
 #import "LauncherPreferences.h"
 #import "MinecraftResourceDownloadTask.h"
+#import "PLProfiles.h"
 #import "MinecraftResourceUtils.h"
 #import "ios_uikit_bridge.h"
 #import "utils.h"
 
 @interface MinecraftResourceDownloadTask ()
 @property AFURLSessionManager* manager;
+@property(nonatomic, copy) NSString *modpackStagingPath;
+@property(nonatomic, copy) NSString *modpackFinalPath;
+@property(nonatomic, copy) NSString *pendingProfileName;
+@property(nonatomic, copy) NSString *pendingVersionID;
+@property(nonatomic, strong) NSData *pendingIconData;
 @end
 
 @implementation MinecraftResourceDownloadTask
@@ -55,10 +61,6 @@
     destination:^NSURL * _Nonnull(NSURL * _Nonnull targetPath, NSURLResponse * _Nonnull response) {
         NSLog(@"[MCDL] Downloading %@", name);
         progress = [self.manager downloadProgressForTask:task];
-        if (!size && task) {
-            [self addDownloadTaskToProgress:task size:response.expectedContentLength];
-            [self.fileList addObject:name];
-        }
         NSError *directoryError;
         if (![fileManager createDirectoryAtPath:path.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:&directoryError]) {
             return [NSURL fileURLWithPath:temporaryPath];
@@ -97,8 +99,8 @@
         }
     }];
 
-    if (size && task) {
-        [self addDownloadTaskToProgress:task size:size];
+    if (task) {
+        [self addDownloadTaskToProgress:task size:size ?: 1];
         [self.fileList addObject:name];
     }
 
@@ -331,7 +333,8 @@
     while ([NSFileManager.defaultManager fileExistsAtPath:[modpackRoot stringByAppendingPathComponent:folder]]) {
         folder = [NSString stringWithFormat:@"%@_%lu", baseFolder, (unsigned long)suffix++];
     }
-    NSString *destination = [modpackRoot stringByAppendingPathComponent:folder];
+    NSString *destination = [self beginModpackTransactionWithName:folder];
+    if (!destination.length) return;
     if ([api isKindOfClass:ModrinthAPI.class]) {
         [api downloader:self submitDownloadTasksFromPackage:archivePath toPath:destination];
     } else {
@@ -372,12 +375,69 @@
         name = [NSString stringWithFormat:@"%@_%lu", baseName, (unsigned long)suffix++];
     }
     NSString *packagePath = [NSTemporaryDirectory() stringByAppendingFormat:@"/%@-%@.zip", name, NSUUID.UUID.UUIDString];
+    NSString *stagingPath = [self beginModpackTransactionWithName:name];
+    if (!stagingPath.length) return;
 
     NSURLSessionDownloadTask *task = [self createDownloadTask:url size:sizeValue.unsignedLongLongValue sha:sha altName:nil toPath:packagePath success:^{
-        NSString *path = [modpackRoot stringByAppendingPathComponent:name];
-        [api downloader:self submitDownloadTasksFromPackage:packagePath toPath:path];
+        [api downloader:self submitDownloadTasksFromPackage:packagePath toPath:stagingPath];
     }];
     [task resume];
+}
+
+#pragma mark - Modpack transaction
+
+- (NSString *)beginModpackTransactionWithName:(NSString *)name {
+    NSString *root = [NSString stringWithFormat:@"%s/modpack", getenv("GAME_DIR")];
+    NSError *error;
+    if (![NSFileManager.defaultManager createDirectoryAtPath:root withIntermediateDirectories:YES attributes:nil error:&error]) {
+        [self finishDownloadWithErrorString:error.localizedDescription ?: @"Unable to create the modpack directory."];
+        return nil;
+    }
+    NSString *baseName = name.length ? name : @"imported_modpack";
+    NSString *finalName = baseName;
+    NSUInteger suffix = 2;
+    while ([NSFileManager.defaultManager fileExistsAtPath:[root stringByAppendingPathComponent:finalName]]) {
+        finalName = [NSString stringWithFormat:@"%@_%lu", baseName, (unsigned long)suffix++];
+    }
+    self.modpackFinalPath = [root stringByAppendingPathComponent:finalName];
+    self.modpackStagingPath = [root stringByAppendingPathComponent:[NSString stringWithFormat:@".%@.staging-%@", finalName, NSUUID.UUID.UUIDString]];
+    if (![NSFileManager.defaultManager createDirectoryAtPath:self.modpackStagingPath withIntermediateDirectories:YES attributes:nil error:&error]) {
+        [self finishDownloadWithErrorString:error.localizedDescription ?: @"Unable to create a staging directory for the modpack."];
+        self.modpackStagingPath = nil;
+        self.modpackFinalPath = nil;
+        return nil;
+    }
+    return self.modpackStagingPath;
+}
+
+- (void)setPendingModpackProfileName:(NSString *)name versionID:(NSString *)versionID iconData:(NSData *)iconData {
+    self.pendingProfileName = name.length ? name : @"Imported Modpack";
+    self.pendingVersionID = versionID ?: @"";
+    self.pendingIconData = iconData;
+}
+
+- (BOOL)completeModpackInstallation {
+    if (!self.modpackStagingPath.length || !self.modpackFinalPath.length) return YES;
+    NSFileManager *manager = NSFileManager.defaultManager;
+    NSError *error;
+    if ([manager fileExistsAtPath:self.modpackFinalPath] || ![manager moveItemAtPath:self.modpackStagingPath toPath:self.modpackFinalPath error:&error]) {
+        [manager removeItemAtPath:self.modpackStagingPath error:nil];
+        self.modpackStagingPath = nil;
+        [self finishDownloadWithErrorString:error.localizedDescription ?: @"Unable to finalize the modpack installation."];
+        return NO;
+    }
+    PLProfiles *profiles = PLProfiles.current;
+    NSString *baseName = self.pendingProfileName.length ? self.pendingProfileName : self.modpackFinalPath.lastPathComponent;
+    NSString *profileName = baseName;
+    NSUInteger suffix = 2;
+    while (profiles.profiles[profileName]) profileName = [NSString stringWithFormat:@"%@ (%lu)", baseName, (unsigned long)suffix++];
+    NSMutableDictionary *profile = [@{@"gameDir": [NSString stringWithFormat:@"modpack/%@", self.modpackFinalPath.lastPathComponent], @"name": profileName, @"lastVersionId": self.pendingVersionID ?: @""} mutableCopy];
+    if (self.pendingIconData.length) profile[@"icon"] = [NSString stringWithFormat:@"data:image/png;base64,%@", [self.pendingIconData base64EncodedStringWithOptions:0]];
+    profiles.profiles[profileName] = profile;
+    profiles.selectedProfileName = profileName;
+    self.modpackStagingPath = nil;
+    self.modpackFinalPath = nil;
+    return YES;
 }
 
 #pragma mark - Utilities
@@ -399,6 +459,9 @@
 
 - (void)finishDownloadWithErrorString:(NSString *)error {
     [self.progress cancel];
+    if (self.modpackStagingPath.length) [NSFileManager.defaultManager removeItemAtPath:self.modpackStagingPath error:nil];
+    self.modpackStagingPath = nil;
+    self.modpackFinalPath = nil;
     [self.manager invalidateSessionCancelingTasks:YES resetSession:YES];
     dispatch_async(dispatch_get_main_queue(), ^{
         showDialog(localize(@"Error", nil), error);
