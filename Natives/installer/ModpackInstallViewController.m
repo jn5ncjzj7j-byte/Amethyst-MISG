@@ -347,22 +347,31 @@
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSURL *source = urls.firstObject;
-    if (!source) return;
-    BOOL accessed = [source startAccessingSecurityScopedResource];
+    if (!source.isFileURL) return;
+
     NSString *extension = source.pathExtension.lowercaseString;
     if (![extension isEqual:@"mrpack"] && ![extension isEqual:@"zip"]) {
-        if (accessed) [source stopAccessingSecurityScopedResource];
         showDialog(localize(@"Error", nil), @"Choose a Modrinth .mrpack or CurseForge .zip modpack.");
         return;
     }
+
+    BOOL accessed = [source startAccessingSecurityScopedResource];
     NSString *target = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.%@", NSUUID.UUID.UUIDString, extension]];
-    NSError *copyError;
-    if (![NSFileManager.defaultManager copyItemAtURL:source toURL:[NSURL fileURLWithPath:target] error:&copyError]) {
-        if (accessed) [source stopAccessingSecurityScopedResource];
-        showDialog(localize(@"Error", nil), copyError.localizedDescription);
+    NSURL *targetURL = [NSURL fileURLWithPath:target];
+    NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+    __block NSError *copyError = nil;
+    [coordinator coordinateReadingItemAtURL:source options:0 error:&copyError byAccessor:^(NSURL *readURL) {
+        if (![NSFileManager.defaultManager copyItemAtURL:readURL toURL:targetURL error:&copyError]) {
+            [NSFileManager.defaultManager removeItemAtURL:targetURL error:nil];
+        }
+    }];
+    if (accessed) [source stopAccessingSecurityScopedResource];
+
+    if (copyError) {
+        showDialog(localize(@"Error", nil), copyError.localizedDescription ?: @"Unable to copy the selected modpack.");
         return;
     }
-    if (accessed) [source stopAccessingSecurityScopedResource];
+
     [self actionClose];
     [[NSNotificationCenter defaultCenter] postNotificationName:@"ImportModpackArchive" object:target];
 }
