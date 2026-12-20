@@ -78,7 +78,7 @@ static void *TotalProgressObserverContext = &TotalProgressObserverContext;
 
 - (void)loadView {
     [super loadView];
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose target:self action:@selector(actionClose)];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Cancel" style:UIBarButtonItemStylePlain target:self action:@selector(actionCancel)];
     self.tableView.allowsSelection = NO;
     self.view.backgroundColor = [UIColor colorWithRed:7.0/255.0 green:8.0/255.0 blue:19.0/255.0 alpha:1.0];
     self.tableView.backgroundColor = UIColor.clearColor;
@@ -129,7 +129,8 @@ static void *TotalProgressObserverContext = &TotalProgressObserverContext;
 [self.task.textProgress removeObserver:self forKeyPath:@"fractionCompleted"];
 }
 
-- (void)actionClose {
+- (void)actionCancel {
+    [self.task cancelDownload];
     [self.navigationController dismissViewControllerAnimated:YES completion:nil];
 }
 
