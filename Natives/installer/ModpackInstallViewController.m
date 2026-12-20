@@ -361,9 +361,7 @@
     NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
     __block NSError *copyError = nil;
     [coordinator coordinateReadingItemAtURL:source options:0 error:&copyError byAccessor:^(NSURL *readURL) {
-        if (![NSFileManager.defaultManager copyItemAtURL:readURL toURL:targetURL error:&copyError]) {
-            [NSFileManager.defaultManager removeItemAtURL:targetURL error:nil];
-        }
+        [NSFileManager.defaultManager copyItemAtURL:readURL toURL:targetURL error:&copyError];
     }];
     if (accessed) [source stopAccessingSecurityScopedResource];
 
