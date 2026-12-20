@@ -196,12 +196,7 @@ NSInteger AMRecommendedResolutionForCurrentDevice(NSString **chipName) {
 
     NSString *detectedChip = nil;
     NSInteger recommendedResolution = AMRecommendedResolutionForCurrentDevice(&detectedChip);
-    NSMutableDictionary *internalPreferences = self.globalPref[@"internal"];
-    if (![internalPreferences[@"resolution_recommendation_version"] boolValue]) {
-        self.globalPref[@"video"][@"resolution"] = @(recommendedResolution);
-        internalPreferences[@"resolution_recommendation_version"] = @1;
-        NSLog(@"[Resolution] Applied %@ recommended render resolution: %ld%%", detectedChip, (long)recommendedResolution);
-    }
+    NSLog(@"[Resolution] %@ recommended render resolution: %ld%% (not applied)", detectedChip, (long)recommendedResolution);
 
     [self saveGlobalPref];
     return self;
