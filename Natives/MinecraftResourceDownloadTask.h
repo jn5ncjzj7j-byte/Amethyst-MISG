@@ -16,6 +16,7 @@
 - (void)importModpackArchiveAtPath:(NSString *)archivePath;
 - (NSString *)beginModpackTransactionWithName:(NSString *)name;
 - (void)setPendingModpackProfileName:(NSString *)name versionID:(NSString *)versionID iconData:(NSData *)iconData;
+- (void)finishModpackDownloadScheduling;
 - (BOOL)completeModpackInstallation;
 
 @end
