@@ -116,6 +116,34 @@ jobs:
           branch: buildjre17-21
           name: jre21-ios-aarch64
 
+      - name: Download LWJGL 3.4.3 iOS runtime
+        run: |
+          set -euo pipefail
+          url="https://github.com/jn5ncjzj7j-byte/java-ios-Runtime/releases/download/lwjgl-v3.4.3-ios-arm64/lwjgl-3.4.3-ios-arm64.zip"
+          archive="$RUNNER_TEMP/lwjgl-3.4.3-ios-arm64.zip"
+          for attempt in $(seq 1 60); do
+            if curl --fail --location --silent "$url" -o "$archive"; then
+              break
+            fi
+            sleep 30
+          done
+          test -s "$archive"
+          mkdir -p "$RUNNER_TEMP/lwjgl343" JavaApp/libs/lwjgl-3.4.3 Natives/resources/Frameworks/lwjgl343
+          unzip -q "$archive" -d "$RUNNER_TEMP/lwjgl343"
+          (cd "$RUNNER_TEMP/lwjgl343" && shasum -a 256 -c SHA256SUMS)
+          cp "$RUNNER_TEMP"/lwjgl343/java/*.jar JavaApp/libs/lwjgl-3.4.3/
+          cp "$RUNNER_TEMP"/lwjgl343/native/*.dylib Natives/resources/Frameworks/lwjgl343/
+          test -s Natives/resources/Frameworks/lwjgl343/libSPIRV-Tools.dylib
+          for lib in libSDL3.dylib libfreetype.dylib; do
+            test -s "Natives/resources/Frameworks/lwjgl34/$lib"
+            cp "Natives/resources/Frameworks/lwjgl34/$lib" Natives/resources/Frameworks/lwjgl343/
+          done
+          test -s Natives/resources/Frameworks/lwjgl343/liblwjgl_vma.dylib
+          test -s Natives/resources/Frameworks/lwjgl343/liblwjgl_nanovg.dylib
+          test -s Natives/resources/Frameworks/lwjgl343/libshaderc.dylib
+          test -s Natives/resources/Frameworks/lwjgl343/libspirv-cross.dylib
+          test -s JavaApp/libs/lwjgl-3.4.3/lwjgl-3.4.3.jar
+
       - name: Build for ${{ matrix.platform_name }}
         env:
           password: ${{ secrets.ELLIE_MINI_SECRET }}
