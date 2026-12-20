@@ -23,6 +23,22 @@
 ### Forge and NeoForge version loading
 Forge and NeoForge version lists are cached locally after a successful metadata load. On later opens, the cached list appears immediately while the launcher checks for updates in the background. NeoForge's current metadata list is displayed before its older compatibility metadata is fetched; older entries are merged in when available.
 
+<details>
+<summary>🧰 Source-level reliability fixes — December 20, 2026</summary>
+
+- **Resolution recommendation:** Removed automatic application of the device-recommended render percentage during preference migration. The Resolution setting can still display the recommended value, but the user's saved resolution is not silently changed. Commit: `aa44246`.
+- **Fabric and Quilt metadata requests:** Added generation checks so stale asynchronous metadata responses cannot overwrite the currently selected loader/version state. Commit: `4f072e3d`.
+- **Forge snapshot sorting:** Restored numeric-aware descending sorting for snapshot versions while keeping release versions ahead of snapshots. Commit: `865c5220`.
+- **JVM argument allocation:** Replaced the fixed-size argument buffer with guarded dynamic allocation and null termination. Commit: `8835900`.
+- **Modpack file imports and extraction:** Added coordinated document access, safer failed-copy cleanup, archive path checks, and extraction limits for entry count and expanded file sizes. Commits include `75b3f21`, `80089ed`, `68c9016`, `83524f1`, and `9b9d2f8`.
+- **Modpack download/install transactions:** Added unique temporary downloads, SHA verification before replacement, collision-safe destination names, staging directories, and a completion barrier for queued downloads. Commits include `7b2e2b1`, `dcc36d1`, `d396273`, `8f797d3`, `e919bb8`, `2897543`, `55bf1c7`, and `9a440cf`.
+- **Original archive preservation:** User-selected modpack archives are retained; only downloaded temporary package files are cleaned up after processing. Commit: `0ceaafc6`.
+- **Release artifact naming:** Updated release workflow paths to match the package names produced by the Makefile. Commit: `194c503d`.
+
+These are source-level changes. They remain **awaiting verification** until the current CI build, IPA artifact checks, and relevant physical-device tests succeed. They do not establish that every modpack loader or renderer works.
+
+</details>
+
 </details>
 <details>
 <summary>📦 Split resource architecture</summary>
@@ -41,7 +57,7 @@ This split allows catalog metadata and package links to change without rebuildin
 
 > **Estimated project completion: 66% · Estimated remaining work: 34%**
 >
-> **Progress reviewed: December 10, 2026.** This is a weighted engineering estimate for the currently documented MISG development scope, not an official release-readiness score. Recent source fixes improve reliability, but they do not automatically increase the overall percentage: the launcher still needs a new IPA build and physical iPad regression testing. Features that compile or are committed but have not been verified on-device are not counted as fully complete.
+> **Progress reviewed: December 20, 2026. The 66% estimate is retained provisionally; the full audit and current verification are not complete.** This is a weighted engineering estimate for the currently documented MISG development scope, not an official release-readiness score. Recent source fixes improve reliability, but they do not automatically increase the overall percentage: the launcher still needs a new IPA build and physical iPad regression testing. Features that compile or are committed but have not been verified on-device are not counted as fully complete.
 
 <details>
 <summary>📊 Progress by system</summary>
@@ -154,7 +170,7 @@ The weighted estimate uses the work areas above as the current project scope. It
 
 | Area | Remaining issue or work |
 |---|---|
-| Minecraft 26.3+ / LWJGL | Matching LWJGL 3.4.3 JARs and native iOS libraries are not yet available in the current runtime manifests; newer-version compatibility is incomplete |
+| Minecraft 26.3+ / LWJGL | Newer LWJGL 3.4.3 support has source/build-workflow integration, but runtime-manifest coverage and real-device compatibility across Minecraft versions still need verification |
 | MobileGlues + Sodium | Some combinations can freeze the displayed frame after entering a world while audio continues |
 | Vulkan | Chunk-loading crash/lag has been reported (exit code 8); root cause and fix are not confirmed |
 | Shader settings | A previous shader-settings crash was reported with exit code 6; needs a reproducible test and diagnosis |
