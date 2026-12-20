@@ -249,7 +249,6 @@
         [task resume];
     }
 
-    [NSFileManager.defaultManager removeItemAtPath:packagePath error:nil];
 
     NSString *profileName = [indexDict[@"name"] isKindOfClass:NSString.class] ? indexDict[@"name"] : @"Imported Modpack";
     NSString *tmpIconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
