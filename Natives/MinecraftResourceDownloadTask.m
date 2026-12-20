@@ -525,7 +525,7 @@
 }
 
 - (void)cancelDownload {
-    if (self.progress.cancelled) return;
+    if (self.progress.cancelled || self.progress.finished) return;
 
     [self.progress cancel];
     if (self.modpackStagingPath.length) {
