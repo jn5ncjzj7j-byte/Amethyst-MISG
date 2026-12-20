@@ -32,8 +32,8 @@
 
 // Add file to the queue
 - (NSURLSessionDownloadTask *)createDownloadTask:(NSString *)url size:(NSUInteger)size sha:(NSString *)sha altName:(NSString *)altName toPath:(NSString *)path success:(void (^)())success {
-    BOOL fileExists = [NSFileManager.defaultManager fileExistsAtPath:path];
-    // logSuccess?
+    NSFileManager *fileManager = NSFileManager.defaultManager;
+    BOOL fileExists = [fileManager fileExistsAtPath:path];
     if (fileExists && [self checkSHA:sha forFile:path altName:altName]) {
         if (success) success();
         return nil;
@@ -47,6 +47,8 @@
         [self finishDownloadWithErrorString:[NSString stringWithFormat:@"Invalid download URL or destination for %@", name ?: @"download"]];
         return nil;
     }
+
+    NSString *temporaryPath = [path stringByAppendingFormat:@".download-%@", NSUUID.UUID.UUIDString];
     NSURLRequest *request = [NSURLRequest requestWithURL:downloadURL];
     __block NSProgress *progress;
     __block NSURLSessionDownloadTask *task = [self.manager downloadTaskWithRequest:request progress:nil
@@ -57,21 +59,39 @@
             [self addDownloadTaskToProgress:task size:response.expectedContentLength];
             [self.fileList addObject:name];
         }
-        [NSFileManager.defaultManager createDirectoryAtPath:path.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
-        [NSFileManager.defaultManager removeItemAtPath:path error:nil];
-        return [NSURL fileURLWithPath:path];
+        NSError *directoryError;
+        if (![fileManager createDirectoryAtPath:path.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:&directoryError]) {
+            return [NSURL fileURLWithPath:temporaryPath];
+        }
+        return [NSURL fileURLWithPath:temporaryPath];
     } completionHandler:^(NSURLResponse * _Nonnull response, NSURL * _Nullable filePath, NSError * _Nullable error) {
         if (self.progress.cancelled) {
-            // Ignore any further errors
+            [fileManager removeItemAtPath:temporaryPath error:nil];
         } else if (error != nil) {
+            [fileManager removeItemAtPath:temporaryPath error:nil];
             [self finishDownloadWithError:error file:name];
         } else if ([response isKindOfClass:NSHTTPURLResponse.class] && (((NSHTTPURLResponse *)response).statusCode < 200 || ((NSHTTPURLResponse *)response).statusCode >= 300)) {
+            [fileManager removeItemAtPath:temporaryPath error:nil];
             NSInteger statusCode = ((NSHTTPURLResponse *)response).statusCode;
             NSError *httpError = [NSError errorWithDomain:NSURLErrorDomain code:statusCode userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Download server returned HTTP %ld", (long)statusCode]}];
             [self finishDownloadWithError:httpError file:name];
-        } else if (![self checkSHA:sha forFile:path altName:altName]) {
+        } else if (![self checkSHA:sha forFile:temporaryPath altName:altName]) {
+            [fileManager removeItemAtPath:temporaryPath error:nil];
             [self finishDownloadWithErrorString:[NSString stringWithFormat:@"Failed to verify file %@: SHA1 mismatch", path.lastPathComponent]];
         } else {
+            NSError *installError;
+            BOOL installed = NO;
+            if ([fileManager fileExistsAtPath:path]) {
+                NSURL *resultURL;
+                installed = [fileManager replaceItemAtURL:[NSURL fileURLWithPath:path] withItemAtURL:[NSURL fileURLWithPath:temporaryPath] backupItemName:nil options:0 resultingItemURL:&resultURL error:&installError] != nil;
+            } else {
+                installed = [fileManager moveItemAtPath:temporaryPath toPath:path error:&installError];
+            }
+            if (!installed) {
+                [fileManager removeItemAtPath:temporaryPath error:nil];
+                [self finishDownloadWithError:installError ?: [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileWriteUnknownError userInfo:nil] file:name];
+                return;
+            }
             progress.totalUnitCount = progress.completedUnitCount;
             if (success) success();
         }
@@ -84,7 +104,6 @@
 
     return task;
 }
-
 - (NSURLSessionDownloadTask *)createDownloadTask:(NSString *)url size:(NSUInteger)size sha:(NSString *)sha altName:(NSString *)altName toPath:(NSString *)path {
     return [self createDownloadTask:url size:size sha:sha altName:altName toPath:path success:nil];
 }
