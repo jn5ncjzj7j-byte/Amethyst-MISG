@@ -189,8 +189,6 @@
         return;
     }
 
-    PLProfiles *profiles = PLProfiles.current;
-
     for (id value in indexDict[@"files"]) {
         if (![value isKindOfClass:NSDictionary.class]) continue;
         NSDictionary *indexFile = value;
@@ -244,6 +242,13 @@
         return;
     }
 
+    NSDictionary<NSString *, NSString *> *depInfo = [ModpackUtils infoForDependencies:[indexDict[@"dependencies"] isKindOfClass:NSDictionary.class] ? indexDict[@"dependencies"] : @{}];
+    if (depInfo[@"json"]) {
+        NSString *jsonPath = [NSString stringWithFormat:@"%1$s/versions/%2$@/%2$@.json", getenv("GAME_DIR"), depInfo[@"id"]];
+        NSURLSessionDownloadTask *task = [downloader createDownloadTask:depInfo[@"json"] size:1 sha:nil altName:nil toPath:jsonPath];
+        [task resume];
+    }
+
     if (downloader.progressList.count) {
         downloader.progress.totalUnitCount--;
         downloader.textProgress.totalUnitCount--;
@@ -256,25 +261,10 @@
 
     [NSFileManager.defaultManager removeItemAtPath:packagePath error:nil];
 
-    NSDictionary<NSString *, NSString *> *depInfo = [ModpackUtils infoForDependencies:[indexDict[@"dependencies"] isKindOfClass:NSDictionary.class] ? indexDict[@"dependencies"] : @{}];
-    if (depInfo[@"json"]) {
-        NSString *jsonPath = [NSString stringWithFormat:@"%1$s/versions/%2$@/%2$@.json", getenv("GAME_DIR"), depInfo[@"id"]];
-        NSURLSessionDownloadTask *task = [downloader createDownloadTask:depInfo[@"json"] size:0 sha:nil altName:nil toPath:jsonPath];
-        [task resume];
-    }
 
     NSString *profileName = [indexDict[@"name"] isKindOfClass:NSString.class] ? indexDict[@"name"] : @"Imported Modpack";
-    NSString *baseProfileName = profileName;
-    NSUInteger profileSuffix = 2;
-    while (profiles.profiles[profileName]) profileName = [NSString stringWithFormat:@"%@ (%lu)", baseProfileName, (unsigned long)profileSuffix++];
     NSString *tmpIconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
-    profiles.profiles[profileName] = @{
-        @"gameDir": [NSString stringWithFormat:@"modpack/%@", destPath.lastPathComponent],
-        @"name": profileName,
-        @"lastVersionId": depInfo[@"id"] ?: @""
-    }.mutableCopy;
     NSData *iconData = [NSData dataWithContentsOfFile:tmpIconPath];
-    if (iconData.length) profiles.profiles[profileName][@"icon"] = [NSString stringWithFormat:@"data:image/png;base64,%@", [iconData base64EncodedStringWithOptions:0]];
-    profiles.selectedProfileName = profileName;
+    [downloader setPendingModpackProfileName:profileName versionID:depInfo[@"id"] iconData:iconData];
 }
 @end
