@@ -268,7 +268,6 @@ static NSNumber *CFLoader(NSDictionary *filters) {
     else if ([loaderID hasPrefix:@"fabric-"]) versionID = [NSString stringWithFormat:@"fabric-loader-%@-%@", [loaderID substringFromIndex:7], gameVersion];
     else if ([loaderID hasPrefix:@"quilt-"]) versionID = [NSString stringWithFormat:@"quilt-loader-%@-%@", [loaderID substringFromIndex:6], gameVersion];
     [downloader setPendingModpackProfileName:name versionID:versionID iconData:nil];
-    [NSFileManager.defaultManager removeItemAtPath:packagePath error:nil];
     [downloader finishModpackDownloadScheduling];
 }
 
