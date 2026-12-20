@@ -20,6 +20,10 @@
 @property(nonatomic, copy) NSString *pendingProfileName;
 @property(nonatomic, copy) NSString *pendingVersionID;
 @property(nonatomic, strong) NSData *pendingIconData;
+@property(nonatomic) NSUInteger modpackPendingDownloadCount;
+@property(nonatomic) NSUInteger modpackCompletedDownloadCount;
+@property(nonatomic) BOOL modpackDownloadQueueSealed;
+@property(nonatomic) BOOL modpackProgressFinalized;
 @end
 
 @implementation MinecraftResourceDownloadTask
@@ -94,8 +98,8 @@
                 [self finishDownloadWithError:installError ?: [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileWriteUnknownError userInfo:nil] file:name];
                 return;
             }
-            progress.totalUnitCount = progress.completedUnitCount;
             if (success) success();
+            [self markModpackDownloadCompleted];
         }
     }];
 
@@ -121,6 +125,7 @@
     [self.progress addChild:progress withPendingUnitCount:fileSize];
     self.progress.totalUnitCount += fileSize;
     self.textProgress.totalUnitCount = self.progress.totalUnitCount;
+    if (self.modpackStagingPath.length) self.modpackPendingDownloadCount++;
 }
 
 - (void)downloadVersionMetadata:(NSDictionary *)version success:(void (^)())success {
@@ -401,6 +406,10 @@
     }
     self.modpackFinalPath = [root stringByAppendingPathComponent:finalName];
     self.modpackStagingPath = [root stringByAppendingPathComponent:[NSString stringWithFormat:@".%@.staging-%@", finalName, NSUUID.UUID.UUIDString]];
+    self.modpackPendingDownloadCount = 0;
+    self.modpackCompletedDownloadCount = 0;
+    self.modpackDownloadQueueSealed = NO;
+    self.modpackProgressFinalized = NO;
     if (![NSFileManager.defaultManager createDirectoryAtPath:self.modpackStagingPath withIntermediateDirectories:YES attributes:nil error:&error]) {
         [self finishDownloadWithErrorString:error.localizedDescription ?: @"Unable to create a staging directory for the modpack."];
         self.modpackStagingPath = nil;
@@ -414,6 +423,34 @@
     self.pendingProfileName = name.length ? name : @"Imported Modpack";
     self.pendingVersionID = versionID ?: @"";
     self.pendingIconData = iconData;
+}
+
+- (void)finishModpackDownloadScheduling {
+    if (!self.modpackStagingPath.length || self.modpackDownloadQueueSealed) return;
+    self.modpackDownloadQueueSealed = YES;
+    [self updateModpackDownloadCompletion];
+}
+
+- (void)markModpackDownloadCompleted {
+    if (!self.modpackStagingPath.length) return;
+    self.modpackCompletedDownloadCount++;
+    [self updateModpackDownloadCompletion];
+}
+
+- (void)updateModpackDownloadCompletion {
+    if (!self.modpackStagingPath.length || !self.modpackDownloadQueueSealed || self.modpackProgressFinalized) return;
+    if (self.modpackCompletedDownloadCount < self.modpackPendingDownloadCount) return;
+
+    self.modpackProgressFinalized = YES;
+    if (self.progress.totalUnitCount > 1) {
+        self.progress.totalUnitCount--;
+        self.textProgress.totalUnitCount = self.progress.totalUnitCount;
+    } else {
+        self.progress.totalUnitCount = 1;
+        self.progress.completedUnitCount = 1;
+        self.textProgress.totalUnitCount = 1;
+        self.textProgress.completedUnitCount = 1;
+    }
 }
 
 - (BOOL)completeModpackInstallation {
