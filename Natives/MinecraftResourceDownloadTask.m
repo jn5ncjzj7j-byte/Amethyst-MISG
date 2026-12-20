@@ -524,6 +524,22 @@
     [self.progressList removeAllObjects];
 }
 
+- (void)cancelDownload {
+    if (self.progress.cancelled) return;
+
+    [self.progress cancel];
+    if (self.modpackStagingPath.length) {
+        [NSFileManager.defaultManager removeItemAtPath:self.modpackStagingPath error:nil];
+    }
+    self.modpackStagingPath = nil;
+    self.modpackFinalPath = nil;
+    [self.manager invalidateSessionCancelingTasks:YES resetSession:YES];
+
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.handleError) self.handleError();
+    });
+}
+
 - (void)finishDownloadWithErrorString:(NSString *)error {
     [self.progress cancel];
     if (self.modpackStagingPath.length) [NSFileManager.defaultManager removeItemAtPath:self.modpackStagingPath error:nil];
