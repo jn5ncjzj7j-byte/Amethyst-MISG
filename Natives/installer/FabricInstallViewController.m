@@ -19,6 +19,7 @@
 // Game metadata
 @property(nonatomic) NSArray<NSDictionary *> *versionMetadata;
 @property(nonatomic) NSMutableArray<NSString *> *versionList;
+@property(nonatomic, assign) NSUInteger metadataGeneration;
 @end
 
 @implementation FabricInstallViewController
@@ -128,25 +129,28 @@
 }
 
 - (void)fetchVersionEndpoints:(int)type {
-    // Fetch version
-    __block BOOL errorShown = NO;
+    NSUInteger generation = self.metadataGeneration + 1;
+    self.metadataGeneration = generation;
+    NSString *vendor = [self.localKVO[@"loaderVendor"] copy];
+    NSDictionary *endpoint = self.endpoints[vendor];
+    if (!endpoint) return;
+
     id errorCallback = ^(NSURLSessionTask *operation, NSError *error) {
-        if (!errorShown) {
-            errorShown = YES;
-            NSDebugLog(@"Error: %@", error);
-            showDialog(localize(@"Error", nil), error.localizedDescription);
-            [self actionClose];
-        }
+        if (generation != self.metadataGeneration || ![vendor isEqualToString:self.localKVO[@"loaderVendor"]]) return;
+        NSDebugLog(@"Error: %@", error);
+        showDialog(localize(@"Error", nil), error.localizedDescription);
+        [self actionClose];
     };
     AFHTTPSessionManager *manager = [AFHTTPSessionManager manager];
-    NSDictionary *endpoint = self.endpoints[self.localKVO[@"loaderVendor"]];
-    [manager GET:endpoint[@"game"] parameters:nil headers:nil progress:nil  success:^(NSURLSessionTask *task, NSArray *response) {
-        NSDebugLog(@"[%@ Installer] Got %d game versions", self.localKVO[@"loaderVendor"], response.count);
+    [manager GET:endpoint[@"game"] parameters:nil headers:nil progress:nil success:^(NSURLSessionTask *task, NSArray *response) {
+        if (generation != self.metadataGeneration || ![vendor isEqualToString:self.localKVO[@"loaderVendor"]]) return;
+        NSDebugLog(@"[%@ Installer] Got %d game versions", vendor, response.count);
         self.versionMetadata = response;
         [self changeVersionTypeTo:[self.localKVO[@"gameType_index"] intValue]];
     } failure:errorCallback];
     [manager GET:endpoint[@"loader"] parameters:nil headers:nil progress:nil success:^(NSURLSessionTask *task, NSArray *response) {
-        NSDebugLog(@"[%@ Installer] Got %d loader versions", self.localKVO[@"loaderVendor"], response.count);
+        if (generation != self.metadataGeneration || ![vendor isEqualToString:self.localKVO[@"loaderVendor"]]) return;
+        NSDebugLog(@"[%@ Installer] Got %d loader versions", vendor, response.count);
         self.loaderMetadata = response;
         [self changeLoaderTypeTo:[self.localKVO[@"loaderType_index"] intValue]];
     } failure:errorCallback];
