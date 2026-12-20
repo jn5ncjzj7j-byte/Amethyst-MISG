@@ -577,9 +577,7 @@ static NSString *MRCategorySymbol(NSString *category) {
                                 target = [destination stringByAppendingPathComponent:candidate];
                             } while ([fileManager fileExistsAtPath:target]);
                         }
-                        if (![fileManager copyItemAtURL:readURL toURL:[NSURL fileURLWithPath:target] error:&copyError]) {
-                            [fileManager removeItemAtPath:target error:nil];
-                        } else {
+                        if ([fileManager copyItemAtURL:readURL toURL:[NSURL fileURLWithPath:target] error:&copyError]) {
                             importedFilename = target.lastPathComponent;
                         }
                     }];
