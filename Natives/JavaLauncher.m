@@ -99,9 +99,23 @@ void init_loadCustomEnv() {
     }
 }
 
-void init_loadCustomJvmFlags(int* argc, const char** argv) {
+static BOOL AMAppendJVMArg(const char ***argv, int *argc, size_t *capacity, const char *argument) {
+    if (!argv || !argc || !capacity || !argument) return NO;
+    if ((size_t)(*argc + 1) >= *capacity) {
+        size_t newCapacity = *capacity ? *capacity * 2 : 128;
+        if (newCapacity <= (size_t)(*argc + 1) || newCapacity > SIZE_MAX / sizeof(const char *)) return NO;
+        const char **newArgv = realloc((void *)*argv, newCapacity * sizeof(const char *));
+        if (!newArgv) return NO;
+        *argv = newArgv;
+        *capacity = newCapacity;
+    }
+    (*argv)[++(*argc)] = argument;
+    return YES;
+}
+
+BOOL init_loadCustomJvmFlags(int* argc, const char*** argv, size_t *capacity) {
     NSString *jvmargs = [PLProfiles resolveKeyForCurrentProfile:@"javaArgs"];
-    if (jvmargs == nil) return;
+    if (jvmargs == nil) return YES;
     // Make the separator happy
     jvmargs = [jvmargs stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     jvmargs = [@" " stringByAppendingString:jvmargs];
@@ -121,11 +135,12 @@ void init_loadCustomJvmFlags(int* argc, const char** argv) {
         }
         if (ignore) continue;
 
-        ++*argc;
-        argv[*argc] = [@"-" stringByAppendingString:jvmarg].UTF8String;
+        const char *flag = [@"-" stringByAppendingString:jvmarg].UTF8String;
+        if (!AMAppendJVMArg(argv, argc, capacity, flag)) return NO;
 
-        NSLog(@"[JavaLauncher] Added custom JVM flag: %s", argv[*argc]);
+        NSLog(@"[JavaLauncher] Added custom JVM flag: %s", (*argv)[*argc]);
     }
+    return YES;
 }
 
 static BOOL versionNeedsLegacyOpenGL(NSString *versionId) {
@@ -528,23 +543,58 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     NSLog(@"[Vulkan] Minecraft VSync preference: %@", vsyncEnabled ? @"on" : @"off");
     
     int margc = -1;
-    const char *margv[1000];
+    size_t margvCapacity = 128;
+    const char **margv = calloc(margvCapacity, sizeof(const char *));
+    if (!margv) return -3;
 
-    margv[++margc] = [NSString stringWithFormat:@"%@/bin/java", javaHome].UTF8String;
-    margv[++margc] = "-XstartOnFirstThread";
-    if (!launchJar) {
-        margv[++margc] = "-Djava.system.class.loader=net.kdt.pojavlaunch.PojavClassLoader";
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"%@/bin/java", javaHome].UTF8String)) {
+
+        free(margv);
+
+        return -3;
+
     }
-    margv[++margc] = usesLowMemoryZinkRenderer ? "-Xms64M" : "-Xms128M";
-    margv[++margc] = [NSString stringWithFormat:@"-Xmx%dM", allocmem].UTF8String;
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-XstartOnFirstThread")) {
+        free(margv);
+        return -3;
+    }
+    if (!launchJar) {
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Djava.system.class.loader=net.kdt.pojavlaunch.PojavClassLoader")) {
+            free(margv);
+            return -3;
+        }
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, usesLowMemoryZinkRenderer ? "-Xms64M" : "-Xms128M")) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Xmx%dM", allocmem].UTF8String)) {
+        free(margv);
+        return -3;
+    }
     if (usesLowMemoryZinkRenderer) {
-        margv[++margc] = "-XX:+UseSerialGC";
-        margv[++margc] = "-XX:CICompilerCount=1";
-        margv[++margc] = "-XX:TieredStopAtLevel=1";
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-XX:+UseSerialGC")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-XX:CICompilerCount=1")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-XX:TieredStopAtLevel=1")) {
+            free(margv);
+            return -3;
+        }
     } else if (isJava8 && [launchTarget isKindOfClass:NSDictionary.class] &&
         (versionNeedsLegacyOpenGL(launchTarget[@"id"]) || versionNeedsLegacyOpenGL(launchTarget[@"inheritsFrom"]))) {
-        margv[++margc] = "-XX:CICompilerCount=1";
-        margv[++margc] = "-XX:TieredStopAtLevel=1";
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-XX:CICompilerCount=1")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-XX:TieredStopAtLevel=1")) {
+            free(margv);
+            return -3;
+        }
     }
     
     NSString *frameworksPath = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks"];
@@ -557,37 +607,85 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         // sdl3_hook finds libSDL3 through this
         setenv("AME_LWJGL_NATIVE_SUBFOLDER", lwjglNativeSubfolder.UTF8String, 1);
     }
-    margv[++margc] = [NSString stringWithFormat:@"-Djava.library.path=%@", javaLibraryPath].UTF8String;
-    margv[++margc] = [NSString stringWithFormat:@"-Dorg.lwjgl.librarypath=%@", javaLibraryPath].UTF8String;
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Djava.library.path=%@", javaLibraryPath].UTF8String)) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Dorg.lwjgl.librarypath=%@", javaLibraryPath].UTF8String)) {
+        free(margv);
+        return -3;
+    }
     if (ame_renderer_is_vulkan_native(ame_renderer_from_name(getenv("AME_RENDERER")))) {
         NSString *vulkanShimPath = [frameworksPath stringByAppendingPathComponent:@"libame_vulkan.dylib"];
-        margv[++margc] = [NSString stringWithFormat:@"-Dorg.lwjgl.vulkan.libname=%@", vulkanShimPath].UTF8String;
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Dorg.lwjgl.vulkan.libname=%@", vulkanShimPath].UTF8String)) {
+            free(margv);
+            return -3;
+        }
         NSLog(@"[Vulkan] LWJGL Vulkan loader set to Amethyst presentation shim: %@", vulkanShimPath);
     }
     if ([lwjgl.version isEqualToString:@"3.4.3"]) {
-        margv[++margc] = "-Dorg.lwjgl.shaderc.spirv_tools.libname=SPIRV-Tools";
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Dorg.lwjgl.shaderc.spirv_tools.libname=SPIRV-Tools")) {
+            free(margv);
+            return -3;
+        }
     }
 
     // video.resolution (percent) for the SDL path, java shrinks the pixel size it reports to minecraft
-    margv[++margc] = [NSString stringWithFormat:@"-Damethyst.resolutionScale=%.3f", getPrefFloat(@"video.resolution") / 100.0].UTF8String;
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Damethyst.resolutionScale=%.3f", getPrefFloat(@"video.resolution") / 100.0].UTF8String)) {
+        free(margv);
+        return -3;
+    }
 
-    margv[++margc] = "-Damethyst.noUpcalls=true";
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Damethyst.noUpcalls=true")) {
+
+        free(margv);
+
+        return -3;
+
+    }
 
     if (lwjglNativeSubfolder) {
         NSString *sdlDylibPath = [[frameworksPath stringByAppendingPathComponent:lwjglNativeSubfolder] stringByAppendingPathComponent:@"libSDL3.dylib"];
         if ([fm fileExistsAtPath:sdlDylibPath]) {
-            margv[++margc] = [NSString stringWithFormat:@"-Ddev.isxander.sdl.library=%@", sdlDylibPath].UTF8String;
+            if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Ddev.isxander.sdl.library=%@", sdlDylibPath].UTF8String)) {
+                free(margv);
+                return -3;
+            }
         }
     }
-    margv[++margc] = [NSString stringWithFormat:@"-Dpojav.lwjglVersion=%@", lwjgl.folder].UTF8String;
-    margv[++margc] = [NSString stringWithFormat:@"-Duser.dir=%@", gameDir].UTF8String;
-    margv[++margc] = [NSString stringWithFormat:@"-Duser.home=%s", getenv("AME_HOME")].UTF8String;
-    margv[++margc] = [NSString stringWithFormat:@"-Duser.timezone=%@", NSTimeZone.localTimeZone.name].UTF8String;
-    margv[++margc] = [NSString stringWithFormat:@"-DUIScreen.maximumFramesPerSecond=%d", (int)UIScreen.mainScreen.maximumFramesPerSecond].UTF8String;
-    margv[++margc] = "-Dorg.lwjgl.glfw.checkThread0=false";
-    margv[++margc] = "-Dorg.lwjgl.system.allocator=system";
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Dpojav.lwjglVersion=%@", lwjgl.folder].UTF8String)) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Duser.dir=%@", gameDir].UTF8String)) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Duser.home=%s", getenv("AME_HOME")].UTF8String)) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Duser.timezone=%@", NSTimeZone.localTimeZone.name].UTF8String)) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-DUIScreen.maximumFramesPerSecond=%d", (int)UIScreen.mainScreen.maximumFramesPerSecond].UTF8String)) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Dorg.lwjgl.glfw.checkThread0=false")) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Dorg.lwjgl.system.allocator=system")) {
+        free(margv);
+        return -3;
+    }
     //margv[++margc] = "-Dorg.lwjgl.util.NoChecks=true";
-    margv[++margc] = "-Dlog4j2.formatMsgNoLookups=true";
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Dlog4j2.formatMsgNoLookups=true")) {
+        free(margv);
+        return -3;
+    }
 
     // minecraft runs with no log4j config here so everything under ERROR vanishes, give it a plain console one
     {
@@ -600,8 +698,14 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
             "<Loggers><Root level=\"info\"><AppenderRef ref=\"Console\"/></Root></Loggers>\n"
             "</Configuration>\n";
         if ([xml writeToFile:logCfg atomically:YES encoding:NSUTF8StringEncoding error:nil]) {
-            margv[++margc] = [NSString stringWithFormat:@"-Dlog4j.configurationFile=%@", logCfg].UTF8String;
-            margv[++margc] = [NSString stringWithFormat:@"-Damethyst.log4jConfig=%@", logCfg].UTF8String;
+            if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Dlog4j.configurationFile=%@", logCfg].UTF8String)) {
+                free(margv);
+                return -3;
+            }
+            if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Damethyst.log4jConfig=%@", logCfg].UTF8String)) {
+                free(margv);
+                return -3;
+            }
         }
     }
 
@@ -612,11 +716,17 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
             // workaround only applies to 1.20.2+, MoltenVK games that ask for GL land here too
             glLibName = RENDERER_NAME_MTL_ANGLE;
         }
-        margv[++margc] = [NSString stringWithFormat:@"-Dorg.lwjgl.opengl.libname=%s", glLibName].UTF8String;
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Dorg.lwjgl.opengl.libname=%s", glLibName].UTF8String)) {
+            free(margv);
+            return -3;
+        }
     }
 
     // read by GLFWVulkan.glfwVulkanSupported, absent means yes
-    if (vulkanUnavailable) margv[++margc] = "-Dame.vulkan.available=false";
+    if (vulkanUnavailable && !AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Dame.vulkan.available=false")) {
+        free(margv);
+        return -3;
+    }
 
     // LWJGL's bare dylib lookup does not search Frameworks, so give it the bundled path of the selected driver
     ame_renderer_t lwjglVulkanKind = ame_renderer_from_name(getenv("AME_RENDERER"));
@@ -625,15 +735,24 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     NSString *vulkanShim = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/libame_vulkan.dylib"];
     NSString *vulkanLibrary = ame_renderer_is_vulkan_native(lwjglVulkanKind) && [fm fileExistsAtPath:vulkanShim] ? vulkanShim : bundledVulkan;
     if ([fm fileExistsAtPath:vulkanLibrary]) {
-        margv[++margc] = [NSString stringWithFormat:@"-Dame.vulkan.libpath=%@", vulkanLibrary].UTF8String;
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Dame.vulkan.libpath=%@", vulkanLibrary].UTF8String)) {
+            free(margv);
+            return -3;
+        }
     }
 
     NSString *librariesPath = [NSString stringWithFormat:@"%@/libs", NSBundle.mainBundle.bundlePath];
     if (lwjglVersionMismatch) {
         // Sodium refuses to start when the game asks for a newer LWJGL than the bundled one (#48)
-        margv[++margc] = "-Dsodium.checks.issue2561=false";
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Dsodium.checks.issue2561=false")) {
+            free(margv);
+            return -3;
+        }
     }
-    margv[++margc] = [NSString stringWithFormat:@"-javaagent:%@/patchjna_agent.jar=", librariesPath].UTF8String;
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-javaagent:%@/patchjna_agent.jar=", librariesPath].UTF8String)) {
+        free(margv);
+        return -3;
+    }
     BOOL useCosmeticaDNS = getPrefBool(@"general.cosmetica");
     if ([launchTarget isKindOfClass:NSDictionary.class]) {
         useCosmeticaDNS = useCosmeticaDNS
@@ -641,20 +760,35 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
             && !versionIsMinecraft261OrNewer(launchTarget[@"inheritsFrom"]);
     }
     if (useCosmeticaDNS) {
-        margv[++margc] = [NSString stringWithFormat:@"-javaagent:%@/arc_dns_injector.jar=23.95.137.176", librariesPath].UTF8String;
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-javaagent:%@/arc_dns_injector.jar=23.95.137.176", librariesPath].UTF8String)) {
+            free(margv);
+            return -3;
+        }
     }
 
     // Workaround random stack guard allocation crashes
-    margv[++margc] = "-XX:+UnlockExperimentalVMOptions";
-    margv[++margc] = "-XX:+DisablePrimordialThreadGuardPages";
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-XX:+UnlockExperimentalVMOptions")) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-XX:+DisablePrimordialThreadGuardPages")) {
+        free(margv);
+        return -3;
+    }
 
     // On iOS 26, use mirror mapped JIT by default
     if (@available(iOS 26.0, *)) {
-        margv[++margc] = "-XX:+MirrorMappedCodeCache";
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-XX:+MirrorMappedCodeCache")) {
+            free(margv);
+            return -3;
+        }
     }
 
     // Disable Forge 1.16.x early progress window
-    margv[++margc] = "-Dfml.earlyprogresswindow=false";
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Dfml.earlyprogresswindow=false")) {
+        free(margv);
+        return -3;
+    }
 
     // Load java
     if (!isJava8) {
@@ -684,42 +818,120 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     }
 
     // Setup Caciocavallo
-    margv[++margc] = "-Djava.awt.headless=false";
-    margv[++margc] = "-Dcacio.font.fontmanager=sun.awt.X11FontManager";
-    margv[++margc] = "-Dcacio.font.fontscaler=sun.font.FreetypeFontScaler";
-    margv[++margc] = [NSString stringWithFormat:@"-Dcacio.managed.screensize=%dx%d", width, height].UTF8String;
-    margv[++margc] = "-Dswing.defaultlaf=javax.swing.plaf.metal.MetalLookAndFeel";
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Djava.awt.headless=false")) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Dcacio.font.fontmanager=sun.awt.X11FontManager")) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Dcacio.font.fontscaler=sun.font.FreetypeFontScaler")) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [NSString stringWithFormat:@"-Dcacio.managed.screensize=%dx%d", width, height].UTF8String)) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Dswing.defaultlaf=javax.swing.plaf.metal.MetalLookAndFeel")) {
+        free(margv);
+        return -3;
+    }
     if (isJava8) {
         // Setup Caciocavallo
-        margv[++margc] = "-Dawt.toolkit=net.java.openjdk.cacio.ctc.CTCToolkit";
-        margv[++margc] = "-Djava.awt.graphicsenv=net.java.openjdk.cacio.ctc.CTCGraphicsEnvironment";
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Dawt.toolkit=net.java.openjdk.cacio.ctc.CTCToolkit")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Djava.awt.graphicsenv=net.java.openjdk.cacio.ctc.CTCGraphicsEnvironment")) {
+            free(margv);
+            return -3;
+        }
     } else {
         // Required by Cosmetica to inject DNS
-        margv[++margc] = "--add-opens=java.base/java.net=ALL-UNNAMED";
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-opens=java.base/java.net=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
 
         // Setup Caciocavallo
-        margv[++margc] = "-Dawt.toolkit=com.github.caciocavallosilano.cacio.ctc.CTCToolkit";
-        margv[++margc] = "-Djava.awt.graphicsenv=com.github.caciocavallosilano.cacio.ctc.CTCGraphicsEnvironment";
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Dawt.toolkit=com.github.caciocavallosilano.cacio.ctc.CTCToolkit")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-Djava.awt.graphicsenv=com.github.caciocavallosilano.cacio.ctc.CTCGraphicsEnvironment")) {
+            free(margv);
+            return -3;
+        }
 
         // Required by Caciocavallo17 to access internal API
-        margv[++margc] = "--add-exports=java.desktop/java.awt=ALL-UNNAMED";
-        margv[++margc] = "--add-exports=java.desktop/java.awt.peer=ALL-UNNAMED";
-        margv[++margc] = "--add-exports=java.desktop/sun.awt.image=ALL-UNNAMED";
-        margv[++margc] = "--add-exports=java.desktop/sun.java2d=ALL-UNNAMED";
-        margv[++margc] = "--add-exports=java.desktop/java.awt.dnd.peer=ALL-UNNAMED";
-        margv[++margc] = "--add-exports=java.desktop/sun.awt=ALL-UNNAMED";
-        margv[++margc] = "--add-exports=java.desktop/sun.awt.event=ALL-UNNAMED";
-        margv[++margc] = "--add-exports=java.desktop/sun.awt.datatransfer=ALL-UNNAMED";
-        margv[++margc] = "--add-exports=java.desktop/sun.font=ALL-UNNAMED";
-        margv[++margc] = "--add-exports=java.base/sun.security.action=ALL-UNNAMED";
-        margv[++margc] = "--add-opens=java.base/java.util=ALL-UNNAMED";
-        margv[++margc] = "--add-opens=java.desktop/java.awt=ALL-UNNAMED";
-        margv[++margc] = "--add-opens=java.desktop/sun.font=ALL-UNNAMED";
-        margv[++margc] = "--add-opens=java.desktop/sun.java2d=ALL-UNNAMED";
-        margv[++margc] = "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED";
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-exports=java.desktop/java.awt=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-exports=java.desktop/java.awt.peer=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-exports=java.desktop/sun.awt.image=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-exports=java.desktop/sun.java2d=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-exports=java.desktop/java.awt.dnd.peer=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-exports=java.desktop/sun.awt=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-exports=java.desktop/sun.awt.event=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-exports=java.desktop/sun.awt.datatransfer=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-exports=java.desktop/sun.font=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-exports=java.base/sun.security.action=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-opens=java.base/java.util=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-opens=java.desktop/java.awt=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-opens=java.desktop/sun.font=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-opens=java.desktop/sun.java2d=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
 
         // TODO: workaround, will be removed once the startup part works without PLaunchApp
-        margv[++margc] = "--add-exports=cpw.mods.bootstraplauncher/cpw.mods.bootstraplauncher=ALL-UNNAMED";
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "--add-exports=cpw.mods.bootstraplauncher/cpw.mods.bootstraplauncher=ALL-UNNAMED")) {
+            free(margv);
+            return -3;
+        }
     }
 
     // Add Caciocavallo bootclasspath
@@ -731,20 +943,32 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
             cacio_classpath = [NSString stringWithFormat:@"%@:%@/%@", cacio_classpath, cacio_libs_path, file];
         }
     }
-    margv[++margc] = cacio_classpath.UTF8String;
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, cacio_classpath.UTF8String)) {
+        free(margv);
+        return -3;
+    }
 
     if (!getenv("JVM_KEEP_UseCompressedClassPointers") || !getEntitlementValue(@"com.apple.developer.kernel.extended-virtual-addressing")) {
-        margv[++margc] = "-XX:-UseCompressedClassPointers";
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-XX:-UseCompressedClassPointers")) {
+            free(margv);
+            return -3;
+        }
         NSLog(@"[JavaLauncher] Disabled compressed class pointers because extended virtual addressing is unavailable or not explicitly preserved");
     }
 
     if ([launchTarget isKindOfClass:NSDictionary.class]) {
         for (NSString *arg in launchTarget[@"arguments"][@"jvm_processed"]) {
-            margv[++margc] = arg.UTF8String;
+            if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, arg.UTF8String)) {
+                free(margv);
+                return -3;
+            }
         }
     }
 
-    init_loadCustomJvmFlags(&margc, (const char **)margv);
+    if (!init_loadCustomJvmFlags(&margc, &margv, &margvCapacity)) {
+        free(margv);
+        return -3;
+    }
     NSLog(@"[Init] Found JLI lib");
 
     NSString *classpath;
@@ -757,20 +981,41 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     if (launchJar) {
         classpath = [classpath stringByAppendingFormat:@":%@", launchTarget];
     }
-    margv[++margc] = "-cp";
-    margv[++margc] = classpath.UTF8String;
-    margv[++margc] = "net.kdt.pojavlaunch.PojavLauncher";
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-cp")) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, classpath.UTF8String)) {
+        free(margv);
+        return -3;
+    }
+    if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "net.kdt.pojavlaunch.PojavLauncher")) {
+        free(margv);
+        return -3;
+    }
 
     if (launchJar) {
-        margv[++margc] = "-jar";
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, "-jar")) {
+            free(margv);
+            return -3;
+        }
     } else {
-        margv[++margc] = username.UTF8String;
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, username.UTF8String)) {
+            free(margv);
+            return -3;
+        }
     }
 
     if ([launchTarget isKindOfClass:NSDictionary.class]) {
-        margv[++margc] = [launchTarget[@"id"] UTF8String];
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [launchTarget[@"id"] UTF8String])) {
+            free(margv);
+            return -3;
+        }
     } else {
-        margv[++margc] = [launchTarget UTF8String];
+        if (!AMAppendJVMArg(&margv, &margc, &margvCapacity, [launchTarget UTF8String])) {
+            free(margv);
+            return -3;
+        }
     }
     //margv[++margc] = "ghidra.GhidraRun";
 
@@ -778,6 +1023,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
 
     if (NULL == pJLI_Launch) {
         NSLog(@"[Init] JLI_Launch = NULL");
+        free(margv);
         return -2;
     }
 
@@ -814,6 +1060,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
                    "java", "openjdk",
                    JNI_FALSE,
                    JNI_TRUE, JNI_FALSE, JNI_TRUE);
+    free(margv);
     [RendererCrashTracker endGameSessionWithExitCode:exitCode];
     NSLog(@"[JavaLauncher] JVM returned with exit code %d; returning to launcher", exitCode);
     if (canRestoreWorkingDirectory && chdir(previousWorkingDirectory) != 0) {
