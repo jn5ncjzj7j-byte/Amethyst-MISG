@@ -264,6 +264,9 @@
     }
 
     NSString *profileName = [indexDict[@"name"] isKindOfClass:NSString.class] ? indexDict[@"name"] : @"Imported Modpack";
+    NSString *baseProfileName = profileName;
+    NSUInteger profileSuffix = 2;
+    while (profiles.profiles[profileName]) profileName = [NSString stringWithFormat:@"%@ (%lu)", baseProfileName, (unsigned long)profileSuffix++];
     NSString *tmpIconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
     profiles.profiles[profileName] = @{
         @"gameDir": [NSString stringWithFormat:@"modpack/%@", destPath.lastPathComponent],
