@@ -194,9 +194,7 @@ NSInteger AMRecommendedResolutionForCurrentDevice(NSString **chipName) {
         self.globalPref = nil;
     }
 
-    NSString *detectedChip = nil;
-    NSInteger recommendedResolution = AMRecommendedResolutionForCurrentDevice(&detectedChip);
-    NSLog(@"[Resolution] %@ recommended render resolution: %ld%% (not applied)", detectedChip, (long)recommendedResolution);
+    AMRecommendedResolutionForCurrentDevice(nil);
 
     [self saveGlobalPref];
     return self;
