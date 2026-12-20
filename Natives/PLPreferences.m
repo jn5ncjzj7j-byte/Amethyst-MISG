@@ -194,7 +194,6 @@ NSInteger AMRecommendedResolutionForCurrentDevice(NSString **chipName) {
         self.globalPref = nil;
     }
 
-    AMRecommendedResolutionForCurrentDevice(nil);
 
     [self saveGlobalPref];
     return self;
