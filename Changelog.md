@@ -2,10 +2,10 @@
 - Removed automatic application of the recommended render resolution during settings migration. The Resolution setting continues to show the device recommendation without silently changing the user's saved percentage.
 - Added generation guards to Fabric/Quilt metadata callbacks, restored Forge snapshot sorting, and hardened dynamic JVM argument allocation.
 - Hardened local modpack imports and archive extraction with coordinated file access, safe cleanup, path validation, and extraction limits.
-- Added unique temporary download files, SHA verification before replacement, collision-safe modpack destinations, staging directories, and a queue-completion barrier that is enforced again before finalization. Fixed Modrinth download-list/progress-row alignment.
+- Added unique temporary download files, SHA verification before replacement, collision-safe modpack destinations, staging directories, and a queue-completion barrier that is enforced again before finalization. Fixed Modrinth download-list/progress-row alignment and made the progress screen Cancel action stop active downloads and clean staging data.
 - Preserved user-selected modpack archives while cleaning up only downloaded temporary package files after processing.
 - Updated release artifact paths to match the Makefile's Amethyst package names.
-- Source commits: `aa44246`, `4f072e3d`, `865c5220`, `8835900`, `75b3f21`, `80089ed`, `68c9016`, `83524f1`, `9b9d2f8`, `7b2e2b1`, `dcc36d1`, `d396273`, `8f797d3`, `e919bb8`, `2897543`, `55bf1c7`, `9a440cf`, `0ceaafc6`, `194c503d`, `eb220b3`, and `40ebe0a`.
+- Source commits: `aa44246`, `4f072e3d`, `865c5220`, `8835900`, `75b3f21`, `80089ed`, `68c9016`, `83524f1`, `9b9d2f8`, `7b2e2b1`, `dcc36d1`, `d396273`, `8f797d3`, `e919bb8`, `2897543`, `55bf1c7`, `9a440cf`, `0ceaafc6`, `194c503d`, `eb220b3`, `40ebe0a`, `8ca52b5`, and `025b9d8`.
 - These changes are source-level fixes awaiting current CI and device verification; they are not claims of end-to-end testing.
 
 ## Loader-specific Minecraft profile directories — 2026-12-12
