@@ -1,3 +1,13 @@
+## Source reliability and modpack transaction fixes — December 20, 2026
+- Removed automatic application of the recommended render resolution during settings migration. The Resolution setting continues to show the device recommendation without silently changing the user's saved percentage.
+- Added generation guards to Fabric/Quilt metadata callbacks, restored Forge snapshot sorting, and hardened dynamic JVM argument allocation.
+- Hardened local modpack imports and archive extraction with coordinated file access, safe cleanup, path validation, and extraction limits.
+- Added unique temporary download files, SHA verification before replacement, collision-safe modpack destinations, staging directories, and a queue-completion barrier before finalizing imported profiles.
+- Preserved user-selected modpack archives while cleaning up only downloaded temporary package files after processing.
+- Updated release artifact paths to match the Makefile's Amethyst package names.
+- Source commits: `aa44246`, `4f072e3d`, `865c5220`, `8835900`, `75b3f21`, `80089ed`, `68c9016`, `83524f1`, `9b9d2f8`, `7b2e2b1`, `dcc36d1`, `d396273`, `8f797d3`, `e919bb8`, `2897543`, `55bf1c7`, `9a440cf`, `0ceaafc6`, and `194c503d`.
+- These changes are source-level fixes awaiting current CI and device verification; they are not claims of end-to-end testing.
+
 ## Loader-specific Minecraft profile directories — 2026-12-12
 - New automatically managed profiles now use separate directories for Vanilla, Fabric, Quilt, Forge, and NeoForge instead of placing every profile under `vanilla/`.
 - Existing profiles whose directory exactly matches the launcher's old automatically generated `vanilla/<profile-name>` path are migrated to the loader-specific path.
@@ -66,7 +76,7 @@
 - Detect the Apple device model and choose a default render resolution based on its chip family.
 - Added recommended defaults: A13 37%, A14 45%, A15 55%, A16 60%, A17 70%, M1–M2 75%, and M3 or newer 100%.
 - Display the recommended percentage in the existing Resolution setting; users can still adjust the slider manually.
-- Apply the recommendation once during preference migration so existing saved settings are not repeatedly overwritten.
+- Show the device-recommended percentage in the Resolution setting without automatically applying it during preference migration; the user's saved resolution remains unchanged.
 - CI and physical-device verification are pending.
 
 ## Use Minecraft's in-game VSync setting (December 11, 2026)
