@@ -249,22 +249,12 @@
         [task resume];
     }
 
-    if (downloader.progressList.count) {
-        downloader.progress.totalUnitCount--;
-        downloader.textProgress.totalUnitCount--;
-    } else {
-        downloader.progress.totalUnitCount = 1;
-        downloader.progress.completedUnitCount = 1;
-        downloader.textProgress.totalUnitCount = 1;
-        downloader.textProgress.completedUnitCount = 1;
-    }
-
     [NSFileManager.defaultManager removeItemAtPath:packagePath error:nil];
-
 
     NSString *profileName = [indexDict[@"name"] isKindOfClass:NSString.class] ? indexDict[@"name"] : @"Imported Modpack";
     NSString *tmpIconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
     NSData *iconData = [NSData dataWithContentsOfFile:tmpIconPath];
     [downloader setPendingModpackProfileName:profileName versionID:depInfo[@"id"] iconData:iconData];
+    [downloader finishModpackDownloadScheduling];
 }
 @end
