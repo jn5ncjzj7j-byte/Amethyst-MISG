@@ -219,7 +219,6 @@
         NSUInteger size = [indexFile[@"fileSize"] respondsToSelector:@selector(unsignedLongLongValue)] ? [indexFile[@"fileSize"] unsignedLongLongValue] : 0;
         NSURLSessionDownloadTask *task = [downloader createDownloadTask:url size:size sha:sha altName:nil toPath:path];
         if (task) {
-            [downloader.fileList addObject:relativePath];
             [task resume];
         } else if (downloader.progress.cancelled) {
             return;
