@@ -24,6 +24,8 @@
 @property(nonatomic) NSUInteger modpackCompletedDownloadCount;
 @property(nonatomic) BOOL modpackDownloadQueueSealed;
 @property(nonatomic) BOOL modpackProgressFinalized;
+- (void)markModpackDownloadCompleted;
+- (void)updateModpackDownloadCompletion;
 @end
 
 @implementation MinecraftResourceDownloadTask
@@ -125,7 +127,9 @@
     [self.progress addChild:progress withPendingUnitCount:fileSize];
     self.progress.totalUnitCount += fileSize;
     self.textProgress.totalUnitCount = self.progress.totalUnitCount;
-    if (self.modpackStagingPath.length) self.modpackPendingDownloadCount++;
+    @synchronized (self) {
+        if (self.modpackStagingPath.length) self.modpackPendingDownloadCount++;
+    }
 }
 
 - (void)downloadVersionMetadata:(NSDictionary *)version success:(void (^)())success {
@@ -426,15 +430,19 @@
 }
 
 - (void)finishModpackDownloadScheduling {
-    if (!self.modpackStagingPath.length || self.modpackDownloadQueueSealed) return;
-    self.modpackDownloadQueueSealed = YES;
-    [self updateModpackDownloadCompletion];
+    @synchronized (self) {
+        if (!self.modpackStagingPath.length || self.modpackDownloadQueueSealed) return;
+        self.modpackDownloadQueueSealed = YES;
+        [self updateModpackDownloadCompletion];
+    }
 }
 
 - (void)markModpackDownloadCompleted {
-    if (!self.modpackStagingPath.length) return;
-    self.modpackCompletedDownloadCount++;
-    [self updateModpackDownloadCompletion];
+    @synchronized (self) {
+        if (!self.modpackStagingPath.length) return;
+        self.modpackCompletedDownloadCount++;
+        [self updateModpackDownloadCompletion];
+    }
 }
 
 - (void)updateModpackDownloadCompletion {
