@@ -325,7 +325,13 @@
     NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyz0123456789-_"] invertedSet];
     folder = [[folder componentsSeparatedByCharactersInSet:invalid] componentsJoinedByString:@"_"];
     if (!folder.length) folder = @"imported_modpack";
-    NSString *destination = [NSString stringWithFormat:@"%s/modpack/%@", getenv("GAME_DIR"), folder];
+    NSString *modpackRoot = [NSString stringWithFormat:@"%s/modpack", getenv("GAME_DIR")];
+    NSString *baseFolder = folder;
+    NSUInteger suffix = 2;
+    while ([NSFileManager.defaultManager fileExistsAtPath:[modpackRoot stringByAppendingPathComponent:folder]]) {
+        folder = [NSString stringWithFormat:@"%@_%lu", baseFolder, (unsigned long)suffix++];
+    }
+    NSString *destination = [modpackRoot stringByAppendingPathComponent:folder];
     if ([api isKindOfClass:ModrinthAPI.class]) {
         [api downloader:self submitDownloadTasksFromPackage:archivePath toPath:destination];
     } else {
