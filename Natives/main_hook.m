@@ -124,6 +124,9 @@ static const char *mcmetalPath(const char *path) {
 }
 
 void* hooked_dlopen(const char* path, int mode) {
+    if (path && (strstr(path, "lame4j") || strstr(path, "opus4j"))) {
+        NSLog(@"[NativeAudio] dlopen requested: %s", path);
+    }
     const char *mc = mcmetalPath(path);
     if (mc) return orig_dlopen(mc, mode);
     BOOL shouldUseDyldBypass26PPL = NO;
