@@ -350,25 +350,42 @@
         [self presentViewController:alert animated:YES completion:nil];
         return;
     }
-    UIAlertController *controller = [UIAlertController alertControllerWithTitle:localize(@"Sign in", nil) message:localize(@"login.option.local", nil) preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *controller = [UIAlertController alertControllerWithTitle:@"Create local account" message:@"Enter the Minecraft username and the gamertag shown in the account list." preferredStyle:UIAlertControllerStyleAlert];
     [controller addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-        textField.placeholder = localize(@"login.alert.field.username", nil);
+        textField.placeholder = @"Minecraft username (3–16 characters)";
         textField.clearButtonMode = UITextFieldViewModeWhileEditing;
         textField.borderStyle = UITextBorderStyleRoundedRect;
+        textField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        textField.autocorrectionType = UITextAutocorrectionTypeNo;
     }];
-    [controller addAction:[UIAlertAction actionWithTitle:localize(@"OK", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        NSArray *textFields = controller.textFields;
-        UITextField *usernameField = textFields[0];
-        if (usernameField.text.length < 3 || usernameField.text.length > 16) {
-            controller.message = localize(@"login.error.username.outOfRange", nil);
-            [self presentViewController:controller animated:YES completion:nil];
-        } else {
-            id callback = ^(id status, BOOL success) {
-                self.whenItemSelected();
-                [self dismissViewControllerAnimated:YES completion:nil];
-            };
-            [[[LocalAuthenticator alloc] initWithInput:usernameField.text] loginWithCallback:callback];
+    [controller addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        textField.placeholder = @"Xbox gamertag";
+        textField.clearButtonMode = UITextFieldViewModeWhileEditing;
+        textField.borderStyle = UITextBorderStyleRoundedRect;
+        textField.text = controller.textFields.firstObject.text;
+    }];
+    [controller addAction:[UIAlertAction actionWithTitle:@"Create" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSString *username = [controller.textFields[0].text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        NSString *gamertag = [controller.textFields[1].text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        NSRegularExpression *usernamePattern = [NSRegularExpression regularExpressionWithPattern:@"^[A-Za-z0-9_]{3,16}$" options:0 error:nil];
+        if ([usernamePattern numberOfMatchesInString:username options:0 range:NSMakeRange(0, username.length)] != 1 || gamertag.length == 0 || gamertag.length > 32) {
+            showDialog(@"Invalid local account", @"Use a Minecraft username with 3–16 letters, numbers, or underscores, and enter a gamertag of 1–32 characters.");
+            [self actionLoginLocal:sender];
+            return;
         }
+        LocalAuthenticator *authenticator = [[LocalAuthenticator alloc] initWithInput:username];
+        authenticator.authData[@"xboxGamertag"] = gamertag;
+        id callback = ^(id status, BOOL success) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (success) {
+                    self.whenItemSelected();
+                    [self dismissViewControllerAnimated:YES completion:nil];
+                } else {
+                    showDialog(@"Unable to create local account", [status isKindOfClass:NSError.class] ? [status localizedDescription] : @"The account could not be saved.");
+                }
+            });
+        };
+        [authenticator loginWithCallback:callback];
     }]];
     [controller addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:controller animated:YES completion:nil];
