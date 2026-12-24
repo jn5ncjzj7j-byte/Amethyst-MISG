@@ -18,6 +18,7 @@
     self.authData[@"oldusername"] = username;
     self.authData[@"username"] = username;
     self.authData[@"profileId"] = @"00000000-0000-0000-0000-000000000000";
+    self.authData[@"accountType"] = @"local";
     callback(nil, [super saveChanges]);
 }
 
