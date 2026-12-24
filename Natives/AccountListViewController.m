@@ -236,7 +236,7 @@
         // Remove the prefix "Demo."
         cell.textLabel.text = [selected[@"username"] substringFromIndex:5];
         cell.detailTextLabel.text = localize(@"login.option.demo", nil);
-    } else if ([selected[@"accountType"] isEqualToString:@"local"] || [selected[@"xboxGamertag"] == nil]) {
+    } else if ([selected[@"accountType"] isEqualToString:@"local"] || selected[@"xboxGamertag"] == nil) {
         NSString *gamertag = [selected[@"xboxGamertag"] isKindOfClass:NSString.class] ? selected[@"xboxGamertag"] : nil;
         cell.detailTextLabel.text = gamertag.length ? [NSString stringWithFormat:@"Local account · %@", gamertag] : localize(@"login.option.local", nil);
     } else {
