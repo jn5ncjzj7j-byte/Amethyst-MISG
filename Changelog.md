@@ -1,3 +1,9 @@
+## Local account creation update — December 24, 2026
+- Updated local account creation to collect a Minecraft username and a separate display gamertag, storing both fields in the account JSON.
+- Local accounts retain the zero UUID marker and do not use Microsoft OAuth, Xbox token exchange, Minecraft access tokens, or the Microsoft token keychain.
+- Added username/gamertag validation and prevented a local account from overwriting an existing account file.
+- Microsoft sign-in remains on its existing authentication flow. Source change is awaiting CI and device verification.
+
 ## Source reliability and modpack transaction fixes — December 20, 2026
 - Removed automatic application of the recommended render resolution during settings migration. The Resolution setting continues to show the device recommendation without silently changing the user's saved percentage.
 - Added generation guards to Fabric/Quilt metadata callbacks, restored Forge snapshot sorting, and hardened dynamic JVM argument allocation.
