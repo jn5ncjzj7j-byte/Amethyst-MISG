@@ -6,6 +6,7 @@
 #import "mach_excServer.h"
 
 #include <dlfcn.h>
+#include <mach-o/dyld.h>
 #include <fcntl.h>
 #include <libgen.h>
 #include <pthread.h>
@@ -58,6 +59,13 @@ void hooked___assert_rtn(const char* func, const char* file, int line, const cha
 void hooked_exit(int code) {
     NSLog(@"exit(%d) called", code);
     if (code == 0) {
+        uint32_t imageCount = _dyld_image_count();
+        for (uint32_t i = 0; i < imageCount; i++) {
+            const char *imageName = _dyld_get_image_name(i);
+            if (imageName && (strstr(imageName, "lame4j") || strstr(imageName, "opus4j"))) {
+                NSLog(@"[NativeAudio] loaded at process exit: %s", imageName);
+            }
+        }
         dispatch_async(dispatch_get_main_queue(), ^{
             [UIApplication.sharedApplication performSelector:@selector(suspend)];
         });
